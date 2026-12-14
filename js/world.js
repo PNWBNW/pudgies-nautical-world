@@ -984,6 +984,7 @@ export function createWorld(scene) {
       }
     }
   }
+  for (const s of shellSys.list) reef.keepClear(s.home.x, s.home.y, s.home.z);
   // every shell can be picked up: one that landed in a crack too tight for the diver moves out toward the middle of its passage
   {
     const q = new THREE.Vector3();

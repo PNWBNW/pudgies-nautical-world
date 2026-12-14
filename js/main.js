@@ -142,6 +142,7 @@ function startDive() {
   P.pos.set(0, -0.6, 16); P.vel.set(0, 0, 0); P.yaw = 0; P.pitch = -0.12; setFwd(); P.head.copy(P.fwd); P.ghost = false;
   P.charging = false; P.dashT = 0; P.cool = 0; P.bubbleCd = 0; P.floatUp = false; P.stunT = 0; P.roofT = 0; P.phase = false; P.cave = null; P.surf = 0; P.caveLeft = Infinity;
   G.zone = 0; G.deepest = 0;
+  G.camPick = 0; penguin.root.visible = true;
   P.outfit = G.chosen; P.air = TUNE.AIR[P.outfit];
   setOutfit(P.outfit, false);
   G.combo = 0; G.lastCatch = -99; G.lock = null; G.firstCatch = false; G.hintT = 0;
@@ -533,27 +534,44 @@ function viewClear(a, b, rad) {
   }
   return 1;
 }
+// Where the camera may sit, tried in turn when the place behind the diver is walled off: [turn to one side (rad), lift, how far back (x the usual)].
+const CAM_SPOTS = [[0, 1.9, 1], [0, 0.45, 1], [0.45, 1.3, 1], [-0.45, 1.3, 1], [0, 3.0, 0.65], [0.85, 1.0, 0.85], [-0.85, 1.0, 0.85], [0, -0.8, 0.9]];
+const camScore = (i, t) => t * CAM_SPOTS[i][2] * (1 - 0.45 * Math.abs(CAM_SPOTS[i][0]));   // further back is better, and straight behind better than off to one side
+const vCam = new THREE.Vector3();
+function camSpot(i, dist, portrait, out) {
+  const [turn, lift, back] = CAM_SPOTS[i], cp = Math.cos(P.pitch), yaw = P.yaw + turn, d = dist * back;
+  out.set(P.pos.x - Math.sin(yaw) * cp * d, P.pos.y - Math.sin(P.pitch) * d + (i === 0 && portrait ? 2.3 : lift), P.pos.z - Math.cos(yaw) * cp * d);
+  out.y = Math.min(out.y, (P.cave && P.surf !== null ? P.surf : 0) - 0.3);
+  if (i === 0 && !P.cave && !world.inCave(out, 0.4)) out.y = Math.max(out.y, floorY(out.x, out.z) + 0.7);
+  return out;
+}
 function updateCamera(dt) {
   const portrait = camera.aspect < 1;
   const dist = portrait ? 6.2 : 5.0;
-  v1.copy(P.pos).addScaledVector(P.fwd, -dist); v1.y += portrait ? 2.3 : 1.9;
-  v1.y = Math.min(v1.y, (P.cave && P.surf !== null ? P.surf : 0) - 0.3);
-  if (!P.cave && !world.inCave(v1, 0.4)) v1.y = Math.max(v1.y, floorY(v1.x, v1.z) + 0.7);
-  // in tight places the camera comes in close, so it never looks through rock or ice
-  let t = viewClear(P.pos, v1, 0.42);
-  if (t < 1) {
-    // straight behind, without the lift, often has more room under a low roof
-    v3.copy(P.pos).addScaledVector(P.fwd, -dist); v3.y += 0.45;
-    const t2 = viewClear(P.pos, v3, 0.42);
-    if (t2 > t + 0.08) { v1.copy(v3); t = t2; }
-    v1.lerpVectors(P.pos, v1, Math.max(t - 0.04, 0.16));
+  // in tight places the camera comes in close, or swings round to wherever there is room, so it never looks through rock or ice
+  let pick = G.camPick || 0;
+  let t = viewClear(P.pos, camSpot(0, dist, portrait, v1), 0.42);
+  if (t >= 1) pick = 0;                                   // the usual place is free again
+  else {
+    let bt = (pick ? camScore(pick, viewClear(P.pos, camSpot(pick, dist, portrait, vCam), 0.42)) : t) + 0.1;   // (stay put unless another is clearly better)
+    if (bt < 0.7) for (let i = 0; i < CAM_SPOTS.length; i++) {
+      if (i === pick) continue;
+      const ti = camScore(i, viewClear(P.pos, camSpot(i, dist, portrait, vCam), 0.42));
+      if (ti > bt) { bt = ti; pick = i; }
+    }
+    t = viewClear(P.pos, camSpot(pick, dist, portrait, v1), 0.42);
+    if (t < 1) v1.lerpVectors(P.pos, v1, Math.max(t - 0.04, 0.16));
   }
+  G.camPick = pick;
   G.camIn = t;
   camPos.lerp(v1, damp(t < 1 ? 14 : 9, dt));
   if (world.solids.dist(camPos.x, camPos.y, camPos.z) < 0.3 || underGround(camPos.x, camPos.y, camPos.z, 0.3)) camPos.lerpVectors(P.pos, camPos, Math.max(0.16, viewClear(P.pos, camPos, 0.36) - 0.03));
   camera.position.copy(camPos);
   v2.copy(P.pos).addScaledVector(P.fwd, 4.5); v2.y += portrait ? 1.9 : 1.5;
   camera.lookAt(v2);
+  // squeezed right up against the diver, the view is through the diver's eyes: a screen full of the back of a head helps nobody
+  const camGap = camPos.distanceTo(P.pos);
+  if (penguin.root.visible ? camGap < 1.2 : camGap > 1.55) penguin.root.visible = !penguin.root.visible;
   G.fovKick = Math.max(0, G.fovKick - dt * 22);
   const fov = (portrait ? 78 : 62) + G.fovKick + (P.dashing ? 5 : 0);
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = lerp(camera.fov, fov, damp(12, dt)); camera.updateProjectionMatrix(); }

@@ -451,19 +451,26 @@ function kelp(h, q) {
   const segs = q ? Math.ceil(h / 1.1) : 4, pts = [], rad = [];
   for (let i = 0; i <= segs; i++) { pts.push(axis((i / segs) * h)); rad.push(lerp(0.075, 0.035, i / segs) * (q ? 1 : 2.2)); }
   add(a, tube(pts, rad, 3, 0), { color: (x, y) => [lerp(0.45, 0.8, y / h), lerp(0.4, 0.72, y / h), 0.3], bend: (x, y) => bendAt(y) });
-  const N = q ? Math.round(h / 0.55) : 6;
+  // blades: each leaves the stipe at a small float, streams up and out toward the light, then arches over and trails,
+  // long and narrow with a ruffled edge; the last few metres spread into a canopy that lies along the water
+  const N = q ? Math.round(h / 0.68) : 6;
   for (let i = 0; i < N; i++) {
-    const y = q ? 0.9 + i * ((h - 1.2) / N) : (h * (i + 1.2)) / (N + 0.6), an = i * 2.399, c = axis(y);
-    const out = V3(Math.cos(an), 0, Math.sin(an)), side = V3(-out.z, 0, out.x), len = (q ? 1.05 + hash(i, h) * 0.6 : 2.1) * (y > h - 2.5 ? 1.35 : 1), w = q ? 0.34 : 0.75;
-    const droop = y > h - 2.5 ? -0.12 : 0.3, S = q ? 3 : 1, bp = [], bw = [];
-    const from = c.clone().addScaledVector(out, q ? 0.2 : 0);
-    for (let k = 0; k <= S; k++) { const t = k / S; bp.push(from.clone().addScaledVector(out, len * t).add(V3(0, 0.3 * t - droop * len * t * t, 0)).addScaledVector(side, Math.sin(t * 5 + i) * 0.07)); bw.push(w * (0.35 + 0.65 * Math.sin(Math.min(1, t * 0.9 + 0.12) * Math.PI))); }
-    const twist = (k) => side.clone().addScaledVector(UP, 0.35 * Math.sin(k * 1.7 + i)).normalize();
+    const y = q ? 0.9 + i * ((h - 1.2) / N) : (h * (i + 1.2)) / (N + 0.6), an = i * 2.399 + hash(i, 3) * 0.9, c = axis(y), top = y > h - 2.6;
+    const out = V3(Math.cos(an), 0, Math.sin(an)), side = V3(-out.z, 0, out.x), len = (q ? 1.55 + hash(i, h) * 0.95 : 2.5) * (top ? 1.3 : 1), w = q ? 0.3 : 0.7;
+    const S = q ? 4 : 1, bp = [], bw = [];
+    const from = c.clone().addScaledVector(out, q ? 0.16 : 0), e0 = top ? 0.42 : 1.0 + hash(i, 7) * 0.3, e1 = top ? -0.12 : -0.55, cur = from.clone();
+    for (let k = 0; k <= S; k++) {
+      const t = k / S;
+      if (k) { const el = lerp(e0, e1, (k - 0.5) / S); cur.addScaledVector(out, (len / S) * Math.cos(el)).add(V3(0, (len / S) * Math.sin(el), 0)); }
+      bp.push(cur.clone().addScaledVector(side, Math.sin(t * 6 + i) * 0.13 * t));
+      bw.push(w * Math.pow(Math.sin(Math.PI * (0.1 + 0.88 * t)), 0.8));
+    }
+    const twist = (k) => side.clone().addScaledVector(UP, 0.55 * Math.sin(k * 2.1 + i)).normalize();
     add(a, strip(bp, bw, twist), {
-      color: (x, yy, z) => { const t = clamp(Math.hypot(x - from.x, z - from.z) / len, 0, 1), g = lerp(0.72, 1.08, t) * lerp(0.8, 1.05, y / h); return [g * 1.02, g, g * 0.5]; },
-      bend: (x, yy, z) => bendAt(yy) + 0.22 * clamp(Math.hypot(x - from.x, z - from.z) / len, 0, 1),
+      color: (x, yy, z) => { const t = clamp(Math.hypot(x - from.x, z - from.z) / len, 0, 1), g = lerp(0.66, 1.1, t) * lerp(0.8, 1.05, y / h); return [g * 1.03, g, g * 0.46]; },
+      bend: (x, yy, z) => bendAt(yy) + 0.26 * clamp(Math.hypot(x - from.x, z - from.z) / len, 0, 1),
     });
-    if (q) add(a, new THREE.OctahedronGeometry(0.085), { pos: [c.x + out.x * 0.11, y + 0.02, c.z + out.z * 0.11], scale: [1, 1.5, 1], color: [1.02, 0.95, 0.45], bend: bendAt(y) });
+    if (q) add(a, new THREE.OctahedronGeometry(0.1), { pos: [c.x + out.x * 0.1, y + 0.05, c.z + out.z * 0.1], scale: [1, 1.7, 1], color: [1.05, 0.93, 0.42], bend: bendAt(y) });
   }
   return finish(a);
 }
@@ -512,12 +519,19 @@ function floraMaterial(time, push, { leafy, far, fade = 0 }) {
         gl_Position = projectionMatrix * mvPosition;
         ${far ? 'if (distance(aRoot, cameraPosition) < uNearR) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);' : ''}`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform float uTime; varying vec3 vCausticPos; varying float vGlow;\n${CAUSTIC_GLSL}`)
+      .replace('#include <common>', `#include <common>\nuniform float uTime; uniform vec4 uPush[6]; varying vec3 vCausticPos; varying float vGlow;\n${CAUSTIC_GLSL}`)
       .replace('#include <normal_fragment_maps>', (leafy ? 'normal = normalize(vNormal);\n' : '') + '#include <normal_fragment_maps>')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        ${leafy && !far ? `{ // fronds right in front of the lens thin out, so the diver is never lost behind a blade
+        ${leafy && !far ? `{ // fronds right in front of the lens thin out, and so do those between the lens and the diver,
+          // so the diver is never lost behind a blade (an even screen-door pattern, not a grainy one)
           float cd = length(vViewPosition);
-          if (cd < 4.2 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) > smoothstep(1.6, 4.2, cd) * 0.9 + 0.1) discard;
+          float keep = smoothstep(1.0, 3.0, cd) * 0.92 + 0.08;
+          if (uPush[0].w > 0.0) {
+            vec3 toDiver = uPush[0].xyz - cameraPosition; float span = length(toDiver); vec3 along = toDiver / max(span, 0.001);
+            vec3 rel = vCausticPos - cameraPosition; float t = dot(rel, along);
+            if (t < span + 0.5 && span < 9.0) keep = min(keep, mix(0.16, 1.0, smoothstep(0.55, 1.7, length(rel - along * t))));
+          }
+          if (keep < 0.995 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) > keep) discard;
         }` : ''}
         float cFade = smoothstep(-38.0, -3.0, vCausticPos.y);
         float cPat = causticPattern(vCausticPos.xz * 0.42, uTime);
@@ -693,7 +707,7 @@ export function createReef({ group, time, floorDepth, solids, colliders, vents, 
       const h = Math.min(d - 1.2 - iceOver(x, z), hWant);
       if (h < 3.5 || blocked(x, -d + 1, z) || blocked(x, -d + h * 0.6, z)) return false;
       const name = h < 8.5 ? 'kelpS' : h < 14 ? 'kelpM' : 'kelpL', unit = h < 8.5 ? 6 : h < 14 ? 11 : 17, w = 0.85 + r() * 0.4;
-      put(name, x, -d - 0.1, z, r() * 6.283, w, h / unit, w, tc.set('#c2cc62').lerp(_c.set('#7fb552'), r()).offsetHSL(0, 0, (r() - 0.5) * 0.08));
+      put(name, x, -d - 0.1, z, r() * 6.283, w, h / unit, w, tc.set('#cdb44e').lerp(_c.set('#79ae52'), r()).offsetHSL(0, 0, (r() - 0.5) * 0.08));   // amber to olive green
       kelpSpots.push({ x, z, top: -d + h });
       return true;
     };
@@ -763,6 +777,47 @@ export function createReef({ group, time, floorDepth, solids, colliders, vents, 
     sand(320, 30000, 100, (x, z, d) => d > 52 && fbm2(x * 0.035 - 40, z * 0.035 + 22, 2) > 0.5, (x, z, d) => { const s = 0.7 + r() * 1.1; put('seapen', x, -d - 0.03, z, r() * 6.283, s, s, s, ['#9fd8ff', '#c8b0ff', '#a0ffd8', '#ffc8f0'][(r() * 4) | 0]); });
     sand(150, 30000, 100, (x, z, d) => d > 58 && fbm2(x * 0.04 + 70, z * 0.04 - 33, 2) > 0.52, (x, z, d) => coral('glass', x, -d, z, r, 1, terrainUp(x, z, 0.6)));
     sand(50, 9000, 45, (x, z, d) => d > 4 && gardenAt(x, z, d) < 0.2 && meadowAt(x, z, d) < 0.2 && forestAt(x, z) < 0.1, (x, z, d) => seeps.push(V3(x, -d + 0.1, z)));
+  }
+
+  // ---------- the slope and the deep: no bare stretches ----------
+  // Below the coral gardens the floor is dressed in small gatherings: a few stones with two or three kinds of growth
+  // between them, closer together on the twilight slope, further apart on the silt of the deep. (Its own run of
+  // random numbers, so nothing placed above moves when this changes.)
+  {
+    const r = mulberry32(7707), deepRock = new THREE.Color('#2e3a58'), stone = (d) => tc.set('#8a97a8').lerp(deepRock, smoothstep(14, 50, d)).offsetHSL(0, 0, (r() - 0.5) * 0.08).clone();
+    const SLOPE = ['fan', 'soft', 'tubes', 'barrel', 'encrust', 'fan', 'anemone', 'soft', 'mushroom'], DEEP = ['glass', 'glass', 'fan', 'tubes', 'soft', 'encrust'];
+    const PEN = ['#9fd8ff', '#c8b0ff', '#a0ffd8', '#ffc8f0'], STAR = ['#ff7a59', '#ffb347', '#ff6fa3', '#b28dff', '#5f9bff'];
+    const sites = [];
+    const gather = (x, z, d) => {
+      const deep = smoothstep(30, 58, d), size = 2.2 + r() * 3.2, pool = d > 52 ? DEEP : SLOPE, pal = [pool[(r() * pool.length) | 0], pool[(r() * pool.length) | 0]];
+      // the stones it grows round
+      for (let i = 0, n = 1 + ((r() * 3) | 0); i < n; i++) {
+        const a = r() * 6.283, q = r() * size * 0.5, px = x + Math.cos(a) * q, pz = z + Math.sin(a) * q, dd = floorDepth(px, pz), sc = 0.6 + r() * 1.3;
+        if (blocked(px, -dd + 0.5, pz)) continue;
+        put('rockS', px, -dd + sc * 0.2, pz, r() * 6.283, sc * (0.8 + r() * 0.6), sc * (0.5 + r() * 0.5), sc * (0.8 + r() * 0.6), stone(dd), V3(r() - 0.5, 1.2, r() - 0.5).normalize());
+      }
+      if (r() < 0.75) { const sc = 0.9 + r() * 1.3; put(r() < 0.5 ? 'rubble' : 'pebbles', x, -d, z, r() * 6.283, sc, sc * (0.7 + r() * 0.4), sc, stone(d), terrainUp(x, z)); }
+      // what grows there
+      for (let i = 0, n = 3 + ((r() * 5) | 0); i < n; i++) {
+        const a = r() * 6.283, q = Math.pow(r(), 0.7) * size, px = x + Math.cos(a) * q, pz = z + Math.sin(a) * q, dd = floorDepth(px, pz);
+        if (Math.abs(dd - d) > 5 || blocked(px, -dd + 0.5, pz)) continue;
+        const up = terrainUp(px, pz, 0.7), pick = r();
+        if (pick < 0.62) coral(pal[(r() * 2) | 0], px, -dd, pz, r, lerp(1.15, 0.7, q / size) * (1 + (1 - up.y) * 0.4), up, deep);
+        else if (pick < 0.78 && dd > 40) { const sc = 0.7 + r() * 1.1; put('seapen', px, -dd - 0.03, pz, r() * 6.283, sc, sc, sc, PEN[(r() * 4) | 0]); }
+        else if (pick < 0.9) { const sc = 0.7 + r() * 0.8; put(dd < 48 ? 'star' : 'urchin', px, -dd + 0.02, pz, r() * 6.283, sc, sc, sc, dd < 48 ? STAR[(r() * 5) | 0] : ['#2a2140', '#5a2a4a', '#1f2a44'][(r() * 3) | 0], up); }
+        else if (dd > 70 && r() < 0.5) { const sc = 0.8 + r(); put('worms', px, -dd - 0.05, pz, r() * 6.283, sc, sc, sc, '#ffffff', terrainUp(px, pz, 0.6)); }
+        else coral(d > 52 ? 'glass' : 'encrust', px, -dd, pz, r, 0.8, up, deep);
+      }
+    };
+    // [shallowest, deepest, how many, how far apart at least, how far out]
+    for (const [d0, d1, count, gap, rMax] of [[24, 46, 150, 9, 190], [46, 66, 190, 7, 215], [66, 101, 480, 11, 236]]) {
+      for (let i = 0, n = 0; n < count && i < count * 60; i++) {
+        const a = r() * 6.283, rad = 30 + Math.sqrt(r()) * (rMax - 30), x = Math.cos(a) * rad, z = Math.sin(a) * rad, d = floorDepth(x, z);
+        if (d < d0 || d >= d1 || forestAt(x, z) > 0.3 || blocked(x, -d + 0.5, z) || vents.some((v) => Math.hypot(v.x - x, v.z - z) < 4)) continue;
+        if (sites.some((q) => (q[0] - x) ** 2 + (q[1] - z) ** 2 < gap * gap)) continue;
+        sites.push([x, z]); gather(x, z, d); n++;
+      }
+    }
   }
 
   // ---------- the near pool and the far copies ----------
@@ -925,8 +980,18 @@ export function createReef({ group, time, floorDepth, solids, colliders, vents, 
   }
 
   const crabs = createCrabs(group, floorDepth, blocked, floraMaterial(time, push, { leafy: false, far: false }));
+  // A shell lies here: no loose stone may sit on top of it. (Before build().)
+  function keepClear(x, y, z) {
+    const t = T.rockS;
+    if (!t.pos) return;
+    for (let i = 0; i < t.n; i++) {
+      const b = t.pos[i * 4 + 3];
+      if (Math.hypot(t.pos[i * 4] - x, t.pos[i * 4 + 1] - y, t.pos[i * 4 + 2] - z) > b + 0.45) continue;
+      for (let k = 0; k < 11; k++) t.mats[i * 16 + k] = 0;   // shrunk to nothing
+    }
+  }
   return {
-    crabs,
+    crabs, keepClear,
     put, coral, build, blocked, kelpSpots, habitats, seeps, bommies, forests: FORESTS, kelpAround, types, T,
     update(dt, camera, diver, ring) { if (diver) { updatePush(dt, diver, ring); crabs.update(dt, diver); } fillNear(camera); },
     get nearCount() { return nearCount; },

@@ -670,7 +670,10 @@ export function createFish(scene, world, fx) {
         if (f.pos.y > top) { f.pos.y = lerp(f.pos.y, top, damp(6, dt)); if (f.vel.y > 0) f.vel.y = 0; }
         if (f.pos.y < bottom) { f.pos.y = lerp(f.pos.y, bottom, damp(10, dt)); if (f.vel.y < 0) f.vel.y = 0; }
         if (f.pos.y < floorTop - 0.3) f.pos.y = floorTop - 0.3;
-        if (solids) solids.push(f.pos, 0.3 + sp.size * 0.35, f.vel);   // cave walls and ice are solid to fish too
+        if (solids) {
+          solids.push(f.pos, 0.3 + sp.size * 0.35, f.vel);   // cave walls and ice are solid to fish too
+          if (f.pos.y < floorTop - 0.3) f.pos.y = floorTop - 0.3;   // (and a rock must not shove one down through the sand)
+        }
 
         // look where it's going
         const sp1 = f.vel.length();
