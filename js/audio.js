@@ -98,6 +98,16 @@ export function createAudio() {
     breath() { noise({ dur: 0.45, vol: 0.12, from: 500, to: 2200 }); },
     splash() { noise({ dur: 0.5, vol: 0.22, from: 3000, to: 500 }); },
     swap() { tone({ freq: 440, to: 660, dur: 0.12, type: 'triangle', vol: 0.12 }); tone({ freq: 660, to: 880, dur: 0.14, type: 'triangle', vol: 0.12, delay: 0.1 }); },
+    // a pearl shell: two glassy notes, a third for a big one
+    shell(value = 1) {
+      tone({ freq: 1568, dur: 0.16, type: 'sine', vol: 0.16 }); tone({ freq: 2093, dur: 0.24, type: 'sine', vol: 0.14, delay: 0.07 });
+      tone({ freq: 3136, dur: 0.3, type: 'triangle', vol: 0.05, delay: 0.07 });
+      if (value > 1) { tone({ freq: 2637, dur: 0.34, type: 'sine', vol: 0.14, delay: 0.15 }); tone({ freq: 3136, dur: 0.5, type: 'sine', vol: 0.1, delay: 0.24 }); }
+    },
+    // kelp brushing past: a short soft swish
+    rustle(k = 1) { noise({ dur: 0.22 + Math.random() * 0.12, vol: 0.035 + 0.05 * k, from: 1500 + Math.random() * 900, to: 380 }); },
+    // the Shardbearer's ghost: a soft, far-off chime
+    ghost() { [[1318.5, 0], [1760, 0.13], [2637, 0.27], [1975.5, 0.42]].forEach(([f, d]) => { tone({ freq: f, dur: 0.9, type: 'sine', vol: 0.055, delay: d, attack: 0.03 }); tone({ freq: f * 2.01, dur: 0.5, type: 'sine', vol: 0.014, delay: d, attack: 0.03 }); }); },
     lamp() { tone({ freq: 1200, dur: 0.04, type: 'square', vol: 0.05 }); },
   };
 }

@@ -3,6 +3,8 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { clamp, lerp, damp, smoothstep, fbm2, noise2, mulberry32, mergeColored, addCaustics, CAUSTIC_GLSL } from './util.js';
 import { makeMass, meshMass, createSolids, gradient, noise3 } from './solid.js';
+import { buildCave, caveDefs, meshCave, castToWall } from './cave.js';
+import { createReef, createShells, forestAt, meadowAt, gardenAt, rubbleAt } from './reef.js';
 
 export const WORLD = {
   radius: 240,        // soft edge: a current turns you back
@@ -293,6 +295,89 @@ export function createWorld(scene) {
   // true when (x, z) is under or inside one of the masses (so nothing tall or solid is scattered there)
   const inMass = (x, z, margin = 1) => solids.masses.some((m) => m.kind === 'rock' && x > m.box.min.x - margin && x < m.box.max.x + margin && z > m.box.min.z - margin && z < m.box.max.z + margin);
 
+  // ---------- the cave systems (js/cave.js): long tunnels and rooms under the reef ----------
+  const GLOW_TINTS = ['#59f2ff', '#8dffb0', '#ff7de9', '#b28dff', '#ffe27a'];
+  const systems = caveDefs().map((def) => solids.add(buildCave(def, floorDepth)));
+  const caveLights = [];   // { x, y, z, r, g, b, k }: what glows inside, baked onto the walls around it
+  const ROOM_TINT = { glow: '#3fd6a6', crystal: '#8a7bff', vent: '#ff9a6a', hoard: '#d9a8ff', pool: '#8fe8ff', nook: '#ffd27a' };
+  {
+    const cr = mulberry32(5150), dir = new THREE.Vector3(), hit = new THREE.Vector3(), nrm = new THREE.Vector3();
+    const light = (p, color, k) => caveLights.push({ x: p.x, y: p.y, z: p.z, r: color.r, g: color.g, b: color.b, k });
+    const ROOM_GLOW = { crystal: ['#59f2ff', '#b28dff', '#ff7de9'], glow: ['#8dffb0', '#59f2ff', '#ffe27a'], hoard: ['#d9a8ff', '#ff9ad8'], vent: ['#ffb070', '#ff7de9'], pool: ['#8fe8ff', '#cfffff'], nook: ['#ffe27a', '#8dffb0'] };
+    for (const m of systems) {
+      const entry = {
+        name: m.name, kind: 'system', mouth: m.mouths[0].pos.clone(), inside: m.rooms[0].pos.clone(), exit: m.mouths[m.mouths.length - 1].pos.clone(),
+        depth: -m.rooms[0].pos.y, radius: m.rooms[0].radius, mass: m, length: m.length,
+        rooms: m.rooms.map((r) => ({ name: r.name, kind: r.kind, pos: r.pos.clone(), radius: r.radius, floor: null })),
+        airPockets: m.pockets.map((p) => ({ name: p.name, pos: p.pos.clone(), y: p.y, r: p.r })),
+        exits: m.mouths.map((o) => ({ name: o.name, kind: o.kind, pos: o.pos.clone(), depth: o.depth })),
+        crystals: [], glowPlants: [], vents: [], motes: [], worms: [], shellSpots: [], triangles: 0,
+      };
+      caves.push(entry);
+      // a point on the wall, floor or roof, looking out from `c`
+      const onWall = (c, dx, dy, dz, max = 30) => { dir.set(dx, dy, dz).normalize(); if (!castToWall(m, c, dir, max, hit)) return null; m.normalAt(hit.x, hit.y, hit.z, 0.3, nrm); return { pos: hit.clone(), nrm: nrm.clone() }; };
+      // a point on the floor of a room, somewhere within `spread` of the way across it
+      const onFloor = (room, spread) => {
+        for (let tries = 0; tries < 40; tries++) {
+          const a = cr() * 6.283, q = Math.sqrt(cr()) * spread, from = new THREE.Vector3(room.pos.x + Math.cos(a) * room.radii[0] * q, room.pos.y, room.pos.z + Math.sin(a) * room.radii[2] * q);
+          if (m.airDist(from.x, from.y, from.z) > -0.6) continue;
+          const w = onWall(from, 0, -1, 0, 14);
+          if (w && w.nrm.y > 0.45) return w;
+        }
+        return null;
+      };
+      m.rooms.forEach((room, ri) => {
+        const c = room.pos, tints = ROOM_GLOW[room.kind], deep = -c.y > 70;
+        const f = onWall(c, 0.05, -1, 0.05);
+        entry.rooms[ri].floor = f ? f.pos.clone() : c.clone();
+        for (let i = 0, tries = 0, want = room.kind === 'crystal' ? 34 : room.kind === 'hoard' ? 10 : 6; i < want && tries < 200; tries++) {
+          const a = cr() * 6.283, w = onWall(c, Math.cos(a), cr() * 1.7 - 0.75, Math.sin(a), room.radius + 6);
+          if (!w || w.pos.distanceTo(c) > room.radius + 5) continue;
+          const col = new THREE.Color(tints[(cr() * tints.length) | 0]), size = (room.kind === 'crystal' ? 0.9 : 0.6) + cr() * 1.3;
+          entry.crystals.push({ pos: w.pos, nrm: w.nrm, size, color: col });
+          light(w.pos.clone().addScaledVector(w.nrm, 0.5), col, size * 1.2);
+          i++;
+        }
+        for (let i = 0, want = room.kind === 'glow' ? 46 : room.kind === 'vent' ? 12 : room.kind === 'pool' ? 0 : 6; i < want; i++) {
+          const w = onFloor(room, 0.9);
+          if (!w) continue;
+          const col = new THREE.Color(GLOW_TINTS[(cr() * GLOW_TINTS.length) | 0]), size = 0.6 + cr() * 1.2;
+          entry.glowPlants.push({ pos: w.pos, size, color: col });
+          light(w.pos.clone().setY(w.pos.y + size), col, size * 0.9);
+        }
+        if (room.kind === 'vent' && f) { const v = new THREE.Vector3(f.pos.x, f.pos.y + 1.4, f.pos.z); entry.vents.push(v); entry.rooms[ri].vent = v; }
+        if (room.kind === 'vent' && deep) for (let i = 0; i < 14; i++) { const w = onFloor(room, 0.85); if (w) entry.worms.push(w); }
+        // pearl shells: a hoard in one room, a prize at each dead end, a few along the way
+        const [ones, fives] = { hoard: deep ? [6, 2] : [12, 2], nook: [0, 1], crystal: [3, 0], glow: [2, 0], vent: [2, 0], pool: [0, 0] }[room.kind];
+        for (let i = 0; i < ones + fives; i++) { const w = onFloor(room, room.kind === 'hoard' ? 0.55 : 0.7); if (w) entry.shellSpots.push({ x: w.pos.x, y: w.pos.y + 0.1, z: w.pos.z, value: i < fives ? 5 : 1 }); }
+      });
+      // glowing specks along the passages: gold on the way to air, sea-green where air is far
+      const gold = new THREE.Color('#ffd27a'), green = new THREE.Color('#4ff0d0');
+      for (const n of m.nodes) {
+        if (n.goal === 'exit') continue;
+        for (let k = 0; k < 2; k++) {
+          const a = cr() * 6.283, w = onWall(n.p, Math.cos(a), cr() * 1.6 - 0.8, Math.sin(a), 14);
+          if (!w) continue;
+          const col = gold.clone().lerp(green, smoothstep(12, 60, n.cost));
+          entry.motes.push({ pos: w.pos.addScaledVector(w.nrm, 0.04), size: 0.5 + cr() * 0.9, color: col });
+          light(w.pos, col, 0.3);
+        }
+      }
+      for (const p of m.pockets) for (let k = 0; k < 6; k++) light(new THREE.Vector3(p.pos.x + Math.cos(k) * p.r * 0.6, p.y - 0.6, p.pos.z + Math.sin(k) * p.r * 0.6), new THREE.Color('#9fe8ff'), 2.2);
+    }
+  }
+  const caveAir = (x, y, z, margin = 0) => { for (const m of systems) if (m.inAir(x, y, z, margin)) return m; return null; };
+  // ledges that stand out from the face of the wall: a flat top to rest things on, an overhang beneath
+  const ledges = [];
+  for (const [deg, D, len] of [[20, 36, 7], [48, 44, 6], [130, 38, 8], [172, 46, 6], [215, 35, 7], [240, 42, 8], [262, 37, 6], [322, 47, 7], [345, 39, 8], [118, 50, 6]]) {
+    const a = (deg * Math.PI) / 180, dx = Math.cos(a), dz = Math.sin(a);
+    let r = 60;
+    while (floorDepth(dx * r, dz * r) < D && r < 200) r += 0.25;
+    const x = dx * (r + 0.8), z = dz * (r + 0.8), tx = -dz, tz = dx, R = 2.6 + (deg % 7) * 0.12;
+    if (systems.some((m) => m.inAir(x, -D, z, 9)) || inMass(x, z, 6)) continue;
+    ledges.push(solids.add(makeMass({ name: 'ledge', kind: 'rock', solid: [['c', x - tx * len, -D - 0.6, z - tz * len, x + tx * len, -D - 0.2, z + tz * len, R, R * 0.8], ['s', x + tx * len * 0.3 + dx * 0.8, -D - 0.8, z + tz * len * 0.3 + dz * 0.8, R * 0.9]], k: 1.5, noise: 0.9, nf: 0.3, cell: 0.7, top: -D + 0.5 })));
+  }
+
   // ---------- sea floor ----------
   // One smooth-shaded sheet, drawn as tiles so the tiles behind the camera are skipped.
   const SIZE = 600, SEG = 272, TILES = 8;
@@ -305,6 +390,7 @@ export function createWorld(scene) {
   const fcol = new Float32Array(fp.count * 3);
   const sand = new THREE.Color('#f3e3b4'), sand2 = new THREE.Color('#dcc890'), warm = new THREE.Color('#f6d9b0'), cool = new THREE.Color('#e3e6c2');
   const stone = new THREE.Color('#7f8ea3'), deep = new THREE.Color('#3a4868'), ooze = new THREE.Color('#2a2f4c'), c = new THREE.Color();
+  const forestFloor = new THREE.Color('#6f8f5e'), meadowFloor = new THREE.Color('#b9d68f'), coralSand = new THREE.Color('#fff0d8');
   for (let i = 0; i < fp.count; i++) {
     const x = fp.getX(i), z = fp.getZ(i), d = -fp.getY(i);
     const n = fbm2(x * 0.11 + 40, z * 0.11 - 12, 3);
@@ -316,15 +402,32 @@ export function createWorld(scene) {
     c.lerp(stone, smoothstep(13, 30, d + (n - 0.5) * 8));
     c.lerp(deep, smoothstep(30, 56, d));
     c.lerp(ooze, smoothstep(62, 92, d) * (0.6 + 0.4 * n));                   // the fine silt of the abyss
+    // each kind of ground shows what grows on it: dim green under kelp, pale green in the grass, grey rubble, coral sand
+    if (d < 80) {
+      const fo = forestAt(x, z), me = meadowAt(x, z, d), ru = rubbleAt(x, z, d), ga = gardenAt(x, z, d);
+      if (fo > 0) c.lerp(forestFloor, fo * 0.55).multiplyScalar(1 - fo * 0.2 * (0.5 + noise2(x * 0.35, z * 0.35)));
+      if (me > 0) c.lerp(meadowFloor, me * 0.42);
+      if (ru > 0) c.lerp(stone, ru * 0.4).multiplyScalar(1 - ru * 0.12 * noise2(x * 0.8, z * 0.8));
+      if (ga > 0) c.lerp(coralSand, ga * 0.3);
+    }
     fcol[i * 3] = c.r; fcol[i * 3 + 1] = c.g; fcol[i * 3 + 2] = c.b;
   }
   fgeo.setAttribute('color', new THREE.BufferAttribute(fcol, 3));
-  const floorMat = addCaustics(new THREE.MeshLambertMaterial({ vertexColors: true }), time, 0.75);
-  const floorCaustics = floorMat.onBeforeCompile;
-  floorMat.onBeforeCompile = (shader) => {
-    floorCaustics(shader);
-    // soft sand ripples, drawn per pixel so they stay smooth; they fade with distance and depth
-    shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  // where a cave breaks out through the ground, the ground itself is not drawn (the cave's own rock rings the opening)
+  const holes = systems.flatMap((m) => m.mouths).slice(0, 4);
+  function makeFloorMat(holed) {
+    const mat = addCaustics(new THREE.MeshLambertMaterial({ vertexColors: true }), time, 0.75), caustics = mat.onBeforeCompile;
+    mat.onBeforeCompile = (shader) => {
+      caustics(shader);
+      if (holed) Object.assign(shader.uniforms, { uHoleA: { value: holes.map((h) => h.a) }, uHoleB: { value: holes.map((h) => h.b) }, uHoleR: { value: holes.map((h) => h.r + 0.4) } });
+      // soft sand ripples, drawn per pixel so they stay smooth; they fade with distance and depth
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>\n${holed ? `uniform vec3 uHoleA[${holes.length}]; uniform vec3 uHoleB[${holes.length}]; uniform float uHoleR[${holes.length}];` : ''}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+        ${holed ? `for (int i = 0; i < ${holes.length}; i++) {
+          vec3 pa = vCausticPos - uHoleA[i], ba = uHoleB[i] - uHoleA[i];
+          if (length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)) < uHoleR[i]) discard;
+        }` : ''}
         {
           vec2 rp = vCausticPos.xz;
           float rWarp = sin(rp.x * 0.23 + rp.y * 0.11) * 1.7 + sin(rp.y * 0.31 - rp.x * 0.17) * 1.3;
@@ -332,8 +435,11 @@ export function createWorld(scene) {
           float rip = sin(rPh) * (1.0 - smoothstep(0.35, 1.3, fwidth(rPh)));
           diffuseColor.rgb *= 1.0 + rip * 0.06 * smoothstep(-34.0, -14.0, vCausticPos.y);
         }`);
-  };
-  floorMat.customProgramCacheKey = () => 'floor-ripples';
+    };
+    mat.customProgramCacheKey = () => 'floor-ripples' + (holed ? '-holes' : '');
+    return mat;
+  }
+  const floorMat = makeFloorMat(false), floorMatHoled = makeFloorMat(true);
   const chunks = [];   // { mesh, x, y, z, r, fogK (glowing things: their thinner fog), big, max, far }: hidden when the fog has swallowed them
   {
     const src = fgeo.index.array, per = SEG / TILES, row = SEG * 6;
@@ -354,7 +460,8 @@ export function createWorld(scene) {
       for (let iz = tz * per; iz <= (tz + 1) * per; iz += 2) for (let ix = tx * per; ix <= (tx + 1) * per; ix += 2) { const y = fp.getY(iz * (SEG + 1) + ix); lo = Math.min(lo, y); hi = Math.max(hi, y); }
       const mid = (lo + hi) / 2, rad = Math.hypot(span * 0.7072, (hi - lo) / 2 + 1);
       tile.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, mid, cz), rad);
-      const m = new THREE.Mesh(tile, floorMat);
+      const holed = holes.some((h) => Math.hypot(h.at.x - cx, h.at.z - cz) < span * 0.7072 + 9);
+      const m = new THREE.Mesh(tile, holed ? floorMatHoled : floorMat);
       group.add(m);
       chunks.push({ mesh: m, x: cx, y: mid, z: cz, r: rad, big: true });
     }
@@ -525,39 +632,10 @@ export function createWorld(scene) {
     return made;
   }
 
-  // rocks: smooth, lumpy boulders
-  function boulder(detail, seed) {
-    const g = weld(new THREE.IcosahedronGeometry(1, detail));
-    const p = g.attributes.position, cols = new Float32Array(p.count * 3), v = new THREE.Vector3();
-    for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i).normalize();
-      const n = fbm2(v.x * 1.3 + v.y * 0.6 + seed, v.z * 1.3 - v.y * 0.7 + seed * 1.7, 2);
-      const n2 = noise2(v.x * 2.6 + v.z * 1.5 + seed, v.y * 2.6 - v.z * 1.2 - seed);
-      v.multiplyScalar(0.78 + 0.34 * n + 0.05 * n2);
-      p.setXYZ(i, v.x, v.y, v.z);
-      const k = 0.8 + 0.3 * n + 0.08 * n2;   // paler on the bulges, darker in the hollows
-      cols[i * 3] = k; cols[i * 3 + 1] = k * 1.01; cols[i * 3 + 2] = k * 1.04;
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-    g.computeVertexNormals();
-    return g;
-  }
   const rockMat = addCaustics(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), time, 0.5, 0.07);
-  scatter([[boulder(2, 3.1), boulder(1, 3.1)], [boulder(4, 11.7), boulder(3, 11.7)]], rockMat, 430, (x, z, d, o, cl) => {
-    if (Math.hypot(x, z) < 12 || inMass(x, z, 5)) return false;
-    const big = rand() < 0.18;
-    const s = big ? 2.2 + rand() * 3.4 : 0.5 + rand() * 1.3;
-    o.position.set(x, -d + s * 0.25, z);
-    o.scale.set(s * (0.8 + rand() * 0.6), s * (0.55 + rand() * 0.6), s * (0.8 + rand() * 0.6));
-    o.rotation.set(rand() * 3, rand() * 6, rand() * 3);
-    if (big) colliders.push({ kind: 'rock', x, y: -d + s * 0.25, z, r: s * 0.82 });
-    cl.set('#8a97a8').lerp(new THREE.Color('#2e3a58'), smoothstep(14, 50, d)).offsetHSL(0, 0, (rand() - 0.5) * 0.08);
-    return big ? 2 : 1;
-  });
 
   // ---------- the caves themselves ----------
   // Glowing crystals for the two caverns: found by walking out from the middle of each room to its wall or floor.
-  const GLOW_TINTS = ['#59f2ff', '#8dffb0', '#ff7de9', '#b28dff', '#ffe27a'];
   {
     const cr = mulberry32(909), g = new THREE.Vector3();
     for (const cave of caves) {
@@ -586,7 +664,7 @@ export function createWorld(scene) {
     const blush = new THREE.Color('#d08fae'), moss = new THREE.Color('#7fc0a0');
     // tunnels and caverns carry a little more of their own light, so the crystals' glow shows on the rock around them
     const caveMat = addCaustics(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), time, 0.5, 0.11);
-    for (const cave of caves) {
+    for (const cave of [...caves.filter((cv) => cv.kind !== 'system'), ...ledges.map((mass) => ({ mass, kind: 'arch' }))]) {
       const m = cave.mass, lit = cave.crystals || [];
       const geo = meshMass(m, m.cell, (x, y, z, n, out) => {
         const d = -y, n1 = noise3(x * 0.3, y * 0.3, z * 0.3), n2 = noise3(x * 1.1 + 7, y * 1.1, z * 1.1 - 3);
@@ -612,60 +690,92 @@ export function createWorld(scene) {
     }
   }
 
-  // coral: three shapes, tinted per instance
-  const coralMat = () => addCaustics(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), time, 0.4, 0.3);
-  const CORAL_TINTS = ['#ff7aa8', '#ff9b54', '#ffd166', '#c77dff', '#5ee6c8', '#ff6b6b', '#7bdff2'];
-  // branching coral: limbs that curve up and out and end in a round bud
-  function branchCoral(radial, stemT, budA) {
-    const parts = [{ geo: new THREE.SphereGeometry(0.24, radial * 2, 3, 0, Math.PI * 2, 0, Math.PI / 2), scale: [1, 0.55, 1] }];
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + 0.2, h = 1 + (i % 3) * 0.35, reach = h * (0.3 + (i % 2) * 0.2);
-      const ca = Math.cos(a), sa = Math.sin(a), rb = 0.118;
-      const at = (t) => new THREE.Vector3(ca * (0.05 + reach * Math.pow(t, 1.5)), h * 0.9 * t, sa * (0.05 + reach * Math.pow(t, 1.5)));
-      const pts = stemT.map(at), radii = stemT.map((t) => lerp(0.13, 0.07, Math.pow(t, 0.8)));
-      const up = at(1).sub(at(0.9)).normalize(), bud = at(1).addScaledVector(up, rb * 0.8);
-      for (const ang of budA) { pts.push(bud.clone().addScaledVector(up, -Math.cos(ang) * rb)); radii.push(Math.sin(ang) * rb); }
-      parts.push({ geo: limb(pts, radii, new THREE.Vector3(-sa, 0, ca), radial, 0.36) });
+  // (what lies inside a cave system is drawn only from inside it, or from near one of its mouths)
+  const caveSeen = new Map();
+  let deepIn = false;
+  function lookForCaves(cp) {
+    deepIn = false;
+    let any = false;
+    for (const m of systems) {
+      let dm = 1e9;
+      for (const o of m.mouths) dm = Math.min(dm, Math.hypot(cp.x - o.at.x, cp.y - o.at.y, cp.z - o.at.z));
+      const inside = m.inAir(cp.x, cp.y, cp.z, 2.5);
+      caveSeen.set(m, inside || dm < 36);
+      any = any || inside || dm < 36;
+      if (inside && dm > 30) deepIn = true;
     }
-    return shade(mergeColored(parts), soft(0.74, 1.1, 0, 1.3));
+    caveSeen.set('any', any);
   }
-  // brain coral: soft mounds (only the part above the sand)
-  const mound = (r, w, hgt) => new THREE.SphereGeometry(r, w, hgt, 0, Math.PI * 2, 0, Math.PI * 0.8);
-  const brainCoral = (w1, h1, w2, h2) => shade(mergeColored([
-    { geo: mound(0.7, w1, h1), scale: [1, 0.6, 1], pos: [0, 0.2, 0] },
-    { geo: mound(0.4, w2, h2), scale: [1, 0.65, 1], pos: [0.55, 0.12, 0.2] },
-    { geo: mound(0.33, w2, h2), scale: [1, 0.65, 1], pos: [-0.4, 0.1, -0.45] },
-  ]), soft(0.72, 1.1, -0.05, 0.6));
-  // tube coral: flared tubes with a rounded lip and a dark throat
-  const V2 = (x, y) => new THREE.Vector2(x, y);
-  function tubeCoral(radial) {
-    const parts = [];
-    for (let i = 0; i < 5; i++) {
-      const a = i * 1.26, h = 0.7 + (i % 3) * 0.4;
-      const where = { pos: [Math.cos(a) * 0.25, 0, Math.sin(a) * 0.25], rot: [Math.sin(a) * 0.15, 0, -Math.cos(a) * 0.15] };
-      parts.push({ geo: new THREE.LatheGeometry([V2(0.1, -0.1), V2(0.125, h * 0.5), V2(0.17, h * 0.94), V2(0.172, h), V2(0.135, h + 0.035)], radial), ...where });
-      parts.push({ geo: new THREE.LatheGeometry([V2(0.135, h + 0.035), V2(0.095, h - 0.1), V2(0, h - 0.22)], radial), color: '#8a7f9c', ...where });
+  // the cave systems: their walls in blocks, so only the stretch around the diver is drawn
+  {
+    const caveWallMat = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true });
+    caveWallMat.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aGlow; varying vec3 vGlowC;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlowC = aGlow;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGlowC;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlowC + diffuseColor.rgb * 0.06;');
+    };
+    caveWallMat.customProgramCacheKey = () => 'cave-wall';
+    const LC = 7, lk = (i, j, k) => (i + 200) + (j + 200) * 400 + (k + 200) * 160000, grid = new Map();
+    for (const l of caveLights) { const key = lk(Math.floor(l.x / LC), Math.floor(l.y / LC), Math.floor(l.z / LC)); let cell = grid.get(key); if (!cell) grid.set(key, cell = []); cell.push(l); }
+    const inner = new THREE.Color('#6b7088'), innerDeep = new THREE.Color('#474a66'), outer = new THREE.Color('#5a6680'), outerDeep = new THREE.Color('#272c47');
+    for (const cave of caves) {
+      if (cave.kind !== 'system') continue;
+      const m = cave.mass, roomTints = m.rooms.map((r) => new THREE.Color(ROOM_TINT[r.kind]));
+      const geos = meshCave(m, 0.7, 22.4, (x, y, z, n, out, glow) => {
+        const d = -y, n1 = noise3(x * 0.3, y * 0.3, z * 0.3), n2 = noise3(x * 1.1 + 7, y * 1.1, z * 1.1 - 3);
+        if (y > fyAt(x, z) - 0.6) { out.copy(outer).lerp(outerDeep, smoothstep(40, 90, d)).multiplyScalar(0.76 + 0.34 * n1 + 0.1 * n2 + 0.12 * n.y); return; }   // the boulders round a mouth
+        out.copy(inner).lerp(innerDeep, smoothstep(30, 85, d));
+        out.multiplyScalar(0.66 + 0.3 * n1 + 0.12 * n2 + 0.07 * Math.sin(y * 2.4 + n1 * 7) + 0.1 * n.y);   // bands, like old layers of silt
+        for (let i = 0; i < m.rooms.length; i++) { const r = m.rooms[i], q = Math.hypot(x - r.pos.x, y - r.pos.y, z - r.pos.z) / (r.radius + 4); if (q < 1) out.lerp(roomTints[i], 0.24 * (1 - q)); }
+        const ci = Math.floor(x / LC), cj = Math.floor(y / LC), ck = Math.floor(z / LC);
+        for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) for (let k = ck - 1; k <= ck + 1; k++) {
+          const cell = grid.get(lk(i, j, k));
+          if (!cell) continue;
+          for (const l of cell) {
+            const lx = l.x - x, ly = l.y - y, lz = l.z - z, dd = lx * lx + ly * ly + lz * lz;
+            if (dd >= 49) continue;
+            const s = 0.5 * (l.k / (1 + dd * 0.45)) * (1 - dd / 49) * (0.4 + 0.6 * Math.max(0, (lx * n.x + ly * n.y + lz * n.z) / Math.sqrt(dd + 0.01)));
+            glow.r += l.r * s; glow.g += l.g * s; glow.b += l.b * s;
+          }
+        }
+        const peak = Math.max(glow.r, glow.g, glow.b);
+        if (peak > 0.6) glow.multiplyScalar(0.6 / peak);
+      }, (x, y, z) => {
+        const t = y - fyAt(x, z), a = Math.abs(m.airDist(x, y, z)), pd = m.portalDist(x, y, z);
+        return (a < 0.45 && (t < 0.7 || pd < 0.6)) || (Math.abs(pd) < 0.45 && t > -1);
+      });
+      for (const geo of geos) {
+        const mesh = new THREE.Mesh(geo, caveWallMat), sp = geo.boundingSphere;
+        group.add(mesh);
+        const atMouth = m.mouths.some((o) => o.at.distanceTo(sp.center) < sp.radius + 12);
+        chunks.push({ mesh, x: sp.center.x, y: sp.center.y, z: sp.center.z, r: sp.radius, big: true, max: atMouth ? 0 : 75, cave: atMouth ? null : m, inside: true });
+        cave.triangles += geo.index.count / 3;
+      }
     }
-    return shade(mergeColored(parts), soft(0.72, 1.12, 0, 1.4));
-  }
-  const CORALS = [
-    [[branchCoral(7, [0, 0.33, 0.66, 1], [0.75, 1.3, 1.9, 2.45]), branchCoral(5, [0, 0.5, 1], [0.75, 1.57, 2.45])], 190],
-    [[brainCoral(30, 12, 16, 7), brainCoral(10, 5, 8, 4)], 150],
-    [[tubeCoral(12), tubeCoral(6)], 130],
-  ];
-  for (const [geo, count] of CORALS) {
-    scatter([geo], coralMat(), count, (x, z, d, o, cl) => {
-      if (d > 34 || Math.hypot(x, z) < 7 || inMass(x, z, 0)) return false;
-      if (fbm2(x * 0.05 + 3, z * 0.05 + 8, 2) < 0.42 && rand() < 0.8) return false; // gardens, not carpet
-      const s = 0.8 + rand() * 1.6;
-      o.position.set(x, -d - 0.05, z);
-      o.scale.setScalar(s);
-      o.rotation.set(0, rand() * 6.28, 0);
-      cl.set(CORAL_TINTS[(rand() * CORAL_TINTS.length) | 0]).offsetHSL((rand() - 0.5) * 0.04, 0, (rand() - 0.5) * 0.1);
-      return true;
+    // the still water at the top of each air pocket, seen from below
+    const poolMat = new THREE.ShaderMaterial({
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 } }]), fog: true, side: THREE.DoubleSide,
+      vertexShader: surfMat.vertexShader,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        varying vec3 vW;
+        #include <fog_pars_fragment>
+        ${CAUSTIC_GLSL}
+        void main() {
+          float c = causticPattern(vW.xz * 0.55, uTime * 0.8);
+          gl_FragColor = vec4(mix(vec3(0.2, 0.55, 0.66), vec3(0.85, 1.0, 1.0), clamp(c, 0.0, 1.0)), 1.0);
+          #include <fog_fragment>
+        }`,
     });
+    poolMat.uniforms.uTime = time;
+    for (const m of systems) for (const p of m.pockets) {
+      const mesh = new THREE.Mesh(new THREE.CircleGeometry(p.r + 4, 28).rotateX(Math.PI / 2), poolMat);
+      mesh.position.set(p.pos.x, p.y, p.pos.z);
+      group.add(mesh);
+      chunks.push({ mesh, x: p.pos.x, y: p.y, z: p.pos.z, r: p.r + 4, big: true, max: 75, cave: m, inside: true });
+    }
   }
 
+  const V2 = (x, y) => new THREE.Vector2(x, y);
   // Leaves are lit the same from both sides (no dark back face), and may sway.
   function leafy(mat, name, sway) {
     mat.onBeforeCompile = (shader) => {
@@ -683,7 +793,7 @@ export function createWorld(scene) {
     return mat;
   }
 
-  // kelp: two crossed fronds that twist as they rise, ruffled at the edges, and sway
+  // a frond: two crossed blades that twist as they rise, ruffled at the edges (the ghost kelp of the deep is made of these)
   function frond(turn, ROWS) {
     const pos = [], idx = [];
     for (let k = 0; k <= ROWS; k++) {
@@ -702,106 +812,6 @@ export function createWorld(scene) {
     g.computeVertexNormals();
     return g;
   }
-  const kelpGeo = (rows) => shade(mergeColored([{ geo: frond(0, rows) }, { geo: frond(Math.PI / 2, rows) }]), (x, y, z) => {
-    const t = smoothstep(0, 1, y), rib = 1 + 0.28 * (1 - smoothstep(0.08, 0.3, Math.hypot(x, z)));   // paler toward the tip and along the midrib
-    return [lerp(0.5, 1.18, t) * rib, lerp(0.62, 1.1, t) * rib, lerp(0.6, 0.82, t)];
-  });
-  const kelpMat = leafy(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, emissive: 0x2f9a55, emissiveIntensity: 0.45 }), 'kelp', `
-          float kPhase = instanceMatrix[3].x * 0.7 + instanceMatrix[3].z * 0.5;
-          float kH = position.y;
-          transformed.x += sin(uTime * 1.1 + kPhase + kH * 3.0) * kH * kH * 0.28;
-          transformed.z += cos(uTime * 0.8 + kPhase * 1.3 + kH * 2.4) * kH * kH * 0.22;
-          transformed.x *= 1.0 - kH * 0.55;
-          transformed.z *= 1.0 - kH * 0.55;`);
-  const kelpSpots = [];
-  scatter([[kelpGeo(16), kelpGeo(8)]], kelpMat, 340, (x, z, d, o, cl) => {
-    if (d < 6 || d > 30 || Math.hypot(x, z) < 14 || inMass(x, z, 1)) return false;
-    if (fbm2(x * 0.035 - 20, z * 0.035 + 31, 2) < 0.55) return false; // forests in patches
-    const h = Math.min(d - 1.5, 5 + rand() * 9);
-    o.position.set(x, -d - 0.1, z);
-    o.scale.set(1 + rand() * 0.6, h, 1 + rand() * 0.6);
-    o.rotation.set(0, rand() * 6.28, 0);
-    cl.set('#6fd66a').lerp(new THREE.Color('#2fa77a'), rand()).offsetHSL(0, 0, (rand() - 0.5) * 0.08);
-    kelpSpots.push({ x, z, top: -d + h });
-    return true;
-  });
-
-  // seagrass tufts: curved blades that taper to a point
-  const grassGeo = (T) => {
-    const pos = [], nor = [], cols = [];
-    const push = (v, n, t) => { pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z); cols.push(lerp(0.5, 1.2, t), lerp(0.58, 1.15, t), lerp(0.55, 0.9, t)); };
-    const last = T.length - 2;
-    for (let b = 0; b < 7; b++) {
-      const a = b * 0.9 + (b % 2) * 0.35, lean = 0.22 + ((b * 5) % 7) * 0.07, hb = 0.55 + ((b * 3) % 7) * 0.065, w = 0.05;
-      const dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), sideV = new THREE.Vector3(-dir.z, 0, dir.x);
-      const n = dir.clone().multiplyScalar(0.55).setY(0.85).normalize();
-      const at = (t, sgn) => dir.clone().multiplyScalar(0.02 + (b % 3) * 0.03 + lean * hb * t * t).setY(hb * (t - 0.12 * t * t)).addScaledVector(sideV, sgn * w * (1 - Math.pow(t, 1.6)));
-      for (let k = 0; k <= last; k++) {
-        const t0 = T[k], t1 = T[k + 1];
-        if (k < last) { push(at(t0, -1), n, t0); push(at(t0, 1), n, t0); push(at(t1, -1), n, t1); push(at(t1, -1), n, t1); push(at(t0, 1), n, t0); push(at(t1, 1), n, t1); }
-        else { push(at(t0, -1), n, t0); push(at(t0, 1), n, t0); push(at(1, 0), n, 1); }
-      }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-    return g;
-  };
-  const grassMat = leafy(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, emissive: 0x2f9a55, emissiveIntensity: 0.4 }), 'grass', `
-          float gPhase = instanceMatrix[3].x * 1.3 + instanceMatrix[3].z * 0.9;
-          float gH = position.y * position.y;
-          transformed.x += sin(uTime * 1.5 + gPhase) * gH * 0.13;
-          transformed.z += cos(uTime * 1.15 + gPhase * 1.7) * gH * 0.1;`);
-  scatter([[grassGeo([0, 0.3, 0.58, 0.82, 1]), grassGeo([0, 0.5, 1])]], grassMat, 700, (x, z, d, o, cl) => {
-    if (d > 26 || Math.hypot(x, z) < 6) return false;
-    if (fbm2(x * 0.06 + 50, z * 0.06 - 4, 2) < 0.45) return false;
-    o.position.set(x, -d - 0.05, z); o.scale.set(1 + rand(), 0.7 + rand() * 1.3, 1 + rand()); o.rotation.set(0, rand() * 6.28, 0);
-    cl.set('#8fe07a').lerp(new THREE.Color('#3fb890'), rand());
-    return true;
-  });
-  // starfish and shells
-  const starGeo = (N, fracs) => {
-    const cols = [1.12, 1.12, 1.12];
-    const pts = [new THREE.Vector3(0, 0.13, 0)];
-    for (const f of fracs) {
-      for (let j = 0; j < N; j++) {
-        const th = ((j + 0.5) / N) * Math.PI * 2, arm = Math.pow(0.5 + 0.5 * Math.cos(th * 5), 1.4);
-        const rad = (0.17 + 0.33 * arm) * f;
-        pts.push(new THREE.Vector3(Math.cos(th) * rad, 0.005 + 0.12 * (1 - f * f) * (0.45 + 0.55 * arm), Math.sin(th) * rad));
-        const k = lerp(1.1, 0.8, f) * (0.9 + 0.1 * arm);
-        cols.push(k, k, k);
-      }
-    }
-    const idx = [];
-    for (let j = 0; j < N; j++) idx.push(0, 1 + (j + 1) % N, 1 + j);
-    for (let i = 0; i < fracs.length - 1; i++) for (let j = 0; j < N; j++) {
-      const a = 1 + i * N + j, b = 1 + i * N + (j + 1) % N, c2 = a + N, d = b + N;
-      idx.push(a, b, c2, c2, b, d);
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flatMap((v) => [v.x, v.y, v.z]), 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-    g.setIndex(idx);
-    g.computeVertexNormals();
-    return g;
-  };
-  scatter([[starGeo(30, [0.4, 0.75, 1]), starGeo(20, [0.5, 1])]], coralMat(), 120, (x, z, d, o, cl) => {
-    if (d > 40) return false;
-    o.position.set(x, -d + 0.02, z); o.scale.setScalar(0.7 + rand() * 0.9); o.rotation.set(0, rand() * 6.28, 0);
-    cl.set(['#ff7a59', '#ffb347', '#ff6fa3', '#b28dff'][(rand() * 4) | 0]);
-    return true;
-  });
-  const shellGeo = (w, hgt) => shade(mergeColored([
-    { geo: new THREE.SphereGeometry(0.3, w, hgt, 0, Math.PI * 2, 0, Math.PI / 2), scale: [1, 0.55, 0.85] },
-    { geo: new THREE.SphereGeometry(0.3, w, hgt, 0, Math.PI * 2, 0, Math.PI / 2), scale: [1, 0.5, 0.85], rot: [-0.9, 0, 0], pos: [0, 0.02, -0.2] },
-    { geo: new THREE.SphereGeometry(0.09, w - 2, hgt), color: '#fff8ff', pos: [0, 0.08, -0.05] },
-  ]), soft(0.8, 1.08, 0, 0.2));
-  scatter([[shellGeo(12, 6), shellGeo(8, 4)]], coralMat(), 150, (x, z, d, o, cl) => {
-    o.position.set(x, -d + 0.02, z); o.scale.setScalar(0.7 + rand() * 1.2); o.rotation.set(0, rand() * 6.28, 0);
-    cl.set(['#ffd6ea', '#d7f3ff', '#ffe9b8', '#e2d4ff'][(rand() * 4) | 0]);
-    return true;
-  });
   // vents in the deep that breathe bubbles: rounded chimneys with a dark mouth
   const vents = [];
   const ventGeo = mergeColored([
@@ -812,7 +822,7 @@ export function createWorld(scene) {
   const ventQuota = [[30, 58, 5], [58, 84, 5], [84, 101, 6]];
   scatter(ventGeo, rockMat, 16, (x, z, d, o, cl) => {
     const q = ventQuota.find((v) => d >= v[0] && d < v[1]);
-    if (!q || !q[2] || inMass(x, z, 3) || Math.hypot(x, z) > WORLD.radius - 20 || vents.some((v) => Math.hypot(v.x - x, v.z - z) < 35)) return false;
+    if (!q || !q[2] || inMass(x, z, 3) || caveAir(x, -d + 1, z, 9) || Math.hypot(x, z) > WORLD.radius - 20 || vents.some((v) => Math.hypot(v.x - x, v.z - z) < 35)) return false;
     q[2]--;
     o.position.set(x, -d + 0.5, z); o.scale.setScalar(1 + rand()); o.rotation.set(0, 0, 0);
     cl.set('#4a4466'); vents.push(new THREE.Vector3(x, -d + 1.4, z));
@@ -821,6 +831,10 @@ export function createWorld(scene) {
     for (const cave of caves) {
       if (!cave.vent) continue;
       const v = cave.vent;
+      o.position.set(v.x, v.y - 0.9, v.z); o.scale.setScalar(1.5); o.rotation.set(0, 0, 0);
+      cl.set('#5a5480'); vents.push(v); put(v.x, v.z, true);
+    }
+    for (const cave of caves) for (const v of cave.vents || []) {
       o.position.set(v.x, v.y - 0.9, v.z); o.scale.setScalar(1.5); o.rotation.set(0, 0, 0);
       cl.set('#5a5480'); vents.push(v); put(v.x, v.z, true);
     }
@@ -874,6 +888,16 @@ export function createWorld(scene) {
         cl.set(GLOW_TINTS[(cr() * GLOW_TINTS.length) | 0]); put(x, z, true);
       }
     }
+    // gold lanterns round every mouth of a cave system, to find it by in the dark
+    for (const m of systems) for (const mo of m.mouths) for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * 6.283 + cr(), rad = mo.r + 3.2 + cr() * 2.5;
+      const x = mo.at.x + Math.cos(a) * rad, z = mo.at.z + Math.sin(a) * rad;
+      let y = fyAt(x, z);
+      for (let k = 0; k < 12 && m.sdf(x, y + 0.3, z) < 0.1; k++) y += 0.5;   // up onto the boulders that ring it
+      if (m.inAir(x, y, z, 0.5)) continue;
+      o.position.set(x, y - 0.1, z); o.scale.setScalar(1.3 + cr() * 0.9); o.rotation.set(0, cr() * 6.28, 0);
+      cl.set(i % 3 ? '#ffd27a' : '#ffe9a8'); put(x, z, true);
+    }
   });
   // ghost kelp: pale ribbons of light that sway in the dark and the midnight water
   const ghostMat = glowFog(leafy(new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.8, depthWrite: false }), 'ghost', `
@@ -907,6 +931,16 @@ export function createWorld(scene) {
     for (let i = 0; i < nA.count; i++) { const k = 0.62 + 0.3 * nA.getX(i) + 0.25 * nA.getZ(i) + 0.3 * smoothstep(0, 1.4, pA.getY(i)); cA.setXYZ(i, k, k, k); }
     return g;
   })();
+  {
+    const cr2 = mulberry32(8080);
+    const inCaves = scatter([[glowGeo(12, 8, 6), glowGeo(6, 4, 4)]], glowMat, 0, () => false, GLOW_FOG, (put, o, cl) => {
+      for (const cave of caves) for (const gp of cave.glowPlants || []) {
+        o.position.copy(gp.pos); o.position.y -= 0.05; o.scale.setScalar(gp.size); o.rotation.set(0, cr2() * 6.28, 0);
+        cl.copy(gp.color); put(gp.pos.x, gp.pos.z, true);
+      }
+    });
+    for (const ch of inCaves) { ch.max = 70; ch.cave = 'any'; ch.inside = true; }
+  }
   const crystalChunks = scatter(crystalGeo, glowFog(new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true }), 'crystal'), 0, () => false, GLOW_FOG, (put, o, cl) => {
     const up = new THREE.Vector3(0, 1, 0);
     for (const cave of caves) for (const c of cave.crystals || []) {
@@ -916,7 +950,68 @@ export function createWorld(scene) {
     }
     o.rotation.set(0, 0, 0);
   });
-  for (const ch of crystalChunks) ch.max = 85;   // they are inside the caverns: nothing to see from far off
+  for (const ch of crystalChunks) { ch.max = 85; ch.inside = true; }  // they are inside the caverns: nothing to see from far off
+  // specks of living light on the walls of the cave passages
+  const moteChunks = scatter(new THREE.SphereGeometry(0.07, 6, 4), glowFog(new THREE.MeshBasicMaterial({ color: 0xffffff }), 'mote'), 0, () => false, GLOW_FOG, (put, o, cl) => {
+    for (const cave of caves) for (const mt of cave.motes || []) {
+      o.position.copy(mt.pos); o.scale.setScalar(mt.size); o.rotation.set(0, 0, 0);
+      cl.copy(mt.color); put(mt.pos.x, mt.pos.z, true);
+    }
+  });
+  for (const ch of moteChunks) { ch.max = 60; ch.cave = 'any'; ch.inside = true; }
+
+  // ---------- the living reef (js/reef.js) and the pearl shells ----------
+  const reef = createReef({ group, time, floorDepth, solids, colliders, vents, gradient });
+  for (const cave of caves) for (const w of cave.worms || []) { const s = 0.8 + rand() * 1.1; reef.put('worms', w.pos.x, w.pos.y - 0.05, w.pos.z, rand() * 6.28, s, s, s, '#ffffff', w.nrm); }
+  const shellSys = createShells(group, time);
+  {
+    // [shallowest, deepest, how many, worth, how far out]: a few in the snorkel shallows, most of them deeper, the big ones in the dark
+    const sr = mulberry32(4410), placed = [];
+    for (const [d0, d1, count, value, rMax] of [[4, 11, 12, 1, 46], [15, 45, 40, 1, 200], [15, 45, 2, 5, 200], [45, 75, 30, 1, 230], [45, 75, 6, 5, 230], [75, 101, 22, 1, 232], [75, 101, 7, 5, 232]]) {
+      for (let n = 0, tries = 0; n < count && tries < 8000; tries++) {
+        const a = sr() * 6.283, r = Math.sqrt(sr()) * rMax, x = Math.cos(a) * r, z = Math.sin(a) * r, d = floorDepth(x, z);
+        if (d < d0 || d >= d1 || r < 7 || reef.blocked(x, -d + 0.5, z) || placed.some((q) => (q[0] - x) ** 2 + (q[1] - z) ** 2 < 100)) continue;
+        if (colliders.some((cl) => cl.kind === 'rock' && Math.hypot(cl.x - x, cl.z - z) < cl.r + 0.8)) continue;
+        placed.push([x, z]); shellSys.add(x, -d + 0.12, z, value); n++;
+      }
+    }
+    for (const cave of caves) {
+      if (cave.kind === 'system') for (const sp of cave.shellSpots) shellSys.add(sp.x, sp.y, sp.z, sp.value, cave.name);
+      else if (cave.kind === 'cavern') {
+        const p = cave.inside;
+        shellSys.add(p.x + 2.5, fyAt(p.x + 2.5, p.z + 1) + 0.12, p.z + 1, 5, cave.name);
+        shellSys.add(p.x - 3, fyAt(p.x - 3, p.z - 2) + 0.12, p.z - 2, 1, cave.name);
+      }
+    }
+  }
+  // every shell can be picked up: one that landed in a crack too tight for the diver moves out toward the middle of its passage
+  {
+    const q = new THREE.Vector3();
+    const reach = (s) => {
+      for (let i = 0; i < 160; i++) {
+        const a = i * 2.39996, e = Math.acos(1 - 2 * ((i * 0.618) % 1)) - Math.PI / 2, R = 0.3 + (i % 5) * 0.2;
+        q.set(s.home.x + Math.cos(a) * Math.cos(e) * R, s.home.y + 0.3 + Math.sin(e) * R, s.home.z + Math.sin(a) * Math.cos(e) * R);
+        if (solids.dist(q.x, q.y, q.z) < 0.6) continue;
+        if (q.y < -floorDepth(q.x, q.z) + 0.6 && !systems.some((m) => m.inAir(q.x, q.y, q.z, 0.7))) continue;
+        return true;
+      }
+      return false;
+    };
+    for (const s of shellSys.list) {
+      if (reach(s)) continue;
+      const m = systems.find((c) => c.inAir(s.home.x, s.home.y, s.home.z, 0.6));
+      if (!m) continue;
+      let node = m.nodes[0], bd = Infinity;
+      for (const n of m.nodes) { const d = n.p.distanceToSquared(s.home); if (d < bd) { bd = d; node = n; } }
+      for (let k = 0; k < 16 && !reach(s); k++) {
+        s.home.addScaledVector(q.subVectors(node.p, s.home).normalize(), 0.25);
+        for (let j = 0; j < 40 && m.airDist(s.home.x, s.home.y - 0.1, s.home.z) < -0.1; j++) s.home.y -= 0.1;   // and back down onto the floor
+      }
+      s.pos.copy(s.home);
+    }
+  }
+  for (const ch of reef.build()) { ch.max = 84; chunks.push(ch); }   // by then the fog has all but taken them
+  const kelpSpots = reef.kelpSpots;
 
   // ---------- sun shafts ----------
   const rayTex = (() => {
@@ -1053,21 +1148,38 @@ export function createWorld(scene) {
       const b = m.box;
       if (p.x < b.min.x || p.x > b.max.x || p.z < b.min.z || p.z > b.max.z || p.y > b.max.y) continue;
       if (m.kind === 'ice') k = Math.max(k, 0.4 * (1 - smoothstep(m.R * 0.5, m.R + 3, Math.hypot(p.x - m.x, p.z - m.z))) * (1 - smoothstep(m.D, m.D + 14, -p.y)));
+      else if (m.kind === 'cave') continue;
       else { const a = m.airDist(p.x, p.y, p.z); if (a < 1.5) k = Math.max(k, 0.8 * (1 - smoothstep(-2.5, 1.5, a))); }
     }
     return k;
   }
+  // 0..1: how far into a cave system a point is (0 at a mouth and outside, 1 where no daylight reaches)
+  function caveDark(p) {
+    for (const m of systems) {
+      if (!m.inAir(p.x, p.y, p.z, 1.2)) continue;
+      let d = 1e9;
+      for (const o of m.mouths) d = Math.min(d, Math.hypot(p.x - o.at.x, p.y - o.at.y, p.z - o.at.z));
+      return smoothstep(1, 20, d);
+    }
+    return 0;
+  }
+  let cave01 = 0, forest01 = 0;
+  const forestTint = new THREE.Color('#2f6a4a');
 
   // lamp: { pos, dir, k } for the diver's headlamp (k = 0 when it is off), so the snow can catch its beam
-  function update(dt, camera, viewHeight, lamp) {
+  function update(dt, camera, viewHeight, lamp, diver, ring) {
     time.value += dt;
+    reef.update(dt, camera, diver, ring);
     surfMat.uniforms.uTime.value = time.value;
     const depth = clamp(-camera.position.y, 0, WORLD.maxDepth);
     waterColor(depth, fogCol);
-    shade01 = lerp(shade01, shadeAt(camera.position), damp(4, dt));
+    cave01 = lerp(cave01, caveDark(camera.position), damp(3, dt));
+    forest01 = lerp(forest01, forestAt(camera.position.x, camera.position.z) * (1 - smoothstep(9, 17, camera.position.y + floorDepth(camera.position.x, camera.position.z))), damp(2, dt));
+    shade01 = lerp(shade01, Math.max(shadeAt(camera.position), cave01 * 0.95, forest01 * 0.3), damp(4, dt));
+    fogCol.lerp(forestTint, forest01 * 0.3).multiplyScalar(1 - cave01 * 0.86);   // green gloom among the kelp, black water in the caves
     scene.fog.color.copy(fogCol);
     scene.background.copy(fogCol);
-    scene.fog.density = ramp(depth, DENSITY);
+    scene.fog.density = ramp(depth, DENSITY) * (1 + forest01 * 0.35) * (1 - cave01 * 0.25);
     const dim = 1 - shade01;
     hemi.intensity = ramp(depth, HEMI) * dim;
     sun.intensity = ramp(depth, SUN) * dim * dim;
@@ -1075,8 +1187,9 @@ export function createWorld(scene) {
     domeMat.uniforms.uMid.value.copy(fogCol);
     waterColor(Math.max(0, depth - 20), domeMat.uniforms.uUp.value).multiplyScalar(1 - shade01 * 0.6);
     waterColor(depth + 26, domeMat.uniforms.uDown.value);
+    if (cave01 > 0.01) { const kd = 1 - cave01 * 0.9; domeMat.uniforms.uUp.value.multiplyScalar(kd); domeMat.uniforms.uDown.value.multiplyScalar(kd); }
     // sun shafts follow the camera on a grid and fade with depth
-    const rayFade = 1 - smoothstep(10, 34, depth);
+    const rayFade = (1 - smoothstep(10, 34, depth)) * (1 - smoothstep(0.1, 0.5, cave01));
     rayMat.opacity = 0.17 * rayFade;
     const span = RAY_CELL * 5;
     for (const m of rays) {
@@ -1095,12 +1208,13 @@ export function createWorld(scene) {
     // scenery the fog has fully swallowed is not drawn (the deep's glowing things carry further, so they stay longer),
     // and scenery a way off is drawn with its lighter copy
     // (the ground and the big masses a little longer than the small things, whose last half-percent nobody sees)
+    lookForCaves(camera.position);
     const reach = 2.7 / scene.fog.density, small = 2.15 / scene.fog.density, cp = camera.position;
     const glowReach = lerp(85, 420, smoothstep(6, 30, depth));   // from the bright shallows the deep's lights are lost in the glare
     for (const ch of chunks) {
       const gap = Math.hypot(ch.x - cp.x, ch.y - cp.y, ch.z - cp.z) - ch.r;
-      const limit = ch.fogK ? Math.min(small / ch.fogK, glowReach, ch.max || Infinity) : ch.big ? reach : small;
-      const seen = gap < limit, near = !ch.far || gap < LOD_NEAR;
+      const limit = Math.min(ch.max || Infinity, ch.fogK ? Math.min(small / ch.fogK, glowReach) : ch.big ? reach : small);
+      const seen = gap < limit && (ch.cave ? caveSeen.get(ch.cave) === true : !deepIn || ch.inside === true), near = !ch.far || gap < LOD_NEAR;
       ch.mesh.visible = seen && near;
       if (ch.far) ch.far.visible = seen && !near;
     }
@@ -1116,7 +1230,15 @@ export function createWorld(scene) {
   }
 
   return {
-    update, time, kelpSpots, colliders, vents, group, caves, solids,
+    update, time, kelpSpots, colliders, vents, group, caves, solids, reef, systems,
+    shells: shellSys.list, shellSystem: shellSys, forests: reef.forests, habitats: reef.habitats, seeps: reef.seeps,
+    kelpAround: (p) => reef.kelpAround(p),
+    // the cave system whose water `p` is in, if any (margin > 0 reaches a little into the rock)
+    inCave: (p, margin = 0) => caveAir(p.x, p.y, p.z, margin),
+    // the height of the water's surface over `p`: the sea's, an air pocket's, or null under a cave roof with no air
+    surfaceAt(p) { const m = caveAir(p.x, p.y, p.z, 0.8); if (!m) return 0; const pk = m.pocketOver(p.x, p.y, p.z); return pk ? pk.y : null; },
+    get caveDark() { return cave01; },
+    get deepInCave() { return deepIn; },
     isSolid: (p, margin = 0) => solids.isSolid(p, margin),
     solidDist: (p) => solids.dist(p.x, p.y, p.z),
     get shade() { return shade01; },

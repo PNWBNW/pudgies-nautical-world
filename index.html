@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Pudgies Nautical World: a fan concept</title>
-<meta name="claude:search" content="Pudgies Nautical World (PNW) is an unofficial fan concept: a playable 3D underwater diving prototype with a story. You follow the echoes of PNW.X, the legendary Shardbearer, down a reef to coral ruins. You swim a cartoon penguin through a reef, chase fish and dash to catch them, blow bubble rings, and watch your air. A snorkel keeps you in the shallows; the scuba suit lets you dive deep for bigger, rarer fish. Bright toy-like 3D with touch controls; a fish-catching swim game and collection journal.">
+<meta name="claude:search" content="Pudgies Nautical World (PNW) is an unofficial fan concept: a playable 3D underwater diving prototype with a story. You follow the echoes of PNW.X, the legendary Shardbearer, down a reef, through kelp forests and caverns, to coral ruins on the trench floor 100 m down, and bring back a shard of crystal covered in a script nobody can read. You swim a cartoon penguin through a reef, chase fish and dash to catch them, blow bubble rings, and watch your air. A snorkel keeps you in the shallows; the scuba suit is a deep-dive suit that goes to 100 m on a 5-minute tank, refilled at air vents on the sea floor, for bigger, rarer fish. Pearl shells lie on the sea bed to collect. Bright toy-like 3D with touch controls; a fish-catching swim game and collection journal.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
@@ -37,7 +37,7 @@
   <button id="menu" class="pill icon" type="button" aria-label="Open the menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>
 
   <button id="quest" class="pill" type="button" aria-label="Show the clue"></button>
-  <div id="goal" class="hidden"><i></i><span id="goal-dist"></span></div>
+  <div id="goal" class="hidden"></div>
   <div id="story" class="hidden"><button id="story-x" type="button" aria-label="Close clue">&times;</button><b id="story-title"></b><p id="story-text"></p></div>
 
   <div id="depth">
@@ -91,7 +91,7 @@
         <div class="tag">EPIC</div>
         <div class="art" id="art-scuba"></div>
         <div class="name">Scuba Suit</div>
-        <ul><li>Dives all the way, 60 m</li><li>A 5-minute air tank</li><li>Refill at deep air vents</li></ul>
+        <ul><li>Dives to 100 m</li><li>A 5-minute air tank</li><li>Refill at deep air vents</li></ul>
       </button>
     </div>
     <button id="start" class="go">Dive in</button>
@@ -110,11 +110,15 @@
 
 <div id="ending" class="overlay hidden">
   <div class="panel">
-    <div class="kicker">Chapter one complete</div>
-    <h2>Someone dug here.</h2>
-    <p class="lede wide">In the coral bed lies a shard-shaped hollow, and beside it one small flipper print pressed into the stone. PNW.X was real. But where did he take the shard? The echoes point north.</p>
-    <ol id="chapters"></ol>
-    <button id="ending-close" class="go">Keep exploring</button>
+    <div class="shard-art"><canvas id="shard-art" width="320" height="440" role="img" aria-label="A jagged piece of dark crystal covered in glowing writing nobody can read"></canvas></div>
+    <div class="end-text">
+      <div class="kicker">The Shardbearer was real</div>
+      <h2>Chapter one unlocked</h2>
+      <p class="quote" id="end-quote"></p>
+      <p class="lede wide">A piece of another shard, with a whole chapter of the Shardbearer's story cut into it in a language you can't read. Old Brinewick, back at the Berg, might know how to read it. And maybe where you should dive next.</p>
+      <p id="end-stats"></p>
+      <button id="ending-close" class="go">Keep exploring</button>
+    </div>
   </div>
 </div>
 

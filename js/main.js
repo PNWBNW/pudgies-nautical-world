@@ -77,17 +77,19 @@ const P = {
   outfit: 'snorkel', air: 20,
   charging: false, charge: 0, dashT: 0, dashSpeed: 0, dashDir: new THREE.Vector3(0, 0, 1), dashHits: 0, dashMin: Infinity, dashTarget: null, cool: 0,
   bubbleCd: 0, stunT: 0, floatUp: false, turnRate: 0, shakeCd: 0, lampOn: false, roofT: 0, phase: false,
+  cave: null, surf: 0, caveLeft: Infinity, kelp: 0,   // the cave system the diver is in, the water's surface overhead (null: none), how far the way out still is, how thick the kelp is here
   // what the fish module reads
   dashing: false, ghost: false,
 };
 const G = {
   mode: 'title', paused: false, time: 0, score: 0, counts: {}, combo: 0, lastCatch: -99,
   lock: null, hitStop: 0, slowT: 0, fovKick: 0, bankT: 0, bankStep: 0, banked: 0,
-  unbanked: 0, edgeToast: 0, lowAirT: 0, scubaBubbleT: 0, firstCatch: false, hintT: 0, deepest: 0, chosen: 'snorkel', vig: 0, zone: 0, lampK: 0, camIn: 1,
+  shells: 0, rustleT: 0, pocketToast: -99, unbanked: 0, edgeToast: 0, lowAirT: 0, scubaBubbleT: 0, firstCatch: false, hintT: 0, deepest: 0, chosen: 'snorkel', vig: 0, zone: 0, lampK: 0, camIn: 1,
 };
 const camPos = new THREE.Vector3(0, -1, 8);
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), beak = new THREE.Vector3();
 const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+const vPrev = new THREE.Vector3();
 const lamp = { pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, 1), k: 0 };
 
 function load() {
@@ -96,6 +98,8 @@ function load() {
     if (s && typeof s === 'object') {
       const num = (v) => { v = Math.floor(Number(v)); return Number.isFinite(v) && v > 0 ? v : 0; };
       G.score = num(s.score);
+      G.shells = num(s.shells);
+      if (Array.isArray(s.shellIds)) world.shellSystem.load(s.shellIds.map(num));
       for (const sp of SPECIES) G.counts[sp.id] = num(s.counts?.[sp.id]);
       if (s.outfit === 'scuba' || s.outfit === 'snorkel') G.chosen = s.outfit;
       if (s.muted) audio.setMuted(true);
@@ -105,7 +109,7 @@ function load() {
   for (const sp of SPECIES) G.counts[sp.id] = G.counts[sp.id] || 0;
 }
 function save() {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ score: G.score, counts: G.counts, outfit: P.outfit, muted: audio.muted, story: story.saveState() })); } catch (_) { /* storage unavailable: play on without saving */ }
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ score: G.score, shells: G.shells, shellIds: world.shellSystem.takenIds(), counts: G.counts, outfit: P.outfit, muted: audio.muted, story: story.saveState() })); } catch (_) { /* storage unavailable: play on without saving */ }
 }
 
 function setFwd() {
@@ -136,7 +140,7 @@ function startDive() {
   audio.start();
   goLandscape();
   P.pos.set(0, -0.6, 16); P.vel.set(0, 0, 0); P.yaw = 0; P.pitch = -0.12; setFwd(); P.head.copy(P.fwd); P.ghost = false;
-  P.charging = false; P.dashT = 0; P.cool = 0; P.bubbleCd = 0; P.floatUp = false; P.stunT = 0; P.roofT = 0; P.phase = false;
+  P.charging = false; P.dashT = 0; P.cool = 0; P.bubbleCd = 0; P.floatUp = false; P.stunT = 0; P.roofT = 0; P.phase = false; P.cave = null; P.surf = 0; P.caveLeft = Infinity;
   G.zone = 0; G.deepest = 0;
   P.outfit = G.chosen; P.air = TUNE.AIR[P.outfit];
   setOutfit(P.outfit, false);
@@ -190,6 +194,16 @@ function catchIt(f, big) {
   save();
 }
 
+// a pearl shell off the sea bed
+function takeShell(sh) {
+  G.shells += sh.value;
+  fx.spark(sh.pos, sh.value > 1 ? 22 : 10, sh.value > 1 ? 0xffb8f0 : 0xc9a0ff, sh.value > 1 ? 6 : 4);
+  audio.shell(sh.value);
+  if (sh.value > 1) vibrate(25);
+  hud.shellPop(G.shells, sh.value);
+  save();
+}
+
 function tagIt(f) {
   const done = fish.tagFish(f, P);
   if (done) { catchIt(f, true); return; }
@@ -220,6 +234,16 @@ function checkCatches() {
 // Out of air under a roof: which way to drift to reach open water (null when nothing is overhead).
 const wayDir = new THREE.Vector3(), waySeg = new THREE.Vector3();
 function wayOut() {
+  // in a cave system: along its passages to the nearest air, a pocket or a mouth, whichever is the shorter swim
+  const cm = world.inCave(P.pos, 1.5);
+  if (cm) {
+    const e = cm.escape(P.pos, wayDir);
+    if (e) {
+      if (e.left < P.caveLeft - 0.02) { P.caveLeft = e.left; P.roofT = 0; }   // still getting there: the rock never has to let go
+      return wayDir;
+    }
+  }
+  P.caveLeft = Infinity;
   const m = world.solids.roofOver(P.pos);
   if (!m) return null;
   // a marked way out, if the diver is in the hollow it leads from
@@ -253,7 +277,12 @@ function wayOut() {
 function updatePlayer(dt) {
   const inp = input.state;
   const depth = -P.pos.y;
-  const cruise = TUNE.CRUISE[P.outfit];
+  const caveWas = P.cave;
+  P.cave = world.inCave(P.pos, 0.7);
+  if (P.cave && !caveWas && G.time - (G.caveToast || -99) > 40 && !P.floatUp) { G.caveToast = G.time; hud.toast(`${P.cave.name} <small>Gold specks lead to air</small>`); }
+  P.surf = world.surfaceAt(P.pos);
+  P.kelp = world.kelpAround(P.pos);
+  const cruise = TUNE.CRUISE[P.outfit] * (1 - 0.22 * P.kelp);   // thick kelp drags a little
   P.cool = Math.max(0, P.cool - dt); P.bubbleCd = Math.max(0, P.bubbleCd - dt); P.shakeCd = Math.max(0, P.shakeCd - dt);
 
   // look and turn
@@ -315,13 +344,15 @@ function updatePlayer(dt) {
   }
 
   // air
-  const atSurface = depth < TUNE.SURFACE_BAND;
+  const atSurface = P.surf !== null && P.surf - P.pos.y < TUNE.SURFACE_BAND;
   const airMax = TUNE.AIR[P.outfit];
   if (atSurface) {
     if (P.air < airMax * 0.5 && !P.breathed) { audio.breath(); P.breathed = true; }
     P.air = Math.min(airMax, P.air + (airMax / TUNE.REFILL[P.outfit]) * dt);
     if (P.air >= airMax) P.breathed = false;
-    if (P.floatUp && P.air > airMax * 0.3) { P.floatUp = false; P.phase = false; P.roofT = 0; }
+    if (P.floatUp && P.air > airMax * 0.3) { P.floatUp = false; P.phase = false; P.roofT = 0; P.caveLeft = Infinity; }
+    if (P.surf < -1 && G.time - G.pocketToast > 20 && P.air < airMax - 1) { hud.toast('Air pocket! <small>Breathe easy</small>'); }
+    if (P.surf < -1) G.pocketToast = G.time;
   } else if (P.outfit === 'scuba' && overVent()) {
     if (!P.atVent) { P.atVent = true; if (P.air < airMax - 1) { hud.toast('Air vent! <small>Tank filling</small>'); audio.breath(); } }
     P.air = Math.min(airMax, P.air + (airMax / TUNE.VENT_FILL) * dt);
@@ -377,7 +408,7 @@ function updatePlayer(dt) {
     // under a cave roof or an iceberg the way up is the way out first
     const way = P.phase ? null : wayOut();
     if (way) {
-      v1.copy(way).multiplyScalar(TUNE.FLOAT_SPEED);
+      v1.copy(way).multiplyScalar(TUNE.FLOAT_SPEED * (P.cave ? 1.25 : 1));
       P.roofT += dt;
       if (P.roofT > TUNE.ROOF_GIVE_UP) P.phase = true;   // never trapped: after a while the rock lets go
     } else {
@@ -404,12 +435,16 @@ function updatePlayer(dt) {
     }
   }
 
+  vPrev.copy(P.pos);
   P.pos.addScaledVector(P.vel, dt);
 
   // edges of the world
-  if (P.pos.y > -0.35) { P.pos.y = -0.35; if (P.vel.y > 0) P.vel.y = 0; }
+  // (a cave runs under the sea floor, and its air pockets have a surface of their own)
+  let cave = world.inCave(P.pos, 0.7);
+  const top = (cave ? world.surfaceAt(P.pos) : 0);
+  if (top !== null && P.pos.y > top - 0.35 && (top === 0 || P.pos.y < top + 1.5)) { P.pos.y = top - 0.35; if (P.vel.y > 0) P.vel.y = 0; }
   const fy = floorY(P.pos.x, P.pos.z) + 0.6;
-  if (P.pos.y < fy) { P.pos.y = fy; if (P.vel.y < 0) P.vel.y = 0; }
+  if (!cave && P.pos.y < fy) { P.pos.y = fy; if (P.vel.y < 0) P.vel.y = 0; }
   for (const c of world.colliders) {
     if (c.kind === 'rock') {
       v1.set(P.pos.x - c.x, P.pos.y - c.y, P.pos.z - c.z);
@@ -424,11 +459,14 @@ function updatePlayer(dt) {
     }
   }
   // caves, arches and icebergs
-  if (!P.phase && world.solids.push(P.pos, TUNE.BODY_R, P.vel)) {
+  // (where rock overhangs the sea floor the two can disagree: go round again until both are satisfied)
+  for (let pass = 0; pass < 4 && !P.phase && world.solids.push(P.pos, TUNE.BODY_R, P.vel); pass++) {
     if (P.pos.y > -0.35) P.pos.y = -0.35;
     const fy2 = floorY(P.pos.x, P.pos.z) + 0.6;
-    if (P.pos.y < fy2) P.pos.y = fy2;
+    if (P.pos.y < fy2 && !world.inCave(P.pos, 0.7)) P.pos.y = fy2; else break;
   }
+  // wedged where an overhang meets the floor: no way on, so stay where there was room
+  if (!P.phase) { const dNow = world.solids.dist(P.pos.x, P.pos.y, P.pos.z); if (dNow < 0.2 && world.solids.dist(vPrev.x, vPrev.y, vPrev.z) > dNow + 0.05) { P.pos.copy(vPrev); P.vel.multiplyScalar(0.3); } }
   const r = Math.hypot(P.pos.x, P.pos.z);
   if (r > WORLD.radius) {
     const k = (r - WORLD.radius) * 2.5 * dt;
@@ -444,6 +482,13 @@ function updatePlayer(dt) {
   // the headlamp comes on by itself in the deep
   const lampOn = P.outfit === 'scuba' && (-P.pos.y > TUNE.LAMP_DEPTH || world.shade > 0.45);
   if (lampOn !== P.lampOn) { P.lampOn = lampOn; audio.lamp(); }
+
+  // kelp rustles as the diver pushes through it
+  G.rustleT -= dt;
+  if (P.kelp > 0.25 && G.rustleT <= 0) {
+    const sp = P.vel.length();
+    if (sp > 1.2) { G.rustleT = clamp(1.5 / sp, 0.16, 0.7) * (0.8 + Math.random() * 0.5); audio.rustle(P.kelp * Math.min(1, sp / 9)); }
+  }
 
   // bubbles: a scuba regulator burbles, fast swimming leaves a trail
   if (P.outfit === 'scuba' && !atSurface) {
@@ -473,24 +518,39 @@ function placePenguin(dt) {
   penguin.update(dt, { speed: P.vel.length(), turn: P.turnRate, dashing: P.dashing, charge: P.charging ? P.charge : 0, lampOn: P.lampOn, stunned: P.stunT > 0, lampPower: 1 + 0.9 * smoothstep(30, 80, -P.pos.y) });
 }
 
+// The sea floor hides the view as surely as rock does (a cave's water runs under it, and does not).
+const vG = new THREE.Vector3();
+function underGround(x, y, z, rad) {
+  return y < floorY(x, z) + rad && !world.inCave(vG.set(x, y, z), 0.4);
+}
+// How far from `a` toward `b` the camera can sit before rock, ice or the sea floor gets in the way (0..1).
+function viewClear(a, b, rad) {
+  const len = a.distanceTo(b), steps = Math.max(1, Math.ceil(len / 0.4));
+  const ax = a.x, ay = a.y, az = a.z, bx = b.x, by = b.y, bz = b.z;
+  for (let i = 1; i <= steps; i++) {
+    const k = i / steps, x = ax + (bx - ax) * k, y = ay + (by - ay) * k, z = az + (bz - az) * k;
+    if (world.solids.dist(x, y, z) < rad || underGround(x, y, z, rad * 0.7)) return (i - 1) / steps;
+  }
+  return 1;
+}
 function updateCamera(dt) {
   const portrait = camera.aspect < 1;
   const dist = portrait ? 6.2 : 5.0;
   v1.copy(P.pos).addScaledVector(P.fwd, -dist); v1.y += portrait ? 2.3 : 1.9;
-  v1.y = Math.min(v1.y, -0.3);
-  v1.y = Math.max(v1.y, floorY(v1.x, v1.z) + 0.7);
+  v1.y = Math.min(v1.y, (P.cave && P.surf !== null ? P.surf : 0) - 0.3);
+  if (!P.cave && !world.inCave(v1, 0.4)) v1.y = Math.max(v1.y, floorY(v1.x, v1.z) + 0.7);
   // in tight places the camera comes in close, so it never looks through rock or ice
-  let t = world.solids.clearTo(P.pos, v1, 0.42);
+  let t = viewClear(P.pos, v1, 0.42);
   if (t < 1) {
     // straight behind, without the lift, often has more room under a low roof
     v3.copy(P.pos).addScaledVector(P.fwd, -dist); v3.y += 0.45;
-    const t2 = world.solids.clearTo(P.pos, v3, 0.42);
+    const t2 = viewClear(P.pos, v3, 0.42);
     if (t2 > t + 0.08) { v1.copy(v3); t = t2; }
     v1.lerpVectors(P.pos, v1, Math.max(t - 0.04, 0.16));
   }
   G.camIn = t;
   camPos.lerp(v1, damp(t < 1 ? 14 : 9, dt));
-  if (world.solids.dist(camPos.x, camPos.y, camPos.z) < 0.3) camPos.lerpVectors(P.pos, camPos, Math.max(0.16, world.solids.clearTo(P.pos, camPos, 0.36) - 0.03));
+  if (world.solids.dist(camPos.x, camPos.y, camPos.z) < 0.3 || underGround(camPos.x, camPos.y, camPos.z, 0.3)) camPos.lerpVectors(P.pos, camPos, Math.max(0.16, viewClear(P.pos, camPos, 0.36) - 0.03));
   camera.position.copy(camPos);
   v2.copy(P.pos).addScaledVector(P.fwd, 4.5); v2.y += portrait ? 1.9 : 1.5;
   camera.lookAt(v2);
@@ -594,9 +654,10 @@ function step(real) {
   if (G.mode === 'title') {
     G.time += real;
     titleCamera(real);
-    fish.update(real, P, G.time);
+    fish.update(real, P, G.time, camera);
     fx.update(real, G.time, P.pos, P.head, () => false);
     story.update(real, P, camera);
+    world.shellSystem.update(real, camera.position, false, renderer.domElement.height);
   } else if (!G.paused && !rotateUp()) {
     input.poll(real);
     let dt = real;
@@ -605,8 +666,9 @@ function step(real) {
     if (dt > 0) {
       G.time += dt;
       updatePlayer(dt);
-      fish.update(dt, P, G.time);
+      fish.update(dt, P, G.time, camera);
       checkCatches();
+      for (const sh of world.shellSystem.update(dt, P.pos, !P.ghost, renderer.domElement.height)) takeShell(sh);
       placePenguin(dt);
       fx.update(dt, G.time, P.pos, P.head, (pt) => {
         story.onRing(pt);
@@ -625,7 +687,8 @@ function step(real) {
   for (const vp of world.vents) if (Math.random() < 0.2 && vp.distanceToSquared(P.pos) < 1600) fx.bubbles(vp, 1, 0.16, 0.5);
   G.lampK = lerp(G.lampK, P.lampOn && G.mode === 'play' ? 1 : 0, damp(4, real));
   lamp.pos.copy(P.pos).addScaledVector(P.head, 0.9); lamp.dir.copy(P.head); lamp.k = G.lampK;
-  world.update(real, camera, renderer.domElement.height, lamp);
+  for (const sp of world.seeps) if (Math.random() < 0.03 && sp.distanceToSquared(P.pos) < 900) fx.bubbles(sp, 1, 0.1, 0.35);
+  world.update(real, camera, renderer.domElement.height, lamp, G.mode === 'play' ? P : null, fx.ring);
 }
 
 // ---------- menus ----------
@@ -648,7 +711,7 @@ document.getElementById('menu').addEventListener('click', () => openJournal(true
 // a clear view while swimming: the score, outfit swap and sound live in the menu, the depth sits by the air
 {
   const tools = document.getElementById('jtools');
-  for (const id of ['scorebox', 'outfit', 'sound']) tools.appendChild(document.getElementById(id));
+  for (const id of ['scorebox', 'shellbox', 'outfit', 'sound']) tools.appendChild(document.getElementById(id));
   document.getElementById('air').appendChild(document.getElementById('depthnum'));
 }
 document.getElementById('jclose').addEventListener('click', () => openJournal(false));
@@ -657,7 +720,7 @@ document.getElementById('jreset').addEventListener('click', (e) => {
   if (performance.now() - resetArmed > 4000) { resetArmed = performance.now(); e.currentTarget.textContent = 'Tap again to clear every fish and all points'; return; }
   resetArmed = 0; e.currentTarget.textContent = 'Start the journal over';
   for (const sp of SPECIES) G.counts[sp.id] = 0;
-  G.score = 0; story.restart(); save();
+  G.score = 0; G.shells = 0; world.shellSystem.reset(); hud.setShells(0); story.restart(); save();
   hud.renderJournal(G.counts); hud.renderCards(G.counts, P.outfit);
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { input.reset(); audio.suspend(); } else audio.resume(); lastT = performance.now(); });
@@ -668,7 +731,7 @@ document.getElementById('how').textContent = touch
   : 'W swims, A and D turn, drag the mouse (or arrow keys) to look. Space dashes: tap, or hold to charge. Shift blows a bubble ring.';
 
 story = createStory(scene, world, fish, fx, audio, hud, {
-  addScore(n) { G.score += n; }, save,
+  addScore(n) { G.score += n; }, save, player: P, shells: () => G.shells,
   sting(from) {
     if (P.stunT > 0 || G.time - (G.stungAt || -99) < TUNE.STUN_TIME + TUNE.STUN_GRACE) return;
     G.stungAt = G.time; P.stunT = TUNE.STUN_TIME;
@@ -681,6 +744,7 @@ story = createStory(scene, world, fish, fx, audio, hud, {
 load();
 pickOutfit(G.chosen);
 hud.setSound(!audio.muted);
+hud.setShells(G.shells);
 hud.renderCards(G.counts, G.chosen);
 resize();
 // some fish to look at behind the title

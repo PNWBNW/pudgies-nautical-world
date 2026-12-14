@@ -1,33 +1,35 @@
 // Chapter one of the campaign: following the echoes of a legend down the reef.
 import * as THREE from '../vendor/three.module.min.js';
-import { clamp, mulberry32, mergeColored } from './util.js';
+import { clamp, damp as damp1, mulberry32, mergeColored } from './util.js';
 import { floorDepth } from './world.js';
+import { createPenguin } from './penguin.js';
 
-export const CHAPTERS = [
-  { name: 'The Jellylight Forest', line: 'Where the shard lay buried.' },
-  { name: 'The Polar Bear Flattes', line: 'Slip past the Sentinels of the North.' },
-  { name: 'The Ice Shoals', line: 'Outrun the Sea Lion Storm. Earn a ride from Orca Rex.' },
-  { name: 'The Sky Current', line: 'Take the jellyfish reins with the Sky Seals.' },
-  { name: 'The Hall of Memories', line: 'The Crayfish Queen and the Merkle Tree.' },
-];
 const ECHO_POINTS = 200;
 const SEE = 16;   // metres at which a hidden echo starts to show
 
+// Five echoes, each a riddle: nothing on screen points at them. `deep` ones need the scuba suit.
 const STEPS = [
   { title: 'A flicker in the shallows', goal: 'Search under the ice',
-    intro: 'They tell of PNW.X, the Shardbearer, who swam alone into the deep and carried a Merkle Memory Shard out of this forest. Myth, or real? His first echo hides in the shadow under one of the ice floes. Nothing points the way: look for a gold glint.',
-    found: 'Before dawn, a small figure slipped beneath the ice shelf on a single breath.' },
+    intro: 'They tell of PNW.X, the Shardbearer, who swam alone into the deep and carried a Merkle Memory Shard out of this forest. Myth, or real? His first echo hides in the shadow under the ice: a floe, or one of the wide ice flats further out. Look for a gold glint. Lost? Tap ? and watch which way his ghost swims.',
+    found: 'Before dawn, a small figure slipped beneath the ice on a single breath.' },
   { title: "The Lantern's secret", goal: 'One Lantern Skip glints gold',
     intro: 'A Lantern Skip swallowed the next echo. Swim straight out from where you dived in, to where the sand starts to fall away about ten metres down. One Lantern Skip there trails gold sparks. DASH to catch it.',
-    found: 'He was swift. Even the Sentinels of the North could not catch him.' },
+    found: 'He was swift. The lantern fish lit his way, and could not keep up.' },
   { title: 'A whisper in the kelp', goal: 'Find the humming kelp', deep: true,
-    intro: 'Something hums inside one stand of kelp, about twenty metres down. Gold motes rise from the right one. A BUBBLE ring will shake the echo loose.',
+    intro: 'Something hums in one of the kelp forests, down in the twilight where the water turns deep blue, twenty to thirty metres. Gold motes rise from the right stand. A BUBBLE ring will shake the echo loose.',
     found: 'He swam until the pressure hummed in his ears.' },
-  { title: "The Moon's keeping", goal: 'Find the old Moon Grouper', deep: true,
-    intro: 'An old Moon Grouper keeps an echo close, out on the dark slope around forty metres. It glints gold up close. Three good dashes will win it.',
-    found: 'And there it was. Great jellyfish drifting like cathedrals, glowing in the midnight blue.' },
-  { title: 'The hollow', goal: 'Find what the jellyfish guard', deep: true,
-    intro: 'The echoes agree: something old stands on the trench floor, where the jellyfish gather thickest. Mind the tentacles.' },
+  { title: 'Halls of stone', goal: 'Explore the caverns under the reef', deep: true,
+    intro: 'He went under the reef itself. Turn your back on the canyon and cross to the far edge, where the reef wall drops into the dark. Forty metres down, gold lantern plants ring a cave mouth: the Maw. The echo lies deep inside, {room}. Gold specks on the walls lead back to air.',
+    found: 'Where the light gave out he went on by touch, through halls of stone that glowed for no one.' },
+  { title: 'What the jellyfish guard', goal: 'Find what stands on the trench floor', deep: true,
+    intro: 'The echoes agree: something old stands on the floor of the trench, a hundred metres down, where the canyon ends and the jellyfish gather thickest. Follow the canyon down, fill your tank at a vent on the way, and mind the tentacles.',
+    found: 'And there it was, under jellyfish drifting like cathedrals: a shard, glowing in the midnight blue.' },
+];
+// where in the caverns the fourth echo may lie, and how its riddle puts it
+const CAVE_ROOMS = [
+  ['Crystal Gallery', 'in a hall of crystals past a squeeze'],
+  ['Pearl Hoard', 'in a small chamber beyond the moonlit pool'],
+  ['The Nook', 'in a dead-end nook at the end of the longest passage'],
 ];
 
 // Walk outward from the start until the sea floor is at least `depth` deep.
@@ -152,14 +154,124 @@ function strand(x, z, len, r0, wave, phase, flat = 0, rows = 15, sides = 4) {
   return g;
 }
 
+
+// ---------- the shard and its script ----------
+// The outline of the fragment, as it is cut from a bigger shard: x from -0.5 to 0.5, y from 0 (foot) to 1 (tip).
+const SHARD = [[-0.08, 1], [0.1, 0.93], [0.2, 0.78], [0.33, 0.7], [0.38, 0.45], [0.3, 0.28], [0.36, 0.14], [0.12, 0], [-0.05, 0.08], [-0.22, 0.02], [-0.34, 0.24], [-0.27, 0.4], [-0.4, 0.58], [-0.24, 0.8]];
+// true inside the outline, `inset` (0..1) of the way in from its edge
+function inShard(x, y, inset = 0) {
+  const k = 1 / (1 - inset); x *= k; y = 0.5 + (y - 0.5) * k;
+  let inside = false;
+  for (let i = 0, j = SHARD.length - 1; i < SHARD.length; j = i++) {
+    const [xi, yi] = SHARD[i], [xj, yj] = SHARD[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+// One sign of the script nobody can read: a stem with ticks, bars, rings, hooks and chevrons hung on it.
+function drawSign(ctx, x, y, s, r) {
+  const w = s * 0.6, X = (u) => x + u * w, Y = (v) => y + v * s;
+  const stem = [0.5, 0.22, 0.78][(r() * 3) | 0], top = r() < 0.3 ? 0.32 : 0, bot = r() < 0.25 ? 0.72 : 1;
+  const side = stem > 0.6 ? -1 : stem < 0.4 ? 1 : r() < 0.5 ? -1 : 1;
+  ctx.beginPath();
+  ctx.moveTo(X(stem), Y(top)); ctx.lineTo(X(stem), Y(bot));
+  for (let i = 0, n = 2 + ((r() * 2) | 0); i < n; i++) {
+    const k = (r() * 6) | 0, v = 0.18 + r() * 0.64;
+    if (k === 0) { ctx.moveTo(X(stem), Y(v)); ctx.lineTo(X(stem + side * 0.52), Y(v - 0.2)); }
+    else if (k === 1) { ctx.moveTo(X(stem), Y(v)); ctx.lineTo(X(stem + side * 0.52), Y(v + 0.2)); }
+    else if (k === 2) { ctx.moveTo(X(stem - 0.3), Y(v)); ctx.lineTo(X(stem + 0.3), Y(v)); }
+    else if (k === 3) { ctx.moveTo(X(stem + side * 0.34) + 0.2 * w, Y(v)); ctx.arc(X(stem + side * 0.34), Y(v), 0.2 * w, 0, 6.2832); }
+    else if (k === 4) { ctx.moveTo(X(stem), Y(bot)); ctx.quadraticCurveTo(X(stem + side * 0.62), Y(bot), X(stem + side * 0.56), Y(bot - 0.3)); }
+    else { ctx.moveTo(X(stem + side * 0.56), Y(v - 0.14)); ctx.lineTo(X(stem + side * 0.2), Y(v)); ctx.lineTo(X(stem + side * 0.56), Y(v + 0.14)); }
+  }
+  ctx.stroke();
+  if (r() < 0.3) { ctx.beginPath(); ctx.arc(X(stem - side * 0.3), Y(0.12 + r() * 0.76), s * 0.055, 0, 6.2832); ctx.fill(); }
+}
+// Lines of the script, in words hung under a bar, over the part of a (w x h) picture the shard covers.
+// `at(u, v)` turns a point of the shard (x -0.5..0.5, y 0..1) into a point of the picture.
+function drawScript(ctx, size, at, seed = 4127) {
+  const r = mulberry32(seed), rows = Math.floor(1 / (size * 1.5));
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(1.2, size * at.scale * 0.085);
+  for (let row = 0; row < rows; row++) {
+    const v = 0.97 - (row + 0.5) * size * 1.5;
+    let u = -0.5 + r() * 0.03;
+    while (u < 0.5) {
+      const n = 1 + ((r() * 4) | 0);
+      let first = null, last = null;
+      for (let i = 0; i < n; i++, u += size * 0.6) {
+        const ok = inShard(u, v, 0.17) && inShard(u + size * 0.42, v, 0.17) && inShard(u, v - size, 0.17) && inShard(u + size * 0.42, v - size, 0.17);
+        const rr = mulberry32((r() * 1e9) | 0);
+        if (!ok) continue;
+        const p = at(u, v);
+        drawSign(ctx, p[0], p[1], size * at.scale, rr);
+        if (first === null) first = u; last = u;
+      }
+      if (first !== null && last > first) { const a = at(first - size * 0.08, v + size * 0.16), b = at(last + size * 0.5, v + size * 0.16); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+      u += size * 0.45;
+    }
+  }
+}
+// The fragment, drawn large for the ending screen.
+function drawShardArt(canvas) {
+  const ctx = canvas.getContext('2d'), W = canvas.width, H = canvas.height, pad = W * 0.09, sc = H - pad * 2;
+  const at = (u, v) => [W / 2 + u * sc * 0.66, pad + (1 - v) * sc];
+  at.scale = sc;
+  const outline = () => { ctx.beginPath(); SHARD.forEach(([u, v], i) => { const p = at(u, v); if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); }); ctx.closePath(); };
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.shadowColor = 'rgba(160, 110, 255, 0.9)'; ctx.shadowBlur = W * 0.09;
+  const body = ctx.createLinearGradient(0, pad, W, H - pad);
+  body.addColorStop(0, '#3b2380'); body.addColorStop(0.45, '#1c1146'); body.addColorStop(1, '#0c0722');
+  outline(); ctx.fillStyle = body; ctx.fill();
+  ctx.restore();
+  // facets: the crystal breaks the light into a few flat planes
+  ctx.save(); outline(); ctx.clip();
+  const core = [[-0.06, 0.62], [0.1, 0.36], [-0.12, 0.2]];
+  SHARD.forEach(([u, v], i) => {
+    const [u2, v2] = SHARD[(i + 1) % SHARD.length], c = core[i % core.length];
+    const a = at(u, v), b = at(u2, v2), m = at(c[0], c[1]);
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(m[0], m[1]); ctx.closePath();
+    ctx.fillStyle = `rgba(${150 + (i * 37) % 80}, ${120 + (i * 53) % 60}, 255, ${0.03 + ((i * 7) % 5) * 0.028})`; ctx.fill();
+    ctx.strokeStyle = 'rgba(190, 160, 255, 0.16)'; ctx.lineWidth = 1; ctx.stroke();
+  });
+  ctx.restore();
+  outline(); ctx.strokeStyle = 'rgba(214, 190, 255, 0.85)'; ctx.lineWidth = Math.max(1.5, W * 0.008); ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.save();
+  ctx.shadowColor = '#ffb84a'; ctx.shadowBlur = W * 0.035; ctx.strokeStyle = '#ffe9a8'; ctx.fillStyle = '#ffe9a8';
+  drawScript(ctx, 0.062, at);
+  ctx.restore();
+}
+// The same script as a texture for the faces of the shard in the sea.
+function scriptTexture() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 512;
+  const ctx = c.getContext('2d'), at = (u, v) => [(u + 0.5) * c.width, (1 - v) * c.height];
+  at.scale = c.height;
+  ctx.shadowColor = '#ff9d2e'; ctx.shadowBlur = 8; ctx.strokeStyle = '#ffd98a'; ctx.fillStyle = '#ffd98a';
+  drawScript(ctx, 0.062, at);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+const SHARD_W = 2.1, SHARD_H = 3.2;   // metres
+const CRYSTAL_DARK = `float up = fN.y * 0.5 + 0.5;
+  float glint = pow(max(dot(fN, normalize(fV + vec3(0.3, 0.8, 0.4))), 0.0), 70.0);
+  diffuseColor.rgb = mix(vec3(0.004, 0.002, 0.014), vec3(0.024, 0.013, 0.075), up) + vec3(0.36, 0.22, 1.0) * pow(vFace, 2.6) * 0.6 + vec3(0.8, 0.7, 1.0) * glint * 0.3;`;
+// gold glass: see-through face-on, bright along every edge
+const GHOST_SKIN = `float rim = vFace * vFace;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.96, 0.78), rim * 0.85);
+  diffuseColor.a *= 0.64 + 0.36 * vFace;`;
+
 export function createStory(scene, world, fish, fx, audio, hud, hooks) {
-  const el = { quest: document.getElementById('quest'), goal: document.getElementById('goal'), goalDist: document.getElementById('goal-dist'),
+  const el = { quest: document.getElementById('quest'),
     card: document.getElementById('story'), cardTitle: document.getElementById('story-title'), cardText: document.getElementById('story-text'),
-    end: document.getElementById('ending'), chapters: document.getElementById('chapters') };
+    end: document.getElementById('ending'), endStats: document.getElementById('end-stats'), endQuote: document.getElementById('end-quote'), art: document.getElementById('shard-art') };
   const rand = mulberry32(77);
   let step = 0, active = false, done = false, cardT = 0, questFish = null, revealed = false, time = 0;
-  const target = new THREE.Vector3();
-  const v = new THREE.Vector3();
+  let introT = 0, endT = 0, hint = '', where = null, targetMass = null, targetNode = null;
+  const target = new THREE.Vector3(0, 1e6, 0);
+  const v = new THREE.Vector3(), v2 = new THREE.Vector3(), ghostFrom = new THREE.Vector3();
+  const GOLD = 0xffd766;
+  // open water (or the water of a cave) with `r` metres of room around it
+  const clear = (p, r = 1) => p.y < -0.5 && world.solidDist(p) > r && (!!world.inCave(p, 0) || p.y > -floorDepth(p.x, p.z) + 0.8);
 
   // ---------- the echo: a small golden crystal ----------
   const echo = new THREE.Group();
@@ -176,25 +288,46 @@ export function createStory(scene, world, fish, fx, audio, hud, hooks) {
   const aura = new THREE.Mesh(halo.geometry, halo.material);
   aura.visible = false; aura.renderOrder = 6; scene.add(aura);
 
-  // ---------- the ruins and the jellylight ----------
-  const RZ = 118, RX = Math.sin(RZ * 0.035) * 14, RY = -floorDepth(RX, RZ);
-  const ruins = new THREE.Group(); ruins.position.set(RX, RY, RZ); scene.add(ruins);
-  const stone = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x4a3d7a, emissiveIntensity: 0.55 });
+  // ---------- the ruins on the trench floor, and the jellylight over them ----------
+  // They stand where the canyon runs out into the trench: the deepest water there is.
+  const RZ = 206, RX = Math.sin(RZ * 0.035) * 14 - 1, RY = -floorDepth(RX, RZ);
+  const ruins = new THREE.Group(); ruins.position.set(RX, RY, RZ); ruins.name = 'ruins'; scene.add(ruins);
+  const stone = new THREE.MeshLambertMaterial({ color: 0x8d86ad, vertexColors: true, emissive: 0x4a3d7a, emissiveIntensity: 0.7 });   // dim stone: the headlamp is fierce down here
   const parts = [];
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * Math.PI * 2, h = i % 3 === 1 ? 2 + rand() * 1.5 : 5 + rand() * 2.5, r = 7.5;
-    parts.push(...columnParts(h, i % 3 === 1, { pos: [Math.cos(a) * r, h / 2 - 0.3, Math.sin(a) * r], rot: [(rand() - 0.5) * 0.12, 0, (rand() - 0.5) * 0.12] }));
-    parts.push({ geo: turned([[0, -0.2], [0.84, -0.2], [0.9, -0.13], [0.9, 0.1], [0.83, 0.2], [0, 0.2]]), color: '#e3d4f2', pos: [Math.cos(a) * r, 0, Math.sin(a) * r] });
-    if (h > 5 && i % 2 === 0) parts.push({ geo: roundBlock(5.6, 0.6, 1.1), color: '#d7c6ea', pos: [Math.cos(a + 0.35) * r * 0.94, h - 0.2, Math.sin(a + 0.35) * r * 0.94], rot: [0, -a - 0.35 + Math.PI / 2, 0] });
+    const foot = -floorDepth(RX + Math.cos(a) * r, RZ + Math.sin(a) * r) - RY;   // each column stands on the floor under it
+    parts.push(...columnParts(h, i % 3 === 1, { pos: [Math.cos(a) * r, foot + h / 2 - 0.3, Math.sin(a) * r], rot: [(rand() - 0.5) * 0.12, 0, (rand() - 0.5) * 0.12] }));
+    parts.push({ geo: turned([[0, -0.6], [0.84, -0.6], [0.9, -0.13], [0.9, 0.1], [0.83, 0.2], [0, 0.2]]), color: '#e3d4f2', pos: [Math.cos(a) * r, foot, Math.sin(a) * r] });
+    if (h > 5 && i % 2 === 0) parts.push({ geo: roundBlock(5.6, 0.6, 1.1), color: '#d7c6ea', pos: [Math.cos(a + 0.35) * r * 0.94, foot + h - 0.2, Math.sin(a + 0.35) * r * 0.94], rot: [0, -a - 0.35 + Math.PI / 2, 0] });
   }
-  parts.push({ geo: turned([[0, -0.35], [2.86, -0.35], [2.92, -0.24], [2.5, 0.27], [2.4, 0.35], [0, 0.35]], 36), color: '#d7c6ea', pos: [0, 0.2, 0] });
+  parts.push({ geo: turned([[0, -1.2], [2.86, -1.2], [2.92, -0.24], [2.5, 0.27], [2.4, 0.35], [0, 0.35]], 36), color: '#d7c6ea', pos: [0, 0.2, 0] });
   parts.push({ geo: turned([[0, -0.35], [1.58, -0.35], [1.62, -0.26], [1.38, 0.28], [1.3, 0.35], [0, 0.35]], 28), color: '#efe4fa', pos: [0, 0.85, 0] });
   ruins.add(new THREE.Mesh(mergeColored(parts), stone));
   const rune = new THREE.MeshBasicMaterial({ color: 0xffd766, fog: false, transparent: true, opacity: 0.85 });
   for (const r of [3.6, 5.4]) { const t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.06, 8, 72), rune); t.rotation.x = Math.PI / 2; t.position.y = 0.12; ruins.add(t); }
-  const hollow = new THREE.Mesh(new THREE.SphereGeometry(0.5, 20, 12), new THREE.MeshBasicMaterial({ color: 0x1a1030 }));
-  hollow.scale.set(0.7, 0.3, 0.7); hollow.position.y = 1.2; ruins.add(hollow);
-  const HOLLOW = new THREE.Vector3(RX, RY + 2.2, RZ);
+
+  // the shard: a jagged piece of dark crystal standing over the pedestal, a whole chapter cut into its faces
+  const shard = new THREE.Group(); shard.name = 'shard';
+  const SHARD_AT = new THREE.Vector3(RX, RY + 3.7, RZ);
+  const scriptMat = new THREE.MeshBasicMaterial({ map: scriptTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide });
+  {
+    const outline = new THREE.Shape(SHARD.map(([x, y]) => new THREE.Vector2(x * SHARD_W, (y - 0.5) * SHARD_H)));
+    const T = 0.28, B = 0.09;
+    const body = new THREE.ExtrudeGeometry(outline, { depth: T, bevelEnabled: true, bevelThickness: B, bevelSize: 0.12, bevelSegments: 1, curveSegments: 1 }).translate(0, 0, -T / 2);
+    const dark = facing(new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), 'shard', CRYSTAL_DARK);
+    shard.add(new THREE.Mesh(body, dark));
+    const face = new THREE.ShapeGeometry(outline), uv = face.attributes.uv, p = face.attributes.position;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / SHARD_W + 0.5, p.getY(i) / SHARD_H + 0.5);
+    for (const s of [1, -1]) { const m = new THREE.Mesh(face, scriptMat); m.position.z = s * (T / 2 + B + 0.012); if (s < 0) m.rotation.y = Math.PI; m.renderOrder = 6; shard.add(m); }
+    for (let i = 0; i < 3; i++) {   // splinters that broke off with it
+      const a = i * 2.2 + 0.6, chip = new THREE.Mesh(gem.geometry, dark);
+      chip.position.set(Math.cos(a) * 1.5, -0.8 + i * 0.75, Math.sin(a) * 1.1); chip.rotation.set(a, a * 2, 0.6); chip.scale.set(0.6, 0.9, 0.36); shard.add(chip);
+    }
+    const glow = new THREE.Mesh(halo.geometry, facing(new THREE.MeshBasicMaterial({ color: 0x9a6bff, transparent: true, opacity: 0.09, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), 'glow', GLOW_SOFT));
+    glow.scale.set(2.5, 3, 2.5); glow.renderOrder = 5; shard.add(glow);
+  }
+  shard.position.copy(SHARD_AT); shard.rotation.z = 0.14; scene.add(shard);
 
   const bellGeo = mergeColored(bellParts());
   const tParts = [];
@@ -213,13 +346,139 @@ export function createStory(scene, world, fish, fx, audio, hud, hooks) {
     const tent = new THREE.Mesh(tentGeo, facing(tentMat, 'tent', TENT_FADE, TENT_SWAY));
     if (!jellies.length) tent.onBeforeRender = () => { sway.uSway.value = (performance.now() / 1000) % 3600; };
     bell.renderOrder = 5; g.add(bell, tent);
-    const near = i < 7, a = rand() * 6.28, r = near ? 5 + rand() * 16 : 25 + rand() * 60;
-    const x = RX + Math.cos(a) * r, z = RZ + Math.sin(a) * r * (near ? 1 : 0.8) - (near ? 0 : 25);
+    // seven keep close over the ruins; the rest are strung back up the canyon, a trail of lights down into the trench
+    const near = i < 7, a = rand() * 6.28, s = near ? 1.6 + rand() * 2.2 : 1 + rand() * 1.6, r = near ? s + 6.5 + rand() * 13 : 0;
+    const cz = near ? RZ : RZ - 22 - (i - 7) * 11 - rand() * 6;
+    const x = near ? RX + Math.cos(a) * r : Math.sin(cz * 0.035) * 14 + (rand() - 0.5) * 22, z = near ? RZ + Math.sin(a) * r : cz;
     const fd = floorDepth(x, z);
-    if (fd < 26) continue;
-    const s = near ? 1.6 + rand() * 2.2 : 1 + rand() * 1.6;
-    g.userData = { x, z, y: -clamp(fd - 9 - rand() * 14, 22, 42), s, ph: rand() * 6.28 };
+    if (fd < 40) continue;
+    // the near ones hang low: their tentacles all but sweep the floor, and the way in is under or between them
+    const y = -(fd - 5 - s * 2.6 - rand() * (near ? 8 : 16));
+    if (world.solidDist(v.set(x, y, z)) < s + 3) continue;
+    g.userData = { x, z, y, s, ph: rand() * 6.28 };
     g.scale.setScalar(s); scene.add(g); jellies.push(g);
+  }
+
+  // ---------- the ghost: the Shardbearer himself, in gold light, showing which way he went ----------
+  const ghost = (() => {
+    const pg = createPenguin();
+    pg.setOutfit('none');   // no mask, no tank: he dived on a single breath
+    for (const c of [...pg.root.children]) if (c !== pg.body) pg.root.remove(c);   // and no lamp
+    const skin = facing(new THREE.MeshBasicMaterial({ color: 0xffbe2e, transparent: true, opacity: 0, depthWrite: false, fog: false }), 'ghost', GHOST_SKIN);
+    const eyes = new THREE.MeshBasicMaterial({ color: 0xfff6d8, transparent: true, opacity: 0, depthWrite: false, fog: false });   // two pale lights where the eyes were
+    pg.root.traverse((o) => { if (o.isMesh) { const pupil = o.material.color && o.material.color.getHex() === 0x10131f; o.material = pupil ? eyes : skin; o.renderOrder = pupil ? 7 : 6; } });
+    const glow = new THREE.Mesh(halo.geometry, facing(new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), 'glow', GLOW_SOFT));
+    glow.scale.set(1.1, 0.95, 1.7); glow.renderOrder = 5; pg.root.add(glow);
+    pg.root.scale.setScalar(1.15); pg.root.visible = false; pg.root.name = 'ghost'; scene.add(pg.root);
+    const LOOK = 1.4, SWIM = 4.2, FADE = 1.3, SPEED = 7.2;
+    const pos = new THREE.Vector3(), dir = new THREE.Vector3(0, 0, 1), want = new THREE.Vector3(), e = new THREE.Euler(0, 0, 0, 'YXZ');
+    let on = false, t = 0, endAt = 0, pts = [], i = 0, speed = 0, wait = 0, pending = null;
+    function show(from, P, way) {
+      on = true; t = 0; endAt = LOOK + SWIM; pts = way; i = 0; speed = 0;
+      pos.copy(from); ghostFrom.copy(from);
+      dir.subVectors(P.pos, pos).setY(0); if (dir.lengthSq() < 0.01) dir.set(-P.fwd.x, 0, -P.fwd.z); dir.normalize();
+      pg.root.visible = true;
+      fx.spark(pos, 16, GOLD, 3.2);
+      audio.ghost?.();
+    }
+    return {
+      get on() { return on || !!pending; }, get visible() { return on; }, pos, dir,
+      get opacity() { return skin.opacity; },
+      // appear where `place()` says (after `delay` seconds), look at the diver, then swim the way `way()` gives
+      launch(place, way, delay = 0) { pending = { place, way }; wait = delay; },
+      stop() { on = false; pending = null; pg.root.visible = false; },
+      update(dt, P) {
+        if (pending) { wait -= dt; if (wait <= 0) { const q = pending; pending = null; const from = q.place(); ghostFrom.copy(from); show(from, P, q.way()); } }   // (the way is worked out from where he appears)
+        if (!on) return;
+        t += dt;
+        if (t < LOOK) {
+          want.subVectors(P.pos, pos); want.y *= 0.5;
+          pos.y += Math.sin(t * 4.5) * 0.25 * dt;
+        } else {
+          while (i < pts.length - 1 && pos.distanceTo(pts[i]) < 2.4) i++;
+          want.subVectors(pts[i], pos);
+          const left = want.length();
+          // a heading, not an escort: he is gone long before he gets there
+          if (i === pts.length - 1 && left < 9) endAt = Math.min(endAt, t + FADE * 0.8);
+          speed += (SPEED - speed) * damp1(3, dt);
+        }
+        if (want.lengthSq() > 1e-4) dir.lerp(want.normalize(), damp1(t < LOOK ? 7 : 4.5, dt)).normalize();
+        if (speed > 0) {
+          pos.addScaledVector(dir, speed * dt);
+          if (!world.inCave(pos, 1.5)) pos.y = clamp(pos.y, -floorDepth(pos.x, pos.z) + 1.3, -0.9);
+          world.solids.push(pos, 0.7);
+          if (Math.random() < 0.7) fx.spark(v.copy(pos).addScaledVector(dir, -0.9), 1, GOLD, 0.9);
+        }
+        const k = clamp(t / 0.5, 0, 1) * clamp((endAt - t) / FADE, 0, 1), shimmer = 0.88 + 0.12 * Math.sin(t * 9);
+        skin.opacity = 0.86 * k * shimmer; eyes.opacity = 0.9 * k; glow.material.opacity = 0.17 * k;
+        pg.root.position.copy(pos);
+        e.set(-Math.asin(clamp(dir.y, -1, 1)), Math.atan2(dir.x, dir.z), 0);
+        pg.root.quaternion.setFromEuler(e);
+        pg.update(dt, { speed: t < LOOK ? 0.6 : speed, turn: 0 });
+        if (t >= endAt) { on = false; pg.root.visible = false; }
+      },
+    };
+  })();
+
+  // ---------- which way: through open water, or along the passages of a cave ----------
+  // the shortest way through a cave's passages from one of its nodes to the first that `goal` accepts
+  function route(mass, from, goal) {
+    const dist = new Map([[from, 0]]), prev = new Map(), open = [from];
+    let end = null;
+    while (open.length) {
+      let bi = 0;
+      for (let i = 1; i < open.length; i++) if (dist.get(open[i]) < dist.get(open[bi])) bi = i;
+      const n = open.splice(bi, 1)[0];
+      if (goal(n)) { end = n; break; }
+      for (const m of n.links) {
+        const d = dist.get(n) + n.p.distanceTo(m.p);
+        if (!dist.has(m)) open.push(m); else if (d >= dist.get(m)) continue;
+        dist.set(m, d); prev.set(m, n);
+      }
+    }
+    const out = [];
+    for (let n = end; n; n = prev.get(n)) out.unshift(n);
+    return out;
+  }
+  // The points to swim through, from `from`, toward what the current riddle hides.
+  function guide(from) {
+    const pts = [], fm = world.inCave(from, 1.2);
+    if (fm) {
+      let start = fm.nodes[0], bd = Infinity;
+      for (const n of fm.nodes) { const d = n.p.distanceToSquared(from); if (d < bd) { bd = d; start = n; } }
+      const same = fm === targetMass;
+      const path = route(fm, start, same ? (n) => n === targetNode : (n) => fm.mouths.some((mo) => mo.node === n));
+      const last = path[path.length - 1];
+      if (path.length > 1 && from.distanceTo(path[1].p) < path[0].p.distanceTo(path[1].p) + 0.5) path.shift();   // not back to a bend already passed
+      for (const n of path) pts.push(n.p.clone());
+      const mo = same ? null : fm.mouths.find((q) => q.node === last);
+      if (mo) pts.push(mo.pos.clone().addScaledVector(mo.dir, 9).setY(mo.pos.y + 3));
+    } else if (targetMass) {
+      // to the mouth the riddle speaks of, unless another is right here
+      let mo = targetMass.mouths[0];
+      for (const q of targetMass.mouths) if (q.pos.distanceTo(from) < 25 && q.pos.distanceTo(from) < mo.pos.distanceTo(from)) mo = q;
+      pts.push(mo.pos.clone().addScaledVector(mo.dir, 6));
+      for (const n of route(targetMass, mo.node, (n) => n === targetNode)) pts.push(n.p.clone());
+    }
+    pts.push(questFish ? questFish.pos.clone() : target.clone());
+    return pts;
+  }
+  // a clear spot just ahead of the diver, where the view is
+  function ahead(P) {
+    // (to one side: straight ahead, the diver's own back would hide him)
+    const sx = Math.cos(P.yaw), sz = -Math.sin(P.yaw), flip = Math.random() < 0.5 ? 1 : -1;
+    for (const [far, side, up] of [[4.6, 1.9, 0.9], [4.6, -1.9, 0.9], [3.4, 1.5, 0.7], [3.4, -1.5, 0.7], [2.6, 0, 1.3], [2, 0, 0.3], [-3, 0, 0.4]]) {
+      v2.copy(P.pos).addScaledVector(P.fwd, far); v2.x += sx * side * flip; v2.z += sz * side * flip; v2.y += up;
+      if (!world.inCave(v2, 0)) v2.y = Math.min(v2.y, -1.1);   // near the surface: beside the diver, not above the water
+      if (clear(v2, 0.8) && world.solids.clearTo(P.pos, v2, 0.5) >= 1) return v2;
+    }
+    return v2.copy(P.pos);
+  }
+  // the ghost again, from just ahead of the diver
+  function replay(P) {
+    if (!active || done || ghost.on || target.y > 1e5) return false;
+    ghost.launch(() => ahead(P), () => guide(ghostFrom));
+    return true;
   }
 
   // ---------- words on screen ----------
@@ -228,77 +487,146 @@ export function createStory(scene, world, fish, fx, audio, hud, hooks) {
     el.card.classList.remove('hidden'); el.card.classList.remove('in'); void el.card.offsetWidth; el.card.classList.add('in');
     cardT = seconds;
   }
+  const riddle = () => STEPS[step].intro.replace('{room}', hint);
   document.getElementById('story-x').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); cardT = 0; el.card.classList.add('hidden'); });
   el.quest.addEventListener('pointerdown', (e) => {
     e.preventDefault(); e.stopPropagation();
     if (!el.card.classList.contains('hidden')) { el.card.classList.add('hidden'); return; }
-    if (active && !done && STEPS[step]) say(`Echo ${step + 1} of ${STEPS.length}: ${STEPS[step].title}`, STEPS[step].intro);
-    else if (done) say('Chapter one complete', 'PNW.X was real. Explore freely: the journal still has fish to find.');
+    if (done) say('Take the shard to Old Brinewick', 'Old Brinewick, back at the Berg, might know how to read it. And maybe where you should dive next.');
+    else if (active && STEPS[step]) {
+      introT = 0;
+      say(`Echo ${step + 1} of ${STEPS.length}: ${STEPS[step].title}`, riddle());
+      replay(hooks.player);
+    }
   });
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
   function showQuest() {
-    if (done) { el.quest.innerHTML = '<b>Chapter one complete</b> &middot; explore freely'; return; }
+    if (done) { el.quest.innerHTML = '<b>Chapter one unlocked</b> &middot; take the shard to Old Brinewick'; return; }
     el.quest.innerHTML = `<b>Echo ${step + 1} of ${STEPS.length}</b> &middot; ${STEPS[step].goal}`;
   }
 
-  function setup() {
-    questFish = null; revealed = false; echo.visible = false; aura.visible = false;
+  // Put the current echo somewhere it can be reached. `quiet`: its riddle is read out a little later.
+  function setup(quiet = false) {
+    if (questFish && !questFish.dead) fish.catchFish(questFish);
+    questFish = null; revealed = false; echo.visible = false; aura.visible = false; targetMass = null; targetNode = null; hint = ''; where = null;
+    shard.visible = !done;
     if (done) { showQuest(); return; }
     const s = STEPS[step];
     if (step === 0) {
-      const floes = world.colliders.filter((c) => c.kind === 'floe' && Math.hypot(c.x, c.z - 16) > 28 && floorDepth(c.x, c.z) > 6);
-      const f = floes.length ? pick(floes) : { x: 0, z: 34, bottom: -2 };
-      target.set(f.x, Math.min(f.bottom - 1.4, -1.6), f.z); echo.position.copy(target); echo.visible = true;
+      // under a floe a little way from the start, or under one of the three ice flats over the reef
+      const spots = [];
+      for (const c of world.colliders) {
+        if (!(c.kind === 'floe' && Math.hypot(c.x, c.z - 16) > 20) && !(c.kind === 'flat' && floorDepth(c.x, c.z) < 30)) continue;
+        for (let k = 0; k < 6; k++) {
+          const a = Math.random() * 6.28, r = c.r * 0.4 * Math.random();
+          v.set(c.x + Math.cos(a) * r, Math.min(c.bottom - 1.4, -1.6), c.z + Math.sin(a) * r);
+          if (clear(v, 0.9) && v.y > -floorDepth(v.x, v.z) + 1.6) { spots.push({ at: v.clone(), kind: c.kind }); break; }
+        }
+      }
+      const f = spots.length ? pick(spots) : { at: new THREE.Vector3(0, -3.6, 0), kind: 'floe' };
+      target.copy(f.at); echo.position.copy(target); echo.visible = true; where = 'under an ice ' + f.kind;
     }
-    if (step === 1) { const p = findSpot((Math.random() - 0.5) * 1.2, 12.5); questFish = fish.spawnQuest('lantern', p.x, 10, p.z, [8, 11.2]); }
+    if (step === 1) {
+      let p = findSpot(0, 12.5);
+      for (let k = 0; k < 10; k++) { const q = findSpot((Math.random() - 0.5) * 1.2, 12.5); if (clear(v.set(q.x, -10, q.z), 2.5)) { p = q; break; } }
+      questFish = fish.spawnQuest('lantern', p.x, 10, p.z, [8, 11.2]);
+      target.copy(questFish.pos); where = 'a Lantern Skip';
+    }
     if (step === 2) {
-      const ok = world.kelpSpots.filter((k) => { const fd = floorDepth(k.x, k.z); return fd >= 17 && fd <= 26; });
-      const p = ok.length ? pick(ok) : findSpot(-0.6, 20);
-      target.set(p.x, -floorDepth(p.x, p.z) + 3, p.z); echo.position.copy(target);
+      // one stand in one of the kelp forests that reach down into the twilight
+      const byForest = (world.forests || []).map((f) => ({ f, spots: world.kelpSpots.filter((k) => {
+        const fd = floorDepth(k.x, k.z);
+        return fd >= 18 && fd <= 32 && Math.hypot(k.x - f.x, k.z - f.z) < f.r * 0.85 && clear(v.set(k.x, -fd + 3, k.z), 0.7);
+      }) })).filter((o) => o.spots.length);
+      let p, name = 'the kelp';
+      if (byForest.length) { const o = pick(byForest); p = pick(o.spots); name = o.f.name; }
+      else { const ok = world.kelpSpots.filter((k) => { const fd = floorDepth(k.x, k.z); return fd >= 17 && fd <= 30; }); p = ok.length ? pick(ok) : findSpot(-0.6, 20); }
+      target.set(p.x, -floorDepth(p.x, p.z) + 3, p.z); echo.position.copy(target); where = name;
     }
-    if (step === 3) { const p = findSpot((Math.random() - 0.5) * 2.4, 45, 60); questFish = fish.spawnQuest('grouper', p.x, 40, p.z); }
-    if (step === 4) target.copy(HOLLOW);
-    if (s.intro && step > 0) say(s.title, s.intro);
+    if (step === 3) {
+      // deep in the caverns under the reef: one of three rooms, none of them near the mouth
+      const cave = world.caves.find((c) => c.kind === 'system' && c.name === 'Moonpool Caverns') || world.caves.find((c) => c.kind === 'system');
+      const rooms = cave ? CAVE_ROOMS.map(([name, text]) => ({ room: cave.rooms.find((r) => r.name === name), text })).filter((o) => o.room) : [];
+      if (rooms.length) {
+        const o = pick(rooms), m = cave.mass;
+        target.copy(o.room.pos);
+        for (const up of [1.8, 2.4, 1.3, 3]) { v.copy(o.room.floor || o.room.pos); v.y += up; if (m.airDist(v.x, v.y, v.z) < -1) { target.copy(v); break; } }
+        targetMass = m; targetNode = (m.rooms.find((r) => r.name === o.room.name) || {}).node || null; hint = o.text; where = o.room.name;
+      } else {   // no caverns in this sea: out on the dark slope instead
+        const p = findSpot((Math.random() - 0.5) * 2.4, 45, 60);
+        target.set(p.x, -floorDepth(p.x, p.z) + 3, p.z); hint = 'on the dark slope'; where = 'the dark slope';
+      }
+      echo.position.copy(target); echo.visible = true;
+    }
+    if (step === 4) { target.copy(SHARD_AT); where = 'the ruins'; }
+    if (quiet) introT = 7.2; else if (s.intro && step > 0) say(s.title, riddle());
     showQuest();
   }
 
   function collect(at) {
-    const s = STEPS[step];
-    fx.spark(at, 30, 0xffd766, 7); fx.burst(at, 0xffd766);
+    const s = STEPS[step], P = hooks.player;
+    fx.spark(at, 30, GOLD, 7); fx.burst(at, GOLD);
     audio.bigCatch();
     hooks.addScore(ECHO_POINTS);
     hud.toast(`Memory echo! +${ECHO_POINTS}`, 'big');
     step++;
-    if (step >= STEPS.length) { finish(); return; }
     say(`Echo ${step} of ${STEPS.length}`, '“' + s.found + '”', 7);
     el.quest.classList.remove('near');
+    const spot = at.clone();
+    questFish = null;   // caught: it is already gone
+    setup(true);
     hooks.save();
-    setTimeout(() => { if (active && !done) setup(); }, 7200);
-    echo.visible = false; aura.visible = false; questFish = null; el.quest.innerHTML = `<b>Echo ${step} of ${STEPS.length} found</b>`;
-    target.set(0, 1e6, 0);
+    // he shows himself where the echo was, a little way off from the diver, and swims on toward the next
+    ghost.launch(() => {
+      const d = v.subVectors(spot, P.pos).length(), front = v.dot(P.fwd);
+      return d > 2.6 && d < 8 && front > d * 0.5 && clear(spot, 0.7) ? spot : ahead(P);   // (or just ahead, once the diver has swum through it)
+    }, () => guide(ghostFrom), 0.45);
   }
-  function finish() {
-    done = true; echo.visible = false; hooks.save(); showQuest();
-    el.chapters.innerHTML = CHAPTERS.map((c, i) => `<li class="${i === 0 ? 'done' : ''}"><b>${i + 1}. ${c.name}</b><span>${i === 0 ? 'Complete' : c.line}</span></li>`).join('');
-    setTimeout(() => { el.end.classList.remove('hidden'); hooks.pause(true); }, 1800);
+  function finish(P) {
+    done = true; step = STEPS.length - 1; echo.visible = false; shard.visible = false; ghost.stop(); introT = 0;
+    fx.spark(SHARD_AT, 44, 0xc9a0ff, 8); fx.spark(SHARD_AT, 26, GOLD, 6);
+    audio.bigCatch(); audio.ghost?.();
+    hooks.addScore(ECHO_POINTS);
+    hud.toast('The shard! <small>A whole chapter, in a script you can\'t read</small>', 'big');
+    el.quest.classList.remove('near');
+    hooks.save(); showQuest();
+    endT = 1.8;
+  }
+  function showEnding() {
+    const shells = Number(hooks.shells?.()) || 0;
+    el.endQuote.textContent = '“' + STEPS[STEPS.length - 1].found + '”';
+    el.endStats.innerHTML = `<span>Echoes found: <b>${STEPS.length} of ${STEPS.length}</b></span><span>Shells found: <b>${shells.toLocaleString('en-US')}</b></span>`;
+    drawShardArt(el.art);
+    el.card.classList.add('hidden'); cardT = 0;
+    el.end.classList.remove('hidden'); hooks.pause(true);
   }
   document.getElementById('ending-close').addEventListener('click', () => { el.end.classList.add('hidden'); hooks.pause(false); });
 
   return {
     get step() { return step; }, get done() { return done; },
     get target() { return target; },
+    get where() { return where; },                      // for tests: the place the current echo was put
+    get ghost() { return ghost; },
+    get ruins() { return SHARD_AT; },
+    guide, replay,
+    steps: STEPS.length,
     get needsScuba() { return active && !done && !!STEPS[step].deep; },
     load(s) { if (s && Number.isInteger(s.step)) { step = clamp(s.step, 0, STEPS.length); done = step >= STEPS.length || !!s.done; if (done) step = STEPS.length - 1; } },
     saveState() { return { step: done ? STEPS.length : step, done }; },
-    restart() { if (questFish && !questFish.dead) fish.catchFish(questFish); step = 0; done = false; if (active) setup(); },
+    restart() { step = 0; done = false; introT = 0; endT = 0; ghost.stop(); if (active) setup(); else shard.visible = true; },
     begin() {
-      active = true; setup();
-      if (step === 0 && !done) say('The legend of PNW.X', STEPS[0].intro);
+      active = true; introT = 0; endT = 0; ghost.stop(); questFish = null; setup();
+      if (step === 0 && !done) {
+        say('The legend of PNW.X', riddle());
+        // his ghost shows the way once, right at the start
+        const P = hooks.player;
+        ghost.launch(() => ahead(P), () => guide(ghostFrom), 1.6);
+      }
     },
     onCatch(f) { if (active && !done && f.quest && f === questFish) collect(f.pos); },
     onRing(point) {
       if (active && !done && step === 2 && !revealed && point.distanceTo(target) < 5) {
-        revealed = true; echo.visible = true; fx.spark(target, 18, 0xffd766, 5); audio.stare();
+        revealed = true; echo.visible = true; fx.spark(target, 18, GOLD, 5); audio.stare();
         hud.toast('Something shook loose. Grab it!');
       }
     },
@@ -314,34 +642,41 @@ export function createStory(scene, world, fish, fx, audio, hud, hooks) {
         }
       }
       rune.opacity = 0.6 + Math.sin(time * 1.5) * 0.25;
+      if (shard.visible) {
+        shard.rotation.y = time * 0.45; shard.position.y = SHARD_AT.y + Math.sin(time * 0.9) * 0.16;
+        scriptMat.opacity = 0.78 + Math.sin(time * 2.1) * 0.22;
+      }
       if (cardT > 0) { cardT -= dt; if (cardT <= 0) el.card.classList.add('hidden'); }
       if (!active) return;
+      ghost.update(dt, P);
+      if (endT > 0) { endT -= dt; if (endT <= 0) showEnding(); }
       if (done) { el.quest.classList.remove('near'); return; }
+      if (introT > 0) { introT -= dt; if (introT <= 0) say(STEPS[step].title, riddle()); }
       if (questFish) {
         if (questFish.dead) { questFish = null; setup(); return; }
         target.copy(questFish.pos);
         aura.visible = true; aura.position.copy(target);
         aura.scale.setScalar(questFish.sp.size * (0.9 + Math.sin(time * 5) * 0.1));
-        if (Math.random() < 0.3) fx.spark(target, 1, 0xffd766, 1.4);   // a gold trail, so it can be picked out of a school
+        if (Math.random() < 0.3) fx.spark(target, 1, GOLD, 1.4);   // a gold trail, so it can be picked out of a school
       }
       if (echo.visible) {
         gem.rotation.y += dt * 1.8; echo.position.y = target.y + Math.sin(time * 2) * 0.25;
         halo.scale.setScalar(1.1 + Math.sin(time * 3) * 0.2);
-        if (Math.random() < 0.15) fx.spark(echo.position, 1, 0xffd766, 1.2);
+        if (Math.random() < 0.15) fx.spark(echo.position, 1, GOLD, 1.2);
       }
       const d = P.pos.distanceTo(target);
       // hidden things: they only show up close, and nothing on screen points at them
       const seeR = questFish ? 34 : SEE;   // a fish that carries an echo shows from further off: it moves
       const see = clamp((seeR - d) / 6, 0, 1);
       gem.material.opacity = see; halo.material.opacity = 0.2 * see;
-      if (step === 2 && !revealed && d < SEE && Math.random() < 0.25) {
-        v.set(target.x + (Math.random() - 0.5) * 2, target.y - 2 + Math.random() * 5, target.z + (Math.random() - 0.5) * 2);
-        fx.spark(v, 1, 0xffd766, 0.8);
+      if (step === 2 && !revealed && d < SEE * 1.4 && Math.random() < 0.3) {
+        v.set(target.x + (Math.random() - 0.5) * 2, target.y - 2 + Math.random() * 6, target.z + (Math.random() - 0.5) * 2);
+        fx.spark(v, 1, GOLD, 0.8);
       }
       el.quest.classList.toggle('near', d < (questFish ? 18 : 9));
-      if (step === 0 && d < 2.6) collect(target);
-      else if (step === 2 && revealed && d < 2.6) collect(target);
-      else if (step === 4 && d < 5) { fx.spark(HOLLOW, 40, 0xffd766, 8); audio.bigCatch(); hooks.addScore(ECHO_POINTS); step = STEPS.length; finish(); return; }
+      if ((step === 0 || step === 3) && d < 2.6) collect(target.clone());
+      else if (step === 2 && revealed && d < 2.6) collect(target.clone());
+      else if (step === 4 && d < 2.9) finish(P);
     },
   };
 }

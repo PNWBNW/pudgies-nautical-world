@@ -54,6 +54,20 @@ export function createHud() {
   zoneEl.style.cssText = 'position:absolute;left:0;right:0;top:27%;text-align:center;pointer-events:none;opacity:0;color:#fff;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;font-size:clamp(20px,3.6vw,34px);text-shadow:0 2px 14px rgba(0,10,40,0.85),0 0 2px rgba(0,10,40,0.9)';
   zoneEl.innerHTML = '<span></span><div style="font-size:0.5em;font-weight:600;letter-spacing:0.3em;opacity:0.85;margin-top:2px"></div>';
   el.hud.insertBefore(zoneEl, el.toasts);
+  // pearl shells: the total lives in the menu beside the score, and shows by the air bar for a moment when one is picked up
+  const SHELL = '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:1.25em;height:1.25em;vertical-align:-0.28em"><path d="M12 2.5c5.6 0 9.5 4.1 9.5 9.3 0 5.4-4.2 9.7-9.6 9.7-4.9 0-8.6-3.6-8.6-8.2 0-.9.2-1.8.5-2.6l-1.6-2 3-.6C6.9 4.7 9.2 2.5 12 2.5z" fill="#a66bff" stroke="#5b2fb0" stroke-width="1.2" stroke-linejoin="round"/><path d="M12.200 17.300c-2.600 0-4.500-1.900-4.500-4.300 0-2.200 1.700-3.900 3.900-3.900 1.800 0 3.200 1.400 3.200 3.100 0 1.400-1.100 2.500-2.500 2.500-1 0-1.800-.8-1.800-1.800" fill="none" stroke="#f1dcff" stroke-width="1.500" stroke-linecap="round"/><circle cx="16.800" cy="7.200" r="1.300" fill="#f6e9ff"/></svg>';
+  const shellBox = document.createElement('div');
+  shellBox.id = 'shellbox'; shellBox.className = 'pill';
+  shellBox.style.cssText = 'font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;min-height:44px;display:flex;align-items:center;gap:6px';
+  shellBox.setAttribute('aria-label', 'Pearl shells');
+  shellBox.innerHTML = SHELL + '<span id="shellnum">0</span><span style="font-size:13px;font-weight:600;opacity:0.75">shells</span>';
+  el.hud.appendChild(shellBox);
+  const shellPop = document.createElement('div');
+  shellPop.id = 'shellpop';
+  shellPop.style.cssText = 'position:absolute;left:calc(10px + var(--sal, 0px));top:calc(48px + var(--sat, 0px));display:flex;align-items:center;gap:6px;padding:4px 12px 4px 8px;border-radius:999px;background:rgba(38,14,84,0.55);border:1.5px solid rgba(214,180,255,0.55);color:#fff;font-weight:700;font-size:17px;font-variant-numeric:tabular-nums;pointer-events:none;opacity:0;transform:translateY(-6px);transition:opacity 0.25s, transform 0.25s';
+  shellPop.innerHTML = SHELL + '<span id="shellpopnum">0</span><span id="shellplus" style="color:#ffd9f2;font-size:14px"></span>';
+  el.hud.appendChild(shellPop);
+  let shellTimer = 0;
   let zoneAnim = null;
   let last = {};
   const set = (key, value, apply) => { if (last[key] !== value) { last[key] = value; apply(value); } };
@@ -108,6 +122,16 @@ export function createHud() {
     },
     hideHint() { el.hint.classList.add('gone'); },
     showHint() { el.hint.classList.remove('gone'); },
+
+    setShells(n) { shellBox.querySelector('#shellnum').textContent = n.toLocaleString('en-US'); shellPop.querySelector('#shellpopnum').textContent = n.toLocaleString('en-US'); },
+    // a shell was picked up: the count shows for a moment, with what it was worth
+    shellPop(total, value) {
+      api.setShells(total);
+      shellPop.querySelector('#shellplus').textContent = '+' + value;
+      shellPop.style.opacity = '1'; shellPop.style.transform = 'translateY(0)';
+      clearTimeout(shellTimer);
+      shellTimer = setTimeout(() => { shellPop.style.opacity = '0'; shellPop.style.transform = 'translateY(-6px)'; }, 2500);
+    },
 
     toast(html, cls = '') {
       const t = document.createElement('div');

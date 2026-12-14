@@ -175,19 +175,11 @@ h1 { font-size: clamp(30px, 9vw, 46px); }
 #quest { position: absolute; top: calc(152px + var(--sat)); left: calc(10px + var(--sal)); max-width: calc(100% - 20px - var(--sal) - var(--sar)); font-size: 14px; padding: 5px 12px; border-radius: 14px; border-color: rgba(255, 215, 102, 0.7); }
 #quest b { color: var(--sun); }
 #quest:empty { display: none; }
-#goal { position: absolute; left: 0; top: 0; width: 0; height: 0; }
-#goal i { position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; background: var(--sun); border: 3px solid #fff; transform: rotate(45deg); border-radius: 5px; box-shadow: 0 0 12px rgba(255, 215, 102, 0.9); animation: goal 1.2s ease-in-out infinite; }
-@keyframes goal { 50% { transform: rotate(45deg) scale(1.25); } }
-#goal span { position: absolute; top: 16px; left: 0; transform: translateX(-50%); font-size: 13px; font-weight: 700; white-space: nowrap; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); }
 #story { pointer-events: none; position: absolute; left: 50%; top: calc(196px + var(--sat)); transform: translateX(-50%); width: min(400px, calc(100% - 24px)); background: rgba(6, 30, 72, 0.78); border: 2px solid rgba(255, 215, 102, 0.75); border-radius: 16px; padding: 7px 14px 9px; text-align: center; }
 #story.in { animation: storyin 0.4s ease-out; }
 @keyframes storyin { from { opacity: 0; transform: translateX(-50%) translateY(12px); } }
 #story b { color: var(--sun); font-size: 14px; letter-spacing: 0.03em; }
 #story p { margin: 2px 0 0; font-size: 14px; line-height: 1.3; text-wrap: pretty; }
-#chapters { list-style: none; margin: 4px 0 0; padding: 0; text-align: left; display: grid; gap: 6px; }
-#chapters li { background: rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 7px 12px; display: grid; }
-#chapters li b { font-size: 15px; } #chapters li span { font-size: 13px; opacity: 0.8; }
-#chapters li.done { background: rgba(255, 215, 102, 0.22); } #chapters li.done span { color: var(--sun); opacity: 1; font-weight: 600; }
 @media (max-height: 520px) and (orientation: landscape) { #story { top: auto; bottom: calc(10px + var(--sab)); width: min(420px, 46%); } #quest { top: calc(10px + var(--sat)); left: 50%; transform: translateX(-50%); } }
 
 #hint { display: none; }
@@ -195,7 +187,7 @@ h1 { font-size: clamp(30px, 9vw, 46px); }
 #sound, #outfit { flex: none; white-space: nowrap; }
 @media (max-width: 430px) { #scorebox .unit { display: none; } }
 
-#goal { display: none !important; }
+#goal { display: none !important; }   /* no waypoint: the echoes are hidden */
 #story { padding: 9px 40px 11px 14px; text-align: left; }
 #story-x { position: absolute; top: 2px; right: 2px; width: 40px; height: 40px; border: 0; background: none; color: #fff; font: 700 24px/1 inherit; opacity: 0.85; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
 #quest { pointer-events: auto; color: inherit; font-family: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
@@ -250,3 +242,23 @@ html, body { height: 100dvh; }
   #jtools { margin-bottom: 8px; } .jhead { margin-bottom: 8px; }
   #ending .panel { margin: auto; }
 }
+
+/* ---------- the ending: the shard, large ---------- */
+#ending .panel { display: grid; max-height: calc(100dvh - 16px - var(--sat) - var(--sab)); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; border-color: rgba(214, 190, 255, 0.5); }
+#ending .shard-art { display: grid; place-items: center; }
+#ending .shard-art canvas { display: block; height: min(240px, 34dvh); width: auto; aspect-ratio: 320 / 440; animation: shardglow 3.2s ease-in-out infinite; }
+@keyframes shardglow { 0%, 100% { filter: drop-shadow(0 0 6px rgba(255, 200, 110, 0.35)); transform: rotate(-2deg); } 50% { filter: drop-shadow(0 0 16px rgba(255, 200, 110, 0.8)); transform: rotate(1.5deg) translateY(-3px); } }
+#ending .kicker { color: #d9c2ff; }
+#ending .quote { margin: 6px 0 0; font-size: 14px; font-style: italic; color: var(--sun); text-wrap: pretty; }
+#ending .lede { margin: 8px auto 8px; }
+#end-stats { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: center; margin: 0 0 4px; font-size: 14px; opacity: 0.95; }
+#end-stats b { color: var(--sun); }
+@media (prefers-reduced-motion: reduce) { #ending .shard-art canvas { animation: none; } }
+@media (max-height: 520px) and (orientation: landscape) {
+  #ending .panel { width: min(740px, 100%); grid-template-columns: auto 1fr; column-gap: 18px; align-items: center; text-align: left; padding: 10px 18px 10px 14px; }
+  #ending .shard-art canvas { height: min(270px, calc(100dvh - 52px)); }
+  #ending h2 { font-size: 22px; } #ending .lede { font-size: 13.5px; margin: 5px 0 6px; max-width: none; } #ending .quote { font-size: 13px; margin: 3px 0 0; }
+  #end-stats { justify-content: flex-start; margin: 0 0 6px; }
+  #ending .go { margin-top: 2px; min-height: 44px; font-size: 20px; }
+}
+@media (max-height: 340px) and (orientation: landscape) { #ending .kicker { display: none; } #ending .lede { line-height: 1.25; } #ending .go { min-height: 40px; } }

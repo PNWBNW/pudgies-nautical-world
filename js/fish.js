@@ -12,7 +12,7 @@ export const TAGS_NEEDED = 3;
 const TAG_RESET = 14;
 const BOLT_SPEED = 12, BOLT_TIME = 1;
 const REGROUP = 4;
-const RESIDENT_ROOM = { lantern: 10, ribbon: 3 };   // room for the fish that live inside the caverns
+const RESIDENT_ROOM = { lantern: 28, ribbon: 5 };   // room for the fish that live inside the caverns
 const NEAR_ABOVE_BELOW = 40;   // schools are only kept within this many metres of the diver's depth
 
 // band = [shallowest, deepest] in metres: the big rare ones live in the dark (45 m+) and the midnight water (75 m+).
@@ -323,6 +323,8 @@ export function createFish(scene, world, fx) {
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3();
   const eul = new THREE.Euler(0, 0, 0, 'YXZ');
   const solids = world.solids || null;
+  const camFwd = new THREE.Vector3();
+  let camCos = 0;
   const q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m4 = new THREE.Matrix4(), scl = new THREE.Vector3();
 
   function countOf(sp) { let n = 0; for (const f of fish) if (f.sp === sp) n++; return n; }
@@ -355,7 +357,13 @@ export function createFish(scene, world, fx) {
     if (free + sp.group > cap) return null;
     for (let k = 0; k < 5; k++) {
       const a = heading + (rng() - 0.5) * 2 * arc, d = lerp(minD, maxD, rng());
-      const x = px + Math.sin(a) * d, z = pz + Math.cos(a) * d;
+      let x = px + Math.sin(a) * d, z = pz + Math.cos(a) * d;
+      // schools keep to what stands on the floor: a bommie, a patch of reef, the edge of a kelp forest
+      if (k < 3 && world.habitats && rng() < 0.6) {
+        let best = null, bd = 30 * 30;
+        for (const hb of world.habitats) { const q = (hb.x - x) ** 2 + (hb.z - z) ** 2; if (q < bd && -hb.y + 2 > sp.band[0]) { bd = q; best = hb; } }
+        if (best) { const a2 = rng() * 6.283, r2 = best.r * (0.5 + rng() * 0.6); x = best.x + Math.cos(a2) * r2; z = best.z + Math.sin(a2) * r2; if (Math.hypot(x - px, z - pz) < minD * 0.8) continue; }
+      }
       if (Math.hypot(x, z) > WORLD.radius - 12) continue;
       const fd = floorDepth(x, z);
       let lo = sp.band[0], hi = Math.min(sp.band[1], fd - 0.9 - sp.size * 0.5);
@@ -375,6 +383,17 @@ export function createFish(scene, world, fx) {
   // The fish that live inside the caverns: a few glowing ones in each room, put back once the diver is far away.
   function stockCaves(player) {
     for (const cave of world.caves || []) {
+      if (cave.kind === 'system' && !groups.some((g) => g.cave === cave) && !(player && player.pos.distanceToSquared(cave.inside) < 110 * 110)) {
+        // the rooms of a cave system: lantern fish where something glows, ribbon eels in the pool
+        for (const room of cave.rooms) {
+          const id = room.kind === 'pool' ? 'ribbon' : room.kind === 'nook' ? null : 'lantern';
+          if (!id) continue;
+          const sp = SPECIES.find((s) => s.id === id), y = room.pos.y - (room.kind === 'pool' ? 3 : 0);
+          const g = makeGroup(sp, room.pos.x, -y, room.pos.z, id === 'ribbon' ? 2 : 3);
+          g.keep = true; g.cave = cave; g.under = true; g.roam = Math.min(3.5, room.radius * 0.4); g.band = [-y - 2, -y + 2]; g.spot = new THREE.Vector3(room.pos.x, y, room.pos.z);
+          for (const f of g.members) f.band = g.band;
+        }
+      }
       if (cave.kind !== 'cavern' || groups.some((g) => g.cave === cave)) continue;
       if (player && player.pos.distanceToSquared(cave.inside) < 70 * 70) continue;
       cave.pockets.forEach(([x, y, z], i) => {
@@ -509,7 +528,13 @@ export function createFish(scene, world, fx) {
       return best;
     },
 
-    update(dt, player, time) {
+    // camera (optional): fish well out of its view are not drawn
+    update(dt, player, time, camera = null) {
+      if (camera) {
+        camera.getWorldDirection(camFwd);
+        const th = Math.tan(((camera.fov + 14) * Math.PI) / 360);   // the corner of the view, with room for a dash's wider lens and a frame's turn
+        camCos = Math.cos(Math.min(1.5, Math.atan(Math.hypot(th, th * camera.aspect)) + 0.16));
+      }
       // ---- keep the water stocked ----
       cometCooldown = Math.max(0, cometCooldown - dt);
       spawnTick -= dt;
@@ -640,7 +665,7 @@ export function createFish(scene, world, fx) {
         if (r > WORLD.radius - 6 && speed > 0) { want.x -= (f.pos.x / r) * 1.5; want.z -= (f.pos.z / r) * 1.5; want.normalize(); }
         f.vel.lerp(want.multiplyScalar(speed), damp(rate, dt));
         f.pos.addScaledVector(f.vel, dt);
-        const floorTop = -floorDepth(f.pos.x, f.pos.z) + 0.35 + sp.size * 0.35;
+        const floorTop = g.under ? -1e9 : -floorDepth(f.pos.x, f.pos.z) + 0.35 + sp.size * 0.35;   // (cave fish live under the sea floor)
         const top = -f.band[0], bottom = Math.max(-f.band[1], floorTop);
         if (f.pos.y > top) { f.pos.y = lerp(f.pos.y, top, damp(6, dt)); if (f.vel.y > 0) f.vel.y = 0; }
         if (f.pos.y < bottom) { f.pos.y = lerp(f.pos.y, bottom, damp(10, dt)); if (f.vel.y < 0) f.vel.y = 0; }
@@ -673,7 +698,13 @@ export function createFish(scene, world, fx) {
 
         // draw
         const md = meshes[sp.index];
-        if (md.n < md.cap) {
+        let inView = true;
+        if (camera) {
+          v3.subVectors(f.pos, camera.position);
+          const dc = v3.length();
+          inView = dc < 8 + sp.size * 3 || (dc < 120 && v3.dot(camFwd) > dc * camCos);
+        }
+        if (inView && md.n < md.cap) {
           q.setFromEuler(eul.set(-Math.asin(clamp(f.heading.y, -1, 1)), Math.atan2(f.heading.x, f.heading.z), 0));
           if (f.state === 'dizzy') q.multiply(q2.setFromAxisAngle(Y_AXIS, f.spin));
           const s = sp.size * f.scl * f.puff * (0.2 + 0.8 * f.grow) * (f.state === 'hide' ? 0.8 : 1);
