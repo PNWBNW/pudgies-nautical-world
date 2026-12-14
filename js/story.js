@@ -410,7 +410,7 @@ export function createStory(scene, world, fish, fx, audio, hud, hooks) {
           if (Math.random() < 0.7) fx.spark(v.copy(pos).addScaledVector(dir, -0.9), 1, GOLD, 0.9);
         }
         const k = clamp(t / 0.5, 0, 1) * clamp((endAt - t) / FADE, 0, 1), shimmer = 0.88 + 0.12 * Math.sin(t * 9);
-        skin.opacity = 0.86 * k * shimmer; eyes.opacity = 0.9 * k; glow.material.opacity = 0.17 * k;
+        skin.opacity = 0.95 * k * shimmer; eyes.opacity = 0.95 * k; glow.material.opacity = 0.3 * k;
         pg.root.position.copy(pos);
         e.set(-Math.asin(clamp(dir.y, -1, 1)), Math.atan2(dir.x, dir.z), 0);
         pg.root.quaternion.setFromEuler(e);
@@ -517,6 +517,7 @@ export function createStory(scene, world, fish, fx, audio, hud, hooks) {
       const spots = [];
       for (const c of world.colliders) {
         if (!(c.kind === 'floe' && Math.hypot(c.x, c.z - 16) > 20) && !(c.kind === 'flat' && floorDepth(c.x, c.z) < 30)) continue;
+        if (Math.hypot(c.x, c.z - 16) > 60) continue;   // the opening clue stays a short swim from the start
         for (let k = 0; k < 6; k++) {
           const a = Math.random() * 6.28, r = c.r * 0.4 * Math.random();
           v.set(c.x + Math.cos(a) * r, Math.min(c.bottom - 1.4, -1.6), c.z + Math.sin(a) * r);
@@ -669,9 +670,9 @@ export function createStory(scene, world, fish, fx, audio, hud, hooks) {
       const seeR = questFish ? 34 : SEE;   // a fish that carries an echo shows from further off: it moves
       const see = clamp((seeR - d) / 6, 0, 1);
       gem.material.opacity = see; halo.material.opacity = 0.2 * see;
-      if (step === 2 && !revealed && d < SEE * 1.4 && Math.random() < 0.3) {
-        v.set(target.x + (Math.random() - 0.5) * 2, target.y - 2 + Math.random() * 6, target.z + (Math.random() - 0.5) * 2);
-        fx.spark(v, 1, GOLD, 0.8);
+      if (step === 2 && !revealed && d < SEE * 2 && Math.random() < 0.6) {
+        v.set(target.x + (Math.random() - 0.5) * 2.4, target.y - 2 + Math.random() * 8, target.z + (Math.random() - 0.5) * 2.4);
+        fx.spark(v, 2, GOLD, 1.5);
       }
       el.quest.classList.toggle('near', d < (questFish ? 18 : 9));
       if ((step === 0 || step === 3) && d < 2.6) collect(target.clone());
