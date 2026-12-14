@@ -1,6 +1,6 @@
-// Small effects: bubbles and sparks, the bubble ring, and the tail of caught fish.
+// Small effects: bubbles and sparks, the bubble ring, a squid's ink, and the tail of caught fish.
 import * as THREE from '../vendor/three.module.min.js';
-import { damp } from './util.js';
+import { damp, smoothstep } from './util.js';
 
 export function createFx(scene) {
   // ---------- bubbles and sparks: one pooled instanced mesh ----------
@@ -40,6 +40,41 @@ export function createFx(scene) {
   const ringState = { active: false, pos: new THREE.Vector3(), dir: new THREE.Vector3(), gone: 0, range: 14, speed: 18, target: null };
   const zAxis = new THREE.Vector3(0, 0, 1);
 
+  // ---------- ink: the dark cloud a squid leaves behind ----------
+  // Each cloud is a dozen soft dark puffs that swell, drift and thin out over a few seconds. One instanced mesh for all of them.
+  const INK_PUFFS = 12, INK_MAX = 5, INK_LIFE = 7.5, INK_FADE = 3;
+  const inkAttr = new THREE.InstancedBufferAttribute(new Float32Array(INK_PUFFS * INK_MAX * 2), 2);   // (how thick, how much it glows)
+  inkAttr.setUsage(THREE.DynamicDrawUsage);
+  const inkGeo = new THREE.SphereGeometry(0.5, 14, 10);
+  inkGeo.setAttribute('aInk', inkAttr);
+  const inkMesh = new THREE.InstancedMesh(inkGeo, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, fog: true,
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uColor: { value: new THREE.Color(0x0b0718) }, uGlow: { value: new THREE.Color(0x2fd0e6) } }]),
+    vertexShader: `attribute vec2 aInk; varying float vA; varying float vG; varying float vFace;
+      #include <fog_pars_vertex>
+      void main() {
+        vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+        vec3 n = normalize(normalMatrix * mat3(instanceMatrix) * normal);
+        vFace = abs(dot(n, normalize(-mvPosition.xyz)));
+        vA = aInk.x; vG = aInk.y;
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `uniform vec3 uColor; uniform vec3 uGlow; varying float vA; varying float vG; varying float vFace;
+      #include <fog_pars_fragment>
+      void main() {
+        gl_FragColor = vec4(mix(uColor, uGlow * 0.35, vG * 0.5), vA * smoothstep(0.0, 0.8, vFace));   // thick in the middle, thin to nothing at the edge
+        #include <fog_fragment>
+        gl_FragColor.rgb += uGlow * vG * 0.16 * (1.0 - vFace * 0.6);   // the ink of the deep squid glows a little, or nobody would see it in the dark
+      }`,
+  }), INK_PUFFS * INK_MAX);
+  inkMesh.frustumCulled = false; inkMesh.renderOrder = 6; inkMesh.count = 0;
+  inkMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  scene.add(inkMesh);
+  const inks = [];
+  const inkRadius = (c) => c.r * (0.3 + 0.7 * (1 - Math.exp(-c.age * 2.4))) + c.age * 0.1;
+  const inkStrength = (c) => Math.min(1, c.age / 0.2) * (1 - smoothstep(INK_LIFE - INK_FADE, INK_LIFE, c.age));
+
   // ---------- tail of caught fish, each riding in a bubble ----------
   const TAIL = 10;
   const bubbleGeo = new THREE.SphereGeometry(0.24, 14, 10);
@@ -74,6 +109,31 @@ export function createFx(scene) {
       ring.visible = true;
     },
     get ring() { return ringState; },
+
+    // A squirt of ink at pos, pushed along dir (toward whoever it is meant for). r: how big the cloud gets, in metres;
+    // glow 0..1: the ink of a deep squid gives off a little light.
+    ink(pos, dir, r = 2.3, glow = 0) {
+      if (inks.length >= INK_MAX) inks.shift();
+      const c = { pos: pos.clone(), vel: dir.clone().multiplyScalar(3.2), r, glow, age: 0, puffs: [] };
+      for (let i = 0; i < INK_PUFFS; i++) {
+        const a = Math.random() * 6.283, y = Math.random() * 2 - 1, h = Math.sqrt(1 - y * y), d = i === 0 ? 0 : 0.35 + 0.65 * Math.cbrt(Math.random());
+        c.puffs.push({ x: Math.cos(a) * h * d, y: y * d * 0.8, z: Math.sin(a) * h * d, s: 0.75 + Math.random() * 0.55, ph: Math.random() * 6.28 });
+      }
+      inks.push(c);
+      emit(pos, { count: 6, color: 0x2a2140, size: 0.12, spread: 0.6, speed: 2.5, rise: 0.3, life: 1.2 });
+      return c;
+    },
+    // How thick the ink is at a point: 0 clear water .. 1 the middle of a fresh cloud.
+    inkAt(p) {
+      let k = 0;
+      for (const c of inks) {
+        const R = inkRadius(c) * 1.05, d = Math.hypot(p.x - c.pos.x, p.y - c.pos.y, p.z - c.pos.z);
+        if (d < R) k = Math.max(k, inkStrength(c) * (1 - smoothstep(R * 0.55, R, d)));
+      }
+      return k;
+    },
+    get inkClouds() { return inks; },
+    inkClear() { inks.length = 0; inkMesh.count = 0; },
 
     tailAdd(sp) {
       if (tailCount >= TAIL) return;
@@ -116,6 +176,25 @@ export function createFx(scene) {
       mesh.count = n;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+
+      // ink
+      let ni = 0;
+      for (let i = inks.length - 1; i >= 0; i--) {
+        const c = inks[i];
+        c.age += dt;
+        if (c.age >= INK_LIFE) { inks.splice(i, 1); continue; }
+        c.pos.addScaledVector(c.vel, dt); c.vel.multiplyScalar(1 - damp(2.6, dt)); c.pos.y += 0.06 * dt;
+        const R = inkRadius(c), k = inkStrength(c) * 0.6;
+        for (const pf of c.puffs) {
+          const w = 0.12 * Math.sin(time * 0.9 + pf.ph);
+          m4.compose(pv.set(c.pos.x + pf.x * R * (0.72 + w), c.pos.y + pf.y * R * 0.72 + w * 0.4, c.pos.z + pf.z * R * (0.72 - w)), ident, sv.set(R * pf.s * 1.15, R * pf.s, R * pf.s * 1.15));
+          inkMesh.setMatrixAt(ni, m4);
+          inkAttr.setXY(ni, k, c.glow);
+          ni++;
+        }
+      }
+      inkMesh.count = ni;
+      if (ni) { inkMesh.instanceMatrix.needsUpdate = true; inkAttr.needsUpdate = true; }
 
       // ring
       if (ringState.active) {

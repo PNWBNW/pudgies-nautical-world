@@ -1,7 +1,7 @@
 // All sound is synthesised: no audio files.
 export function createAudio() {
   let swishLp = null, swishGain = null, swishPh = 0;
-  let ctx = null, master = null, wet = null, ambient = null, drone = null, muted = false;
+  let ctx = null, master = null, wet = null, ambient = null, drone = null, muted = false, blind = 0;
   const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28];
 
   function start() {
@@ -61,7 +61,7 @@ export function createAudio() {
     o.connect(g); g.connect(wet);
     o.start(t); o.stop(t + dur + 0.05);
   }
-  function noise({ dur = 0.2, vol = 0.2, from = 1800, to = 300, delay = 0 }) {
+  function noise({ dur = 0.2, vol = 0.2, from = 1800, to = 300, delay = 0, attack = 0 }) {
     if (!ctx || muted) return;
     const t = ctx.currentTime + delay;
     const len = Math.max(1, (ctx.sampleRate * dur) | 0), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
@@ -69,7 +69,9 @@ export function createAudio() {
     const src = ctx.createBufferSource(); src.buffer = buf;
     const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.9;
     f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur);
-    const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const g = ctx.createGain();
+    if (attack > 0) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack); } else g.gain.setValueAtTime(vol, t);   // (a soft start, for sounds that should not knock)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(f); f.connect(g); g.connect(wet); src.start(t);
   }
   const note = (step) => 392 * Math.pow(2, PENTA[Math.min(step, PENTA.length - 1)] / 12);
@@ -84,8 +86,9 @@ export function createAudio() {
       if (!ctx) return;
       // the deeper, the more muffled: 5200 Hz at the surface, ~1100 at 45 m, ~450 at the bottom
       const f = depth < 45 ? 5200 - (depth / 45) * 4100 : 1100 - Math.min(1, (depth - 45) / 55) * 650;
-      wet.frequency.setTargetAtTime(f, ctx.currentTime, 0.4);
-      ambient.gain.setTargetAtTime(0.16 + Math.min(1, depth / 50) * 0.2, ctx.currentTime, 0.5);
+      // (and ink in the eyes closes it further: everything goes dull until it clears)
+      wet.frequency.setTargetAtTime(Math.max(160, f * (1 - 0.86 * blind)), ctx.currentTime, blind > 0 ? 0.12 : 0.4);
+      ambient.gain.setTargetAtTime((0.16 + Math.min(1, depth / 50) * 0.2) * (1 - 0.45 * blind), ctx.currentTime, 0.5);
       const d = Math.min(1, Math.max(0, (depth - 42) / 45));
       drone.gain.setTargetAtTime(d * d * (3 - 2 * d) * 0.3, ctx.currentTime, 0.8);
     },
@@ -130,5 +133,20 @@ export function createAudio() {
     // the Shardbearer's ghost: a soft, far-off chime
     ghost() { [[1318.5, 0], [1760, 0.13], [2637, 0.27], [1975.5, 0.42]].forEach(([f, d]) => { tone({ freq: f, dur: 0.9, type: 'sine', vol: 0.055, delay: d, attack: 0.03 }); tone({ freq: f * 2.01, dur: 0.5, type: 'sine', vol: 0.014, delay: d, attack: 0.03 }); }); },
     lamp() { tone({ freq: 1200, dur: 0.04, type: 'square', vol: 0.05 }); },
+    // ---- squid ---- (all soft: breathy noise and low, slow-starting notes; `near` 0..1 is how close it happened)
+    // how blinded the diver is, 0..1: the whole mix goes dull (setDepth applies it)
+    setBlind(k) { blind = Math.min(1, Math.max(0, k)); },
+    // a squid jets off: a short breathy whoosh that falls away
+    squidJet(near = 1) { noise({ dur: 0.34, vol: 0.13 * near, from: 900, to: 180, attack: 0.03 }); tone({ freq: 150, to: 70, dur: 0.3, type: 'sine', vol: 0.07 * near, attack: 0.04 }); },
+    // ink: a soft, low puff that spreads
+    inkPuff(near = 1) { noise({ dur: 0.7, vol: 0.14 * near, from: 520, to: 110, attack: 0.07 }); tone({ freq: 96, to: 58, dur: 0.6, type: 'sine', vol: 0.1 * near, attack: 0.08 }); },
+    // ink in the eyes: a slow dark swell
+    blinded() { tone({ freq: 132, to: 66, dur: 1.5, type: 'sine', vol: 0.17, attack: 0.3 }); tone({ freq: 198, to: 99, dur: 1.2, type: 'triangle', vol: 0.04, attack: 0.35, delay: 0.05 }); noise({ dur: 1.3, vol: 0.08, from: 320, to: 90, attack: 0.35 }); },
+    // a squid for the bait box: two warm round notes and a little blub
+    bait() { tone({ freq: 330, to: 392, dur: 0.22, type: 'sine', vol: 0.15, attack: 0.03, delay: 0.1 }); tone({ freq: 494, to: 523, dur: 0.34, type: 'sine', vol: 0.13, attack: 0.04, delay: 0.26 }); noise({ dur: 0.16, vol: 0.05, from: 500, to: 1300, attack: 0.03, delay: 0.1 }); },
+    // a record catch: three quick rising notes
+    record() { [2, 4, 7].forEach((s, i) => tone({ freq: note(s), dur: 0.26, type: 'triangle', vol: 0.13, attack: 0.02, delay: 0.2 + i * 0.09 })); },
+    // a flatfish breaks out of the sand
+    sandPuff(near = 1) { noise({ dur: 0.25, vol: 0.09 * near, from: 1400, to: 400, attack: 0.02 }); },
   };
 }

@@ -44,6 +44,8 @@ export function floorDepth(x, z) {
   return clamp(d, 3.5, WORLD.maxDepth);
 }
 export const floorY = (x, z) => -floorDepth(x, z);
+// The sea floor is drawn as one sheet of SEG x SEG cells over SIZE metres (fish.js lays the buried flatfish on it exactly).
+export const FLOOR_SHEET = { SIZE: 600, SEG: 272 };
 
 const WATER_STOPS = [
   [0, new THREE.Color('#3cc6e4')],
@@ -380,7 +382,7 @@ export function createWorld(scene) {
 
   // ---------- sea floor ----------
   // One smooth-shaded sheet, drawn as tiles so the tiles behind the camera are skipped.
-  const SIZE = 600, SEG = 272, TILES = 8;
+  const { SIZE, SEG } = FLOOR_SHEET, TILES = 8;
   const fgeo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG);
   fgeo.rotateX(-Math.PI / 2);
   const fp = fgeo.attributes.position;

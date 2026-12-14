@@ -17,8 +17,7 @@
 
   <div id="top">
     <div id="scorebox" class="pill">
-      <span id="score">0</span><span class="unit">pts</span>
-      <span id="combo" class="hidden">x2</span>
+      <span class="v"><span id="score">0</span><span id="combo" class="hidden">x2</span></span><span class="unit">pts</span>
     </div>
     <div class="spacer"></div>
     <button id="sound" class="pill icon" aria-label="Sound on or off"></button>
@@ -99,12 +98,25 @@
   </div>
 </div>
 
-<div id="journal" class="overlay hidden">
-  <div class="panel wide">
-    <div id="jtools"></div>
-    <div class="jhead"><h2>Fish journal</h2><span id="jcount"></span><button id="jclose" class="pill" aria-label="Close">Back to the water</button></div>
-    <div id="jgrid"></div>
-    <button id="jreset" class="link">Start the journal over</button>
+<div id="journal" class="overlay hidden" aria-label="Dive journal">
+  <div class="panel jbook">
+    <aside class="jside">
+      <div class="jtitle">
+        <h2>Dive journal</h2>
+        <div class="jprog"><span id="jcount"></span><div class="jbar" aria-hidden="true"><i id="jbarfill"></i></div></div>
+      </div>
+      <div id="jtools"></div>
+      <button id="jclose" class="go" type="button">Back to the water</button>
+    </aside>
+    <section class="jmain">
+      <nav id="jtabs" aria-label="Sections of the journal"></nav>
+      <div id="jscroll">
+        <div id="jsection"></div>
+        <div id="jgrid"></div>
+        <div id="jfoot"><button id="jreset" class="link" type="button">Start the journal over</button></div>
+      </div>
+    </section>
+    <div id="jdetail" class="hidden"></div>
   </div>
 </div>
 

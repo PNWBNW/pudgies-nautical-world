@@ -3,10 +3,11 @@ import * as THREE from '../vendor/three.module.min.js';
 import { clamp, lerp, damp, smoothstep } from './util.js';
 import { createWorld, floorY, WORLD, ZONES, zoneAt } from './world.js';
 import { createPenguin } from './penguin.js';
-import { createFish, SPECIES } from './fish.js';
+import { createFish, SPECIES, fmtGrams } from './fish.js';
 import { createFx } from './fx.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
+import { createPortraits } from './portrait.js';
 import { createHud } from './hud.js';
 import { createStory } from './story.js';
 
@@ -30,6 +31,7 @@ export const TUNE = {
   NUDGE_R: 0,                           // swimming right into a small fish also catches it
   MISS_R: 2.5, DIZZY: 0.6,
   STUN_TIME: 5, STUN_GRACE: 2, BUBBLE_AIR: 3, BUBBLE_COOLDOWN: 1.5, BUBBLE_R: 3,
+  INK_BLIND: 3.6, INK_THICK: 0.3, SQUIRT_R: 3.4,   // seconds of ink in the eyes once clear of the cloud; how thick the ink must be to blind; a squirt this close hits at once
   FLOAT_SPEED: 8,
   SNORKEL_SOFT: 9, SNORKEL_MAX: 12,
   LAMP_DEPTH: 15,                       // the headlamp comes on where the twilight begins
@@ -76,13 +78,15 @@ const P = {
   head: new THREE.Vector3(0, 0, 1),      // where the penguin points (smoothed)
   outfit: 'snorkel', air: 20,
   charging: false, charge: 0, dashT: 0, dashSpeed: 0, dashDir: new THREE.Vector3(0, 0, 1), dashHits: 0, dashMin: Infinity, dashTarget: null, cool: 0,
-  bubbleCd: 0, stunT: 0, floatUp: false, turnRate: 0, shakeCd: 0, lampOn: false, roofT: 0, phase: false,
+  bubbleCd: 0, stunT: 0, inkT: 0, floatUp: false, turnRate: 0, shakeCd: 0, lampOn: false, roofT: 0, phase: false,
   cave: null, surf: 0, caveLeft: Infinity, kelp: 0,   // the cave system the diver is in, the water's surface overhead (null: none), how far the way out still is, how thick the kelp is here
   // what the fish module reads
   dashing: false, ghost: false,
 };
 const G = {
   mode: 'title', paused: false, time: 0, score: 0, counts: {}, combo: 0, lastCatch: -99,
+  records: {}, bait: 0,   // the heaviest catch of each kind, in grams; squid kept for bait
+  firstDepth: {}, seen: {},   // for the journal: how deep the first of each kind was caught; the kinds whose page has been looked at
   lock: null, hitStop: 0, slowT: 0, fovKick: 0, bankT: 0, bankStep: 0, banked: 0,
   shells: 0, rustleT: 0, pocketToast: -99, unbanked: 0, edgeToast: 0, lowAirT: 0, scubaBubbleT: 0, firstCatch: false, hintT: 0, deepest: 0, chosen: 'snorkel', vig: 0, zone: 0, lampK: 0, camIn: 1,
 };
@@ -100,16 +104,18 @@ function load() {
       G.score = num(s.score);
       G.shells = num(s.shells);
       if (Array.isArray(s.shellIds)) world.shellSystem.load(s.shellIds.map(num));
-      for (const sp of SPECIES) G.counts[sp.id] = num(s.counts?.[sp.id]);
+      // a save from before the journal kept these: no first depths, and every page already found counts as looked at
+      for (const sp of SPECIES) { G.counts[sp.id] = num(s.counts?.[sp.id]); G.records[sp.id] = num(s.records?.[sp.id]); G.firstDepth[sp.id] = num(s.firstDepth?.[sp.id]); G.seen[sp.id] = s.seen && typeof s.seen === 'object' ? !!s.seen[sp.id] : G.counts[sp.id] > 0; }
+      G.bait = num(s.bait);
       if (s.outfit === 'scuba' || s.outfit === 'snorkel') G.chosen = s.outfit;
       if (s.muted) audio.setMuted(true);
       story.load(s.story);
     }
   } catch (_) { /* no saved journal: start fresh */ }
-  for (const sp of SPECIES) G.counts[sp.id] = G.counts[sp.id] || 0;
+  for (const sp of SPECIES) { G.counts[sp.id] = G.counts[sp.id] || 0; G.records[sp.id] = G.records[sp.id] || 0; }
 }
 function save() {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ score: G.score, shells: G.shells, shellIds: world.shellSystem.takenIds(), counts: G.counts, outfit: P.outfit, muted: audio.muted, story: story.saveState() })); } catch (_) { /* storage unavailable: play on without saving */ }
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ score: G.score, shells: G.shells, shellIds: world.shellSystem.takenIds(), counts: G.counts, records: G.records, firstDepth: G.firstDepth, seen: G.seen, bait: G.bait, outfit: P.outfit, muted: audio.muted, story: story.saveState() })); } catch (_) { /* storage unavailable: play on without saving */ }
 }
 
 function setFwd() {
@@ -140,7 +146,7 @@ function startDive() {
   audio.start();
   goLandscape();
   P.pos.set(0, -0.6, 16); P.vel.set(0, 0, 0); P.yaw = 0; P.pitch = -0.12; setFwd(); P.head.copy(P.fwd); P.ghost = false;
-  P.charging = false; P.dashT = 0; P.cool = 0; P.bubbleCd = 0; P.floatUp = false; P.stunT = 0; P.roofT = 0; P.phase = false; P.cave = null; P.surf = 0; P.caveLeft = Infinity;
+  P.charging = false; P.dashT = 0; P.cool = 0; P.bubbleCd = 0; P.floatUp = false; P.stunT = 0; P.inkT = 0; fx.inkClear(); P.roofT = 0; P.phase = false; P.cave = null; P.surf = 0; P.caveLeft = Infinity;
   G.zone = 0; G.deepest = 0;
   G.camPick = 0; penguin.root.visible = true;
   P.outfit = G.chosen; P.air = TUNE.AIR[P.outfit];
@@ -170,6 +176,9 @@ function catchIt(f, big) {
   G.score += pts;
   const isNew = !G.counts[sp.id];
   G.counts[sp.id]++;
+  const grams = f.w, isRecord = grams > (G.records[sp.id] || 0);
+  if (isRecord) G.records[sp.id] = grams;
+  if (isNew) { G.firstDepth[sp.id] = Math.max(1, Math.round(-f.pos.y)); G.seen[sp.id] = false; hud.setMenuNew(true); }
   fish.catchFish(f);
   story.onCatch(f);
   fx.burst(f.pos, sp.main);
@@ -179,7 +188,8 @@ function catchIt(f, big) {
   vibrate(big ? 60 : 20);
   audio.catchNote(G.combo - 1 + Math.min(P.dashHits, 2));
   hud.setCombo(G.combo, true);
-  hud.toast(`+${pts} <small>${sp.name}${G.combo > 1 ? ' &middot; x' + G.combo : ''}</small>`, big ? 'big' : '');
+  hud.toast(`+${pts} <small>${sp.name} ${fmtGrams(grams)}${G.combo > 1 ? ' &middot; x' + G.combo : ''}</small>`, big ? 'big' : '');
+  if (sp.bait) { G.bait++; hud.setBait(G.bait); hud.toast('Squid! +1 bait', 'new'); audio.bait(); }
   if (big) { G.slowT = TUNE.SLOW_MO; audio.bigCatch(); fx.spark(f.pos, 26, sp.accent, 7); }
   if (isNew) {
     G.score += TUNE.NEW_SPECIES;
@@ -187,6 +197,11 @@ function catchIt(f, big) {
     hud.flipCard(sp.id);
     hud.toast(`New fish! +${TUNE.NEW_SPECIES} <small>${sp.name}</small>`, 'new');
     audio.newCard();
+  } else if (isRecord) {
+    // a heavier one than ever before: a little more of a fuss
+    hud.toast(`New record! ${fmtGrams(grams)} <small>${sp.name}</small>`, 'new');
+    audio.record(); fx.spark(f.pos, 20, 0xfff2a8, 6); vibrate(45);
+    G.fovKick = 11; G.hitStop = TUNE.HIT_STOP * 1.6;
   }
   if (!G.firstCatch) { G.firstCatch = true; hud.hideHint(); }
   if (G.lock === f) G.lock = null;
@@ -220,12 +235,13 @@ function checkCatches() {
   beak.copy(P.pos).addScaledVector(P.head, 0.95);
   for (const f of fish.fish) {
     if (f.dead || f.state === 'hide' || f.grow < 0.5) continue;
+    if (!fish.catchable(f)) continue;   // (a squid that is jetting off is not there to be caught)
     const sp = f.sp, d = f.pos.distanceTo(beak);
     if (P.dashing) {
       if (f === P.dashTarget) P.dashMin = Math.min(P.dashMin, d);
       if (d < sp.catchR + sp.size * 0.2 * f.puff) {
         if (sp.tier === 'L') { if (f.immune <= 0) tagIt(f); }
-        else if (P.dashHits < TUNE.DASH_MAX) catchIt(f, false);
+        else if (P.dashHits < TUNE.DASH_MAX) catchIt(f, sp.bait && sp.rarity === 'Epic');
       }
     } else if (TUNE.NUDGE_R > 0 && sp.tier !== 'L' && !P.floatUp && d < TUNE.NUDGE_R + sp.size * 0.25 * f.puff) catchIt(f, false);
   }
@@ -298,7 +314,7 @@ function updatePlayer(dt) {
   setFwd();
 
   // what a dash would go for
-  G.lock = canAct() || dashing ? fish.findLock(P.pos, P.fwd, G.lock, TUNE.LOCK_RANGE, TUNE.LOCK_CONE) : null;
+  G.lock = (canAct() || dashing) && P.inkT < TUNE.INK_BLIND * 0.5 ? fish.findLock(P.pos, P.fwd, G.lock, TUNE.LOCK_RANGE, TUNE.LOCK_CONE) : null;   // (nothing to aim at with ink in your eyes)
 
   // the view leans toward the locked fish while you swim at it; otherwise it levels out when you let go
   if (TUNE.CAM_ASSIST > 0 && G.lock && !dashing && inp.lookIdle > 0.7 && Math.abs(inp.moveX) < 0.35 && inp.moveY > 0.15) {
@@ -477,6 +493,9 @@ function updatePlayer(dt) {
     if (G.time - G.edgeToast > 5) { G.edgeToast = G.time; hud.toast('Open ocean <small>The current turns you back</small>'); }
   }
 
+  // a squid's ink: in the cloud the diver is blind, and stays so for a few seconds after swimming clear
+  if (fx.inkAt(P.pos) > TUNE.INK_THICK) inked(); else P.inkT = Math.max(0, P.inkT - dt);
+
   P.turnRate = dt > 0 ? angDiff(P.yaw, yaw0) / dt : 0;
   G.deepest = Math.max(G.deepest, -P.pos.y);
 
@@ -502,6 +521,24 @@ function updatePlayer(dt) {
     G.banked = 0; G.bankStep = 0; G.unbanked = 0;
   } else if (!atSurface) { G.bankStep = 0; }
 }
+
+// Ink in the eyes. The controls still work: the way out is to keep swimming.
+function inked() {
+  if (P.inkT <= 0.3) {
+    audio.blinded(); vibrate(50);
+    P.dashTarget = null;   // a dash carries on straight, but it has lost what it was after
+    if (G.time - (G.inkToast || -99) > 5) { G.inkToast = G.time; hud.toast('Inked! <small>Swim clear of the cloud</small>', 'warn'); }
+  }
+  P.inkT = TUNE.INK_BLIND;
+}
+// What the fish module reports: a squid squirting and jetting, a flatfish breaking out of the sand.
+fish.onEvent = (type, f) => {
+  if (G.mode !== 'play') return;
+  const d = f.pos.distanceTo(P.pos), near = clamp(1.25 - d / 26, 0, 1);
+  if (type === 'ink') { audio.inkPuff(near); if (d < TUNE.SQUIRT_R && !P.ghost) inked(); }
+  else if (type === 'jet') audio.squidJet(near);
+  else if (type === 'burst') audio.sandPuff(near);
+};
 
 function placePenguin(dt) {
   // the body follows the view, or the dash
@@ -587,6 +624,7 @@ function updateHud(dt) {
   hud.setVignette(G.vig, airEdge > snorkelEdge);
   // the deep closes in: the edges of the view darken with the pressure
   hud.setPressure(smoothstep(20, 100, -P.pos.y));
+  hud.setInk(P.inkT / TUNE.INK_BLIND);
   const zone = zoneAt(-P.pos.y);
   if (zone > G.zone) { G.zone = zone; hud.zone(ZONES[zone].name, ZONES[zone].at + ' m'); audio.zone(zone); }
   if (story.needsScuba && P.outfit === 'snorkel') { G.nagT = (G.nagT || 0) - dt; if (G.nagT <= 0) { G.nagT = 12; hud.pulseOutfit(); hud.toast('This echo is deep <small>Swap to the Scuba Suit</small>'); } }
@@ -609,8 +647,11 @@ function updateHud(dt) {
     return;
   }
   const rpx = clamp(((f.sp.size * 0.75 * f.puff + 0.25) / -v1.z) * focal, 15, 110);
-  const st = f.state === 'hide' ? 'hide' : f.state === 'stare' || f.state === 'dizzy' ? 'stare' : f.state === 'tired' ? 'tired' : '';
-  const label = f.state === 'hide' ? 'Hiding: try a bubble' : f.state === 'dizzy' ? 'Dizzy!' : G.counts[f.sp.id] ? f.sp.name : '???';
+  const squid = f.sp.quirk === 'squid';
+  const st = f.state === 'hide' ? 'hide' : f.state === 'stare' || f.state === 'dizzy' ? 'stare' : f.state === 'tired' || f.state === 'glide' ? 'tired' : '';
+  const label = f.state === 'hide' ? 'Hiding: try a bubble' : f.state === 'dizzy' ? 'Dizzy!'
+    : squid && (f.state === 'alarm' || f.state === 'jet') ? 'Jetting: wait for the glide' : squid && f.state === 'glide' ? (f.inks > 0 ? 'Gliding: now!' : 'Out of ink: now!')
+    : G.counts[f.sp.id] ? f.sp.name : '???';
   hud.setLock({ x: sx, y: sy, r: rpx, state: st, name: label, pips: f.sp.tier === 'L' ? f.tags : -1 });
 }
 
@@ -633,6 +674,7 @@ function titleCamera(dt) {
 
 // ---------- frame ----------
 function resize() {
+  G.redraw = true;
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
@@ -660,6 +702,10 @@ function frame(now) {
   requestAnimationFrame(frame);
   const real = Math.min(0.05, Math.max(0, (now - lastT) / 1000));
   lastT = now;
+  // The journal covers the game and the game stands still behind it: the last picture stays on the canvas, so there is no
+  // need to draw the whole sea again every frame (only once after a resize, which clears the canvas).
+  if (G.journal && !G.redraw) return;
+  G.redraw = false;
   step(real);
   renderer.render(scene, camera);
 }
@@ -696,6 +742,7 @@ function step(real) {
     camera.updateMatrixWorld();
     updateHud(real);
     story.update(dt, P, camera);
+    audio.setBlind(P.inkT / TUNE.INK_BLIND);
     audio.setDepth(-P.pos.y);
   }
   for (const vp of world.vents) if (Math.random() < 0.2 && vp.distanceToSquared(P.pos) < 1600) fx.bubbles(vp, 1, 0.16, 0.5);
@@ -716,27 +763,37 @@ document.getElementById('start').addEventListener('click', startDive);
 hud.el.outfit.addEventListener('pointerdown', (e) => { e.preventDefault(); setOutfit(P.outfit === 'snorkel' ? 'scuba' : 'snorkel'); });
 hud.el.sound.addEventListener('pointerdown', (e) => { e.preventDefault(); audio.start(); audio.setMuted(!audio.muted); hud.setSound(!audio.muted); save(); });
 function openJournal(open) {
-  G.paused = open;
+  G.paused = open; G.journal = open;
   if (open) audio.kelp(0, 0, 0);
   input.state.enabled = !open;
-  if (open) { input.reset(); P.charging = false; P.charge = 0; hud.renderJournal(G.counts); }
-  hud.el.journal.classList.toggle('hidden', !open);
+  if (open) { input.reset(); P.charging = false; P.charge = 0; renderJournal(); armReset(false); }
+  else if (freshPages().length) { for (const id of freshPages()) G.seen[id] = true; save(); }   // the NEW ribbons have been seen
+  hud.setMenuNew(false);
+  hud.showJournal(open);
 }
+const freshPages = () => SPECIES.filter((sp) => G.counts[sp.id] > 0 && !G.seen[sp.id]).map((sp) => sp.id);
+function renderJournal() { hud.renderJournal(G.counts, G.records, { firstDepth: G.firstDepth, fresh: freshPages(), bait: G.bait }); }
 document.getElementById('menu').addEventListener('click', () => openJournal(true));
 // a clear view while swimming: the score, outfit swap and sound live in the menu, the depth sits by the air
 {
   const tools = document.getElementById('jtools');
-  for (const id of ['scorebox', 'shellbox', 'outfit', 'sound']) tools.appendChild(document.getElementById(id));
+  for (const id of ['scorebox', 'shellbox', 'baitbox', 'outfit', 'sound']) tools.appendChild(document.getElementById(id));
   document.getElementById('air').appendChild(document.getElementById('depthnum'));
 }
 document.getElementById('jclose').addEventListener('click', () => openJournal(false));
 let resetArmed = 0;
-document.getElementById('jreset').addEventListener('click', (e) => {
-  if (performance.now() - resetArmed > 4000) { resetArmed = performance.now(); e.currentTarget.textContent = 'Tap again to clear every fish and all points'; return; }
-  resetArmed = 0; e.currentTarget.textContent = 'Start the journal over';
-  for (const sp of SPECIES) G.counts[sp.id] = 0;
-  G.score = 0; G.shells = 0; world.shellSystem.reset(); hud.setShells(0); story.restart(); save();
-  hud.renderJournal(G.counts); hud.renderCards(G.counts, P.outfit);
+function armReset(on) {
+  const b = document.getElementById('jreset');
+  resetArmed = on ? performance.now() : 0;
+  b.textContent = on ? 'Tap again to clear every fish and all points' : 'Start the journal over';
+  b.classList.toggle('armed', on);
+}
+document.getElementById('jreset').addEventListener('click', () => {
+  if (!resetArmed || performance.now() - resetArmed > 4000) { armReset(true); return; }
+  armReset(false);
+  for (const sp of SPECIES) { G.counts[sp.id] = 0; G.records[sp.id] = 0; G.firstDepth[sp.id] = 0; G.seen[sp.id] = false; }
+  G.score = 0; hud.setScore(0); G.shells = 0; G.bait = 0; world.shellSystem.reset(); hud.setShells(0); hud.setBait(0); story.restart(); save();
+  renderJournal(); hud.renderCards(G.counts, P.outfit);
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { input.reset(); audio.suspend(); } else audio.resume(); lastT = performance.now(); });
 
@@ -760,11 +817,22 @@ load();
 pickOutfit(G.chosen);
 hud.setSound(!audio.muted);
 hud.setShells(G.shells);
+hud.setBait(G.bait);
 hud.renderCards(G.counts, G.chosen);
+hud.setScore(G.score);
+hud.setMenuNew(freshPages().length > 0);
+// the journal's portraits: each model drawn once on a small canvas of its own, a few at a time so nothing stutters
+const portraits = createPortraits(fish.meshes);
+hud.setPortraits(portraits);
+{
+  const idle = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 80));   // (in the gaps between frames, where the browser can say)
+  const warm = () => { if (portraits.next()) idle(warm); };
+  setTimeout(() => idle(warm), 700);
+}
 resize();
 // some fish to look at behind the title
 fish.populate(0, 16, 0);
 requestAnimationFrame(frame);
 
 // For tests and tuning from the console.
-window.__dive = { story, P, G, TUNE, fish, fx, hud, input, world, camera, step, startDive, setOutfit, SPECIES };
+window.__dive = { story, P, G, TUNE, fish, fx, hud, portraits, audio, input, world, camera, renderer, scene, step, startDive, setOutfit, SPECIES, fmtGrams, save };
