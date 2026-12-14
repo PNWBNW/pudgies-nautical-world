@@ -485,11 +485,7 @@ function updatePlayer(dt) {
   if (lampOn !== P.lampOn) { P.lampOn = lampOn; audio.lamp(); }
 
   // kelp rustles as the diver pushes through it
-  G.rustleT -= dt;
-  if (P.kelp > 0.25 && G.rustleT <= 0) {
-    const sp = P.vel.length();
-    if (sp > 1.2) { G.rustleT = clamp(1.5 / sp, 0.16, 0.7) * (0.8 + Math.random() * 0.5); audio.rustle(P.kelp * Math.min(1, sp / 9)); }
-  }
+  audio.kelp(P.kelp > 0.08 ? P.kelp : 0, clamp(P.vel.length() / 14, 0, 1), dt);
 
   // bubbles: a scuba regulator burbles, fast swimming leaves a trail
   if (P.outfit === 'scuba' && !atSurface) {
@@ -721,6 +717,7 @@ hud.el.outfit.addEventListener('pointerdown', (e) => { e.preventDefault(); setOu
 hud.el.sound.addEventListener('pointerdown', (e) => { e.preventDefault(); audio.start(); audio.setMuted(!audio.muted); hud.setSound(!audio.muted); save(); });
 function openJournal(open) {
   G.paused = open;
+  if (open) audio.kelp(0, 0, 0);
   input.state.enabled = !open;
   if (open) { input.reset(); P.charging = false; P.charge = 0; hud.renderJournal(G.counts); }
   hud.el.journal.classList.toggle('hidden', !open);

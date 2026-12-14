@@ -1,5 +1,6 @@
 // All sound is synthesised: no audio files.
 export function createAudio() {
+  let swishLp = null, swishGain = null, swishPh = 0;
   let ctx = null, master = null, wet = null, ambient = null, drone = null, muted = false;
   const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28];
 
@@ -13,6 +14,17 @@ export function createAudio() {
       // everything passes through a low-pass that closes as you go deeper
       wet = ctx.createBiquadFilter(); wet.type = 'lowpass'; wet.frequency.value = 5200;
       wet.connect(master); master.connect(ctx.destination);
+      // kelp brushing past: one continuous soft hiss whose loudness and brightness follow the diver's speed
+      // (no separate hits, so nothing rings or knocks)
+      {
+        const n = ctx.sampleRate * 2, b = ctx.createBuffer(1, n, ctx.sampleRate), w = b.getChannelData(0);
+        for (let i = 0; i < n; i++) w[i] = Math.random() * 2 - 1;
+        const s = ctx.createBufferSource(); s.buffer = b; s.loop = true;
+        const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 350;
+        swishLp = ctx.createBiquadFilter(); swishLp.type = 'lowpass'; swishLp.frequency.value = 900; swishLp.Q.value = 0.3;
+        swishGain = ctx.createGain(); swishGain.gain.value = 0;
+        s.connect(hp); hp.connect(swishLp); swishLp.connect(swishGain); swishGain.connect(wet); s.start();
+      }
       // ambient rumble: looped filtered noise
       const len = ctx.sampleRate * 3, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
       let last = 0;
@@ -105,7 +117,16 @@ export function createAudio() {
       if (value > 1) { tone({ freq: 2637, dur: 0.34, type: 'sine', vol: 0.14, delay: 0.15 }); tone({ freq: 3136, dur: 0.5, type: 'sine', vol: 0.1, delay: 0.24 }); }
     },
     // kelp brushing past: a short soft swish
-    rustle(k = 1) { noise({ dur: 0.22 + Math.random() * 0.12, vol: 0.035 + 0.05 * k, from: 1500 + Math.random() * 900, to: 380 }); },
+    // k: how deep in the kelp (0..1); speed: 0 still .. 1 flat out; dt: frame time
+    kelp(k, speed, dt) {
+      if (!ctx || !swishGain) return;
+      swishPh += dt * (2 + speed * 5);
+      const flutter = 0.72 + 0.28 * Math.sin(swishPh) * Math.sin(swishPh * 0.37 + 1);   // fronds brush past unevenly
+      const vol = muted ? 0 : 0.06 * k * Math.pow(speed, 1.6) * flutter;
+      swishGain.gain.setTargetAtTime(vol, ctx.currentTime, 0.09);
+      swishLp.frequency.setTargetAtTime(700 + 2600 * speed, ctx.currentTime, 0.12);
+    },
+    rustle() {},
     // the Shardbearer's ghost: a soft, far-off chime
     ghost() { [[1318.5, 0], [1760, 0.13], [2637, 0.27], [1975.5, 0.42]].forEach(([f, d]) => { tone({ freq: f, dur: 0.9, type: 'sine', vol: 0.055, delay: d, attack: 0.03 }); tone({ freq: f * 2.01, dur: 0.5, type: 'sine', vol: 0.014, delay: d, attack: 0.03 }); }); },
     lamp() { tone({ freq: 1200, dur: 0.04, type: 'square', vol: 0.05 }); },
