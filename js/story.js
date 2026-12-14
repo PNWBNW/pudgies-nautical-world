@@ -475,11 +475,19 @@ export function createStory(scene, world, fish, fx, audio, hud, hooks) {
     return v2.copy(P.pos);
   }
   // the ghost again, from just ahead of the diver
+  // The ghost answers a call only three times for each echo; after that the diver searches alone.
+  const HINTS = 3;
+  let hintsUsed = 0, hintStep = 0;
+  const hintsLeft = () => (hintStep === step ? Math.max(0, HINTS - hintsUsed) : HINTS);
   function replay(P) {
     if (!active || done || ghost.on || target.y > 1e5) return false;
+    if (hintStep !== step) { hintStep = step; hintsUsed = 0; }
+    if (hintsUsed >= HINTS) return false;
+    hintsUsed++; hooks.save();
     ghost.launch(() => ahead(P), () => guide(ghostFrom));
     return true;
   }
+  const hintLine = (n) => (n > 0 ? ` (Ghost hints left for this echo: ${n}.)` : ' (The ghost has faded for this echo. You are on your own now.)');
 
   // ---------- words on screen ----------
   function say(title, text, seconds = 0) {   // 0: stays until closed
@@ -495,8 +503,8 @@ export function createStory(scene, world, fish, fx, audio, hud, hooks) {
     if (done) say('Take the shard to Old Brinewick', 'Old Brinewick, back at the Berg, might know how to read it. And maybe where you should dive next.');
     else if (active && STEPS[step]) {
       introT = 0;
-      say(`Echo ${step + 1} of ${STEPS.length}: ${STEPS[step].title}`, riddle());
-      replay(hooks.player);
+      const showed = replay(hooks.player);
+      say(`Echo ${step + 1} of ${STEPS.length}: ${STEPS[step].title}`, riddle() + (ghost.on && !showed ? '' : hintLine(hintsLeft())));
     }
   });
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -612,9 +620,10 @@ export function createStory(scene, world, fish, fx, audio, hud, hooks) {
     guide, replay,
     steps: STEPS.length,
     get needsScuba() { return active && !done && !!STEPS[step].deep; },
-    load(s) { if (s && Number.isInteger(s.step)) { step = clamp(s.step, 0, STEPS.length); done = step >= STEPS.length || !!s.done; if (done) step = STEPS.length - 1; } },
-    saveState() { return { step: done ? STEPS.length : step, done }; },
-    restart() { step = 0; done = false; introT = 0; endT = 0; ghost.stop(); if (active) setup(); else shard.visible = true; },
+    load(s) { if (s && Number.isInteger(s.step)) { step = clamp(s.step, 0, STEPS.length); hintStep = step; hintsUsed = clamp(s.hints | 0, 0, HINTS); done = step >= STEPS.length || !!s.done; if (done) step = STEPS.length - 1; } },
+    saveState() { return { step: done ? STEPS.length : step, done, hints: hintStep === step ? hintsUsed : 0 }; },
+    get hintsLeft() { return hintsLeft(); },
+    restart() { hintsUsed = 0; hintStep = 0; step = 0; done = false; introT = 0; endT = 0; ghost.stop(); if (active) setup(); else shard.visible = true; },
     begin() {
       active = true; introT = 0; endT = 0; ghost.stop(); questFish = null; setup();
       if (step === 0 && !done) {
