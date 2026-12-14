@@ -660,6 +660,7 @@ export function createStory(scene, world, fish, fx, audio, hud, hooks) {
       if (!active) return;
       ghost.update(dt, P);
       if (endT > 0) { endT -= dt; if (endT <= 0) showEnding(); }
+      { const n = done ? '' : String(hintsLeft()); if (el.quest.dataset.hints !== n) el.quest.dataset.hints = n; }
       if (done) { el.quest.classList.remove('near'); return; }
       if (introT > 0) { introT -= dt; if (introT <= 0) say(STEPS[step].title, riddle()); }
       if (questFish) {

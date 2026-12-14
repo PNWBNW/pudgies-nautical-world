@@ -262,3 +262,9 @@ html, body { height: 100dvh; }
   #ending .go { margin-top: 2px; min-height: 44px; font-size: 20px; }
 }
 @media (max-height: 340px) and (orientation: landscape) { #ending .kicker { display: none; } #ending .lede { line-height: 1.25; } #ending .go { min-height: 40px; } }
+
+/* Ghost hints left for this echo: a small count on the corner of the "?" button. */
+#quest { overflow: visible; }
+#quest::before { content: attr(data-hints); position: absolute; right: -5px; bottom: -5px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: var(--sun); color: #10283c; font-size: 12px; font-weight: 800; line-height: 18px; text-align: center; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45); }
+#quest[data-hints=""]::before, #quest:not([data-hints])::before { display: none; }
+#quest[data-hints="0"]::before { background: #8a97a6; color: #fff; }
