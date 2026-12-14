@@ -92,17 +92,20 @@ const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; retu
 const sstep = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // ---------- the body's silhouette: half-widths and centre height along Z ----------
-const Z0 = -0.89, Z1 = 0.98;
+const Z0 = -1.04, Z1 = 0.98;
 const HEAD = { c: new THREE.Vector3(0, 0.1, 0.62), r: new THREE.Vector3(0.37, 0.35, 0.36) };
 function profile(z) {
   const eb = Math.sqrt(Math.max(0, 1 - (z / 0.65) ** 2));               // torso
   const eh = Math.sqrt(Math.max(0, 1 - ((z - 0.62) / 0.36) ** 2));      // head
-  const tt = Math.max(0, Math.min(1, (z - Z0) / 0.36));                 // tail wedge
-  const et = Math.sqrt(tt) * (1 - sstep(-0.62, -0.42, z));
+  // the tail: a flat wedge that leaves the body low, tapers to a blunt point and sweeps upward, so that
+  // from behind it stands clear of the round body as a tail (and not as a dimple in it)
+  const tt = Math.max(0, Math.min(1, (z - Z0) / 0.5));
+  const et = Math.pow(tt, 0.8) * (1 - sstep(-0.66, -0.4, z));
   let rx = smax(0.43 * eb, 0.37 * eh, 0.16), ry = smax(0.4 * eb, 0.35 * eh, 0.16);
-  rx = smax(rx, 0.2 * et, 0.16); ry = smax(ry, 0.1 * et, 0.16);
-  const cap = Math.min(1, Math.sqrt(Math.max(0, z - Z0) / 0.16), (Z1 - z) / 0.015);   // a round tail tip, a closed front
-  return { rx: rx * Math.max(0, cap), ry: ry * Math.max(0, cap), cy: 0.1 * sstep(0.18, 0.6, z) + 0.03 * (1 - sstep(-0.8, -0.5, z)) };
+  rx = smax(rx, 0.21 * et, 0.12); ry = smax(ry, 0.06 * et, 0.08);
+  const cap = Math.min(1, Math.sqrt(Math.max(0, z - Z0) / 0.1), (Z1 - z) / 0.015);   // a round tail tip, a closed front
+  const sweep = Math.pow(1 - sstep(Z0, -0.5, z), 1.35);
+  return { rx: rx * Math.max(0, cap), ry: ry * Math.max(0, cap), cy: 0.1 * sstep(0.18, 0.6, z) + 0.13 * sweep };
 }
 // Front surface of the head at (x, y): what the mask sits on.
 function headFront(x, y) {

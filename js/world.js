@@ -1095,7 +1095,7 @@ export function createWorld(scene) {
     // scenery the fog has fully swallowed is not drawn (the deep's glowing things carry further, so they stay longer),
     // and scenery a way off is drawn with its lighter copy
     // (the ground and the big masses a little longer than the small things, whose last half-percent nobody sees)
-    const reach = 2.7 / scene.fog.density, small = 2.4 / scene.fog.density, cp = camera.position;
+    const reach = 2.7 / scene.fog.density, small = 2.15 / scene.fog.density, cp = camera.position;
     const glowReach = lerp(85, 420, smoothstep(6, 30, depth));   // from the bright shallows the deep's lights are lost in the glare
     for (const ch of chunks) {
       const gap = Math.hypot(ch.x - cp.x, ch.y - cp.y, ch.z - cp.z) - ch.r;
