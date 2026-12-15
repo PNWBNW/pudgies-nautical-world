@@ -1,0 +1,83 @@
+# Chapter 2: Sawyer's Seal Pups
+
+Status: design draft, not built. Brainstormed by Joshua and Sawyer, 2026-12-14.
+
+Chapter 1 ends with the shard and a note that Old Brinewick, back at the Berg, might read it. Chapter 2 starts from there. It moves to a new cold map, the **Rime Coast** (working name), and is mostly story, with fishing still possible throughout. The game is in beta, so only the swimming parts get built; anything on shore is a card.
+
+## The story, beat by beat
+
+### 0. Brinewick reads the shard (card)
+Shown once chapter 1 is finished, on the title screen or at the start of the next dive.
+
+> Old Brinewick turns the shard over in a flipper and squints. "Shardbearer's hand, sure as tide. Listen."
+>
+> *"Past the warm water, where the ice runs to the edge of the world, I left what I could not carry with the pups who never stop playing. Find the crowned ice. Below it, they keep my four, and the old shell keeps my key. North, then wave, then horn, then light."*
+>
+> "The Rime Coast," says Brinewick. "Cold enough to crack a beak. Bring the scuba suit."
+
+The last line of the inscription is the clam's order (step 3). Players won't spot that yet, and they shouldn't.
+
+### 1. Find clues, solve the riddle (where to dive)
+The Rime Coast has several big icebergs. Only one has the **crowned** top (three ice points like a crown). From the surface, many look alike, and the crown is hidden by fog unless you are close or underneath looking up.
+
+Three hidden **clue carvings** narrow it down. Like the echoes, they have no waypoint or distance marker and fade in within about 16 m:
+- **A carving on a sunken floe**: "The crown never sits where the sun goes down." This rules out the western bergs.
+- **A frozen lantern in an ice wall**: "It drifts over the deepest black." This means the berg above the deepest trench.
+- **Scratches on a sea-floor stone**: "Listen for the pups." Near the right berg you can hear seals barking and splashing (soft, synthesized).
+
+Each clue is added to the riddle card ("?"). Clues are optional: a player who reads Brinewick's riddle well can go straight to the crowned berg. The golden ghost does not appear in this chapter; the clues do that job.
+
+### 2. Sawyer's Seal Pups
+Under the crowned berg lives a pod of four seal pups, **Sawyer's Seal Pups**. Each has one of the Shardbearer's objects. The first time you get close, a card:
+
+> The pups circle you, chirping. One holds up a little brass compass and wiggles it. *Catch us and you can keep it!*
+
+**The four objects** (kept after the chapter; they come back later in the game):
+
+| Object | Symbol | Pup's style |
+|---|---|---|
+| Brass compass | a star (north) | The fastest pup. Straight sprints, sharp turns. |
+| Whale-tooth carving | a wave | Hides behind ice and in under-ice caves. |
+| Shell horn | a spiral | Shows off: loops and barrel rolls, easy to see, hard to cut off. |
+| Lantern lens | a sun | Goes deep, where the headlamp matters. |
+
+**How the game plays.** The pups play keep-away. Each holds its object in its mouth and swims faster and smarter than fish: it doubles back, uses the ice as cover, and pops up to the surface to breathe (and to tease). When you get close, the pup **throws** its object to another pup. The object arcs through the water, slows and starts to sink, and the other pup swims to catch it. You win an object two ways:
+- **Catch the pup**: dash into a pup holding an object (two hits, kept between chases like the big fish). It lets go, and the object drifts down; swim through it to grab it.
+- **Catch the object**: intercept a thrown object mid-water with a dash or by swimming through its path. This is the skill shot and should feel great.
+
+A pup that loses its object doesn't sulk: it chirps, flips, and follows you around for a bit. Pups can trade objects, so the compass might end up with the deep pup; the symbol is what matters, not who had it. When you get an object, a short card names it and shows its symbol.
+
+### 3. The giant clam
+On the sea floor under the berg, about 25 m down, sits a giant clam ringed by four empty stone sockets. Its shell is carved with the Shardbearer's mark. With all four objects, swim close and a small tray of the four objects appears; tap them in the order you think is right, and each one floats into the next socket.
+
+- **Right order** (north, wave, horn, light = compass, tooth, horn, lens): the sockets light up one by one, the clam groans open, and a heavy key glows inside. Swim in and take it.
+- **Wrong order**: the clam snaps shut, a burst of bubbles and sand throws the objects out, and the pups dart in to grab them, chirping happily. Back to step 2. It's quicker the second time because they stay close to the clam, but they still play.
+
+The order is in the last line of Brinewick's translation. If a player is stuck, the riddle card can underline that line after two wrong tries.
+
+### 4. The key (card, end of chapter 2)
+> The key is cold, heavy and old, with the Shardbearer's mark on the bow. It doesn't belong to anything under the sea. Somewhere back on shore, a door has been waiting for it.
+
+Where the door is and what's behind it is not decided; that's chapter 3.
+
+## The Rime Coast map
+- **Feel:** cold and arctic, not tropical. Blue-white and grey-green water, kelp the colour of rust, ice floes and big icebergs with underwater faces you can swim along, ice caves, a seabed of gravel and pale sand, a deep trench under the crowned berg. Light shafts through the ice.
+- **Size:** similar to the reef. Deepest point 100 m (scuba suit limit).
+- **Air:** snorkel 30 s, scuba 5 min, with vents as on the reef. Pockets of trapped air under the ice could refill air, and suit the coast.
+- **Fishing:** its own cold-water creatures (count to decide; the reef has 15), with weights and records in the journal under a "Rime Coast" section. Squid and bait carry over.
+- **Unlock:** the Rime Coast opens once chapter 1 is finished. The title screen then lets you pick the Reef or the Rime Coast.
+
+## What gets saved
+Chapter 2 step, which clues were found, which objects you hold, wrong tries at the clam, and the key. The four objects and the key are kept as **relics**, saved separately from fish, so later chapters can use them.
+
+## Build order
+1. The Rime Coast map, with its creatures, swimmable, without the story.
+2. The seal pups: movement, throwing and catching. This is the hardest and most fun part, so it needs the most tuning.
+3. The clues, the riddle card and the crowned berg.
+4. The clam, the order puzzle and the key.
+5. The chapter 1 to chapter 2 handover (Brinewick's card, the map unlock), and the journal and relic saves.
+
+## Still open
+- Names for the four pups (Sawyer's call?).
+- What the key opens (chapter 3).
+- How many cold-water creatures, and which.
