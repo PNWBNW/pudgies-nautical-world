@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Pudgies Nautical World: a fan concept</title>
-<meta name="claude:search" content="Pudgies Nautical World (PNW) is an unofficial fan concept: a playable 3D underwater diving prototype with a story. You follow the echoes of PNW.X, the legendary Shardbearer, down a reef, through kelp forests and caverns, to coral ruins on the trench floor 100 m down, and bring back a shard of crystal covered in a script nobody can read. You swim a cartoon penguin through a reef, chase fish and dash to catch them, blow bubble rings, and watch your air. A snorkel keeps you in the shallows; the scuba suit is a deep-dive suit that goes to 100 m on a 5-minute tank, refilled at air vents on the sea floor, for bigger, rarer fish. Pearl shells lie on the sea bed to collect. Bright toy-like 3D with touch controls; a fish-catching swim game and collection journal.">
+<meta name="claude:search" content="Pudgies Nautical World (PNW) is an unofficial fan concept: a playable 3D underwater diving prototype with a story. You follow the echoes of PNW.X, the legendary Shardbearer, down a reef, through kelp forests and caverns, into a knotted maze of glowing halls under the sand, and bring back a shard of crystal covered in a script nobody can read. You swim a cartoon penguin through a reef, chase fish and dash to catch them, blow bubble rings, and watch your air. A snorkel free-dives on 30 seconds of breath, from air vent to bubble spring; the scuba suit goes to 100 m in comfort on a 5-minute tank, for bigger, rarer fish. Pearl shells lie on the sea bed to collect. Bright toy-like 3D with touch controls; a fish-catching swim game and collection journal.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
@@ -42,7 +42,6 @@
   <div id="depth">
     <div class="track">
       <div class="band b1"></div><div class="band b2"></div><div class="band b3"></div>
-      <div id="limit"><span>snorkel</span></div>
       <div id="depthmark"><span id="depthnum">0 m</span></div>
     </div>
   </div>
@@ -84,13 +83,13 @@
       <button class="outfit-card" data-outfit="snorkel">
         <div class="art" id="art-snorkel"></div>
         <div class="name">Snorkel</div>
-        <ul><li>Shallows only, to 12 m</li><li>30 seconds of breath</li><li>The quicker swimmer</li></ul>
+        <ul><li>Free-dive as deep as you dare</li><li>30 seconds of breath</li><li>The quicker swimmer</li></ul>
       </button>
       <button class="outfit-card epic" data-outfit="scuba">
         <div class="tag">EPIC</div>
         <div class="art" id="art-scuba"></div>
         <div class="name">Scuba Suit</div>
-        <ul><li>Dives to 100 m</li><li>A 5-minute air tank</li><li>Refill at deep air vents</li></ul>
+        <ul><li>Easy dives to 100 m</li><li>A 5-minute air tank</li><li>Refill at deep air vents</li></ul>
       </button>
     </div>
     <div class="maps" role="group" aria-label="Map">
@@ -136,11 +135,28 @@
     <div class="shard-art"><canvas id="shard-art" width="320" height="440" role="img" aria-label="A jagged piece of dark crystal covered in glowing writing nobody can read"></canvas></div>
     <div class="end-text">
       <div class="kicker">The Shardbearer was real</div>
-      <h2>Chapter one unlocked</h2>
+      <h2>Chapter two unlocked</h2>
       <p class="quote" id="end-quote"></p>
       <p class="lede wide">A piece of another shard, with a whole chapter of the Shardbearer's story cut into it in a language you can't read. Old Brinewick, back at the Berg, might know how to read it. And maybe where you should dive next.</p>
       <p id="end-stats"></p>
       <button id="ending-close" class="go">Keep exploring</button>
+    </div>
+  </div>
+</div>
+
+<div id="brinewick" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="brine-name">
+  <div class="panel">
+    <div class="brine-art" aria-hidden="true"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="56" fill="#123a6e"/><path d="M14 74c10-5 22-3 30 1s20 6 32 1 22-6 30 0v20c-14 12-32 18-46 18S28 106 14 94z" fill="#0c2d58"/><path d="M30 72l10-26 8 10 9-30 10 28 7-9 12 27z" fill="#eefaff"/><path d="M34 72l6 14 14 8 10-9 12 3 6-16z" fill="#9ddcf3"/><path d="M78 30l8-12 5 16-6 14z" fill="#c9a0ff" stroke="#ffd36b" stroke-width="2" stroke-linejoin="round"/><path d="M81 26l4 3M82 33l5-1M83 39l3 2" stroke="#ffd36b" stroke-width="1.6" stroke-linecap="round"/><circle cx="84" cy="32" r="16" fill="none" stroke="#ffd36b" stroke-opacity=".35" stroke-width="3"/></svg></div>
+    <div class="brine-text">
+      <div class="kicker">Back at the Berg</div>
+      <h2 id="brine-name">Old Brinewick</h2>
+      <p class="say">&ldquo;Well, well. So the old stories had a tail after all. Hand it here.&rdquo; He holds the shard up to the light and squints for a long while.</p>
+      <p class="say">&ldquo;Not a language at all. It&rsquo;s a chart! Here&rsquo;s the Berg, and this line runs on past it, out where the water goes cold and grey: the Rime Coast. The Shardbearer swam that way, and so should you. Mind the seal pups out there, though. Whiskers full of mischief, every one.&rdquo;</p>
+      <div class="brine-btns">
+        <button id="brine-go" class="go" type="button">Dive the Rime Coast</button>
+        <button id="brine-later" class="link" type="button">Later</button>
+      </div>
+      <p class="brine-note">Chapter two is unlocked. Pick the Rime Coast on the title screen any time.</p>
     </div>
   </div>
 </div>

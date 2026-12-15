@@ -153,7 +153,7 @@ const ZBAR = '<i class="z1"></i><i class="z2"></i><i class="z3"></i><i class="z4
 export function createHud() {
   const el = {
     hud: $('hud'), score: $('score'), combo: $('combo'), air: $('air'), airfill: $('airfill'), airnum: $('airnum'),
-    cards: $('cards'), depthmark: $('depthmark'), depthnum: $('depthnum'), limit: $('limit'), vignette: $('vignette'),
+    cards: $('cards'), depthmark: $('depthmark'), depthnum: $('depthnum'), vignette: $('vignette'),
     lock: $('lock'), ring: $('lock').querySelector('.ring'), pips: $('pips'), lockname: $('lockname'), arrow: $('arrow'),
     toasts: $('toasts'), hint: $('hint'), outfit: $('outfit'), outfitIcon: $('outfit-icon'), outfitName: $('outfit-name'),
     sound: $('sound'), charge: $('charge'), btnA: $('btnA'), btnB: $('btnB'),
@@ -254,7 +254,7 @@ export function createHud() {
       const away = sp.map !== MAP_ID ? `<div class="away">${MAP_PIN}Lives on ${MAP_NAME[sp.map]}</div>` : '';
       return `<article class="jcard unknown z-${z.id}${away ? ' elsewhere' : ''}" data-id="${sp.id}" role="button" tabindex="0" aria-label="Not found yet: something ${esc(where)}${away ? ', on ' + MAP_NAME[sp.map] : ''}">`
         + `<div class="jport">${picture(sp)}</div>`
-        + `<div class="jbody"><div class="n">???</div>${away}<div class="m">Somewhere ${where}, ${z.from} to ${z.to} m</div>${!away && z.from >= 12 ? '<div class="need">Needs the Scuba Suit</div>' : ''}</div></article>`;
+        + `<div class="jbody"><div class="n">???</div>${away}<div class="m">Somewhere ${where}, ${z.from} to ${z.to} m</div></div></article>`;
     }
     return `<article class="jcard z-${z.id}${fresh ? ' fresh' : ''}" data-id="${sp.id}" role="button" tabindex="0" aria-label="${esc(sp.name)}: open the full page">`
       + `<div class="jport">${picture(sp)}<span class="jzone">${z.name}</span>${fresh ? '<span class="jnew">NEW</span>' : ''}</div>`
@@ -336,7 +336,7 @@ export function createHud() {
         + `<p class="d lead">${away ? `Something lives ${sp.map === 'rime' ? z.where : 'in ' + z.where} on ${MAP_NAME[sp.map]}, ${z.from} to ${z.to} m down. Dive there to find it.`
           : `Something lives ${sp.map === 'rime' ? z.where : 'in ' + z.where}, ${z.from} to ${z.to} m down, that you have not caught yet.`}</p>`
         + `<div class="dep"><div class="rtop">${GAUGE}<span class="lbl">Look in</span><b>${z.name}</b></div><div class="zbar">${ZBAR}<u style="left:${z.from}%;width:${z.to - z.from}%"></u></div><div class="ends"><span>surface</span><span>100 m</span></div></div>`
-        + (z.from >= 12 && !away ? '<div class="tipbox"><b>Too deep for a snorkel</b><p>You need the Scuba Suit to get down there.</p></div>' : '');
+        + (z.from >= 12 && !away ? '<div class="tipbox"><b>Deep water</b><p>On a snorkel, breathe at the bubbling vents and springs on the way down. The Scuba Suit\'s tank lasts far longer.</p></div>' : '');
     } else {
       const tiles = [[m(n), 'caught'], [sp.pts, 'points each']];
       if (first > 0) tiles.push([first + ' m', 'first caught at']);
@@ -389,6 +389,7 @@ export function createHud() {
       set('airn', Math.ceil(seconds), (v) => { el.airnum.textContent = v; });
       set('airlow', low, (v) => el.air.classList.toggle('low', v));
     },
+    setFilling(on) { set('airfill', on, (v) => el.air.classList.toggle('fill', v)); },
     setDepth(depth, maxDepth) {
       set('dm', Math.round((depth / maxDepth) * 500), (v) => { el.depthmark.style.top = v / 5 + '%'; });
       set('dn', Math.round(depth), (v) => { el.depthnum.textContent = v + ' m'; });
@@ -397,7 +398,6 @@ export function createHud() {
       el.outfitIcon.innerHTML = ICON[name];
       el.outfitName.textContent = name === 'scuba' ? 'Scuba Suit' : 'Snorkel';
       el.outfit.classList.toggle('scuba', name === 'scuba');
-      el.limit.classList.toggle('off', name === 'scuba');
     },
     pulseOutfit() { el.outfit.classList.remove('pulse'); void el.outfit.offsetWidth; el.outfit.classList.add('pulse'); },
     setSound(on) { el.sound.innerHTML = on ? ICON.soundOn : ICON.soundOff; },
@@ -466,7 +466,7 @@ export function createHud() {
     renderCards(counts, outfit) {
       el.cards.innerHTML = SPECIES.map((sp) => {
         const known = counts[sp.id] > 0;
-        const cls = ['card', known ? '' : 'unknown', !known && sp.needsScuba && outfit !== 'scuba' ? 'tank' : ''].join(' ');
+        const cls = ['card', known ? '' : 'unknown'].join(' ');
         return `<div class="${cls}" data-id="${sp.id}">${fishIcon(sp)}</div>`;
       }).join('');
     },

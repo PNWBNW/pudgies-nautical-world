@@ -96,7 +96,7 @@ REEF_SPECIES.forEach((s) => { s.map = 'reef'; });
 RIME_SPECIES.forEach((s) => { s.map = 'rime'; });
 // Every creature on both maps (index: its place in this list, and in the fish module's meshes), and the ones on the map being played.
 export const ALL_SPECIES = [...REEF_SPECIES, ...RIME_SPECIES];
-ALL_SPECIES.forEach((s, i) => { Object.assign(s, { ...TIER[s.tier], ...s }, { index: i, needsScuba: s.band[0] >= 12 }); });
+ALL_SPECIES.forEach((s, i) => { Object.assign(s, { ...TIER[s.tier], ...s }, { index: i }); });
 export const SPECIES = ALL_SPECIES.filter((s) => s.map === MAP_ID);
 export const MAP_NAME = { reef: 'the Reef', rime: 'the Rime Coast' };
 // 12400 -> "12,400 g"

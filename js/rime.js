@@ -1640,6 +1640,7 @@ export function createRimeWorld(scene) {
   const solidAt = (p, margin = 0) => solids.isSolid(p, margin);
   return {
     mapId: 'rime', landmarks, jellySpots, spawn: landmarks.spawn,
+    underside: { surface, dome },   // (js/surface.js hides these while the camera is above the water)
     trenchAt: (x) => ({ z: trenchZ(x), half: trenchHalf(x), floor: trenchFloor(x) }),   // the trench's middle, half width and floor depth at x
     update, time, kelpSpots, colliders, vents, group, caves, solids, reef, systems: [],
     shells: shellSys.list, shellSystem: shellSys, forests: KELP_BEDS, habitats, seeps: reef.seeps,

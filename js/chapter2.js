@@ -32,7 +32,7 @@ export function createChapter2(scene, world, fish, fx, audio, hud, hooks) {
     get target() { return far; }, get where() { return null; },
     ghost: { on: false, visible: false, stop() {} },
     ruins: null, steps: 0, guide: () => [], replay: () => false,
-    get needsScuba() { return false; }, get hintsLeft() { return 0; },
+    get hintsLeft() { return 0; },
     // the reef's chapter, kept as it was saved
     load(s) { reefState = s && typeof s === 'object' ? s : null; },
     saveState() { return reefState; },

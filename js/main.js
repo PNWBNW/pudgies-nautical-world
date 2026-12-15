@@ -1,7 +1,7 @@
 // Deep Breath: the game loop. Rules and tuning numbers live in the block below.
 import * as THREE from '../vendor/three.module.min.js';
 import { clamp, lerp, damp, smoothstep } from './util.js';
-import { createWorld, floorY, WORLD, ZONES, zoneAt, MAP_ID, MAP_KEY, MAP_FROM_URL, MAPS } from './world.js';
+import { createWorld, floorY, WORLD, ZONES, zoneAt, MAP_ID, MAP_KEY, MAPS, SAVE_KEY, chapterOneDone } from './world.js';
 import { createPenguin } from './penguin.js';
 import { createFish, SPECIES, ALL_SPECIES, fmtGrams } from './fish.js';
 import { createFx } from './fx.js';
@@ -11,12 +11,15 @@ import { createPortraits } from './portrait.js';
 import { createHud } from './hud.js';
 import { createStory } from './story.js';
 import { createChapter2 } from './chapter2.js';
+import { createAirStops } from './airstops.js';
+import { createTopside } from './surface.js';
 
 const DEG = Math.PI / 180;
 export const TUNE = {
   CRUISE: { snorkel: 6.5, scuba: 6 },   // m/s
   AIR: { snorkel: 30, scuba: 300 },    // seconds
-  VENT_R: 3.2, VENT_H: 7, VENT_FILL: 5, // an air vent on the deep floor refills a scuba tank in this many seconds
+  VENT_R: 3.2, VENT_H: 7,               // an air vent's bubbles: how wide, how high you can breathe them
+  VENT_FILL: { snorkel: 2.5, scuba: 5 }, // seconds to fill up at a vent or a bubble spring (the snorkel goes as deep as you dare)
   REFILL: { snorkel: 1, scuba: 2 },     // seconds to refill at the surface
   SURFACE_BAND: 1,                      // within this many metres of the surface you breathe
   TURN: 2.1,                            // stick turn, rad/s
@@ -34,7 +37,6 @@ export const TUNE = {
   STUN_TIME: 5, STUN_GRACE: 2, BUBBLE_AIR: 3, BUBBLE_COOLDOWN: 1.5, BUBBLE_R: 3,
   INK_BLIND: 3.6, INK_THICK: 0.3, SQUIRT_R: 3.4,   // seconds of ink in the eyes once clear of the cloud; how thick the ink must be to blind; a squirt this close hits at once
   FLOAT_SPEED: 8,
-  SNORKEL_SOFT: 9, SNORKEL_MAX: 12,
   LAMP_DEPTH: 15,                       // the headlamp comes on where the twilight begins
   BODY_R: 0.55,                         // how close the diver gets to rock and ice
   ROOF_GIVE_UP: 8,                      // out of air and still under a roof after this long: drift straight up through it
@@ -42,12 +44,14 @@ export const TUNE = {
   NEW_SPECIES: 100, TAG_POINTS: 25,
   HIT_STOP: 0.06, SLOW_MO: 0.4,
   BANK_STEP: 0.15,
+  // at the surface: the penguin floats upright, head and shoulders out, and swims along the top; tilt the view below
+  // DIVE_PITCH to duck under again. A leap: rising (faster than LEAP_RISE m/s, or pointed up past LEAP_PITCH) within
+  // LEAP_DEPTH m of open air, DASH throws the penguin out in an arc LEAP_H m high (tap .. fully charged) and LEAP_D m long.
+  DIVE_PITCH: -0.3, SURF_STILL: 1.5,
+  LEAP_DEPTH: 2.2, LEAP_RISE: 1.2, LEAP_PITCH: 0.25, LEAP_G: 13, LEAP_H: [1.9, 3.1], LEAP_D: [6, 8.5],
 };
-const SAVE_KEY = 'deep-breath-v1';
 // Each map keeps its own picked-up shells (their ids are counted per map); points, fish, records and bait are shared.
 const SHELL_FIELD = MAP_ID === 'rime' ? 'rimeShellIds' : 'shellIds';
-// Chapter one is finished (the reef's story saved as done): the Rime Coast is open.
-const chapterOneDone = (st) => !!st && typeof st === 'object' && (st.done === true || (Number.isInteger(st.step) && st.step >= 5));
 
 // ---------- renderer ----------
 const canvas = document.getElementById('game');
@@ -70,6 +74,8 @@ const world = createWorld(scene);
 const SPAWN = world.landmarks.spawn;   // where a dive starts: on the reef (0, -0.6, 16) facing +z, as ever
 const fx = createFx(scene);
 const fish = createFish(scene, world, fx);
+const airStops = createAirStops(scene, world, floorY, MAP_ID);   // bubble springs along the story's routes: breath for the snorkel
+const topside = createTopside(scene, world, MAP_ID);   // the sky, the sea from above and the bergs on the horizon, for a diver at the surface
 const penguin = createPenguin();
 scene.add(penguin.root);
 const audio = createAudio();
@@ -85,7 +91,8 @@ const P = {
   outfit: 'snorkel', air: 20,
   charging: false, charge: 0, dashT: 0, dashSpeed: 0, dashDir: new THREE.Vector3(0, 0, 1), dashHits: 0, dashMin: Infinity, dashTarget: null, cool: 0,
   bubbleCd: 0, stunT: 0, inkT: 0, floatUp: false, turnRate: 0, shakeCd: 0, lampOn: false, roofT: 0, phase: false,
-  cave: null, surf: 0, caveLeft: Infinity, kelp: 0,   // the cave system the diver is in, the water's surface overhead (null: none), how far the way out still is, how thick the kelp is here
+  cave: null, surf: 0, caveLeft: Infinity, kelp: 0,
+  surfaced: false, dived: false, leap: null,   // floating upright at the surface; been under since the dive began; in the air on a leap   // the cave system the diver is in, the water's surface overhead (null: none), how far the way out still is, how thick the kelp is here
   // what the fish module reads
   dashing: false, ghost: false,
 };
@@ -95,6 +102,7 @@ const G = {
   firstDepth: {}, seen: {},   // for the journal: how deep the first of each kind was caught; the kinds whose page has been looked at
   lock: null, hitStop: 0, slowT: 0, fovKick: 0, bankT: 0, bankStep: 0, banked: 0,
   shells: 0, rustleT: 0, pocketToast: -99, unbanked: 0, edgeToast: 0, lowAirT: 0, scubaBubbleT: 0, firstCatch: false, hintT: 0, deepest: 0, chosen: 'snorkel', vig: 0, zone: 0, lampK: 0, camIn: 1,
+  surfK: 0, leapK: 0, topK: 0, orbit: 0, surfStill: 0, surfUp: 0, surfTip: false, bob: 0,   // (the surface: pose, camera, the idle swing round)
 };
 const camPos = new THREE.Vector3(0, -1, 8);
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), beak = new THREE.Vector3();
@@ -128,6 +136,9 @@ function save() {
   s[SHELL_FIELD] = world.shellSystem.takenIds();
   saved = s;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (_) { /* storage unavailable: play on without saving */ }
+  // finishing chapter one opens the Rime Coast there and then (and starting the journal over closes it again)
+  const one = chapterOneDone(s.story);
+  if (one !== !!G.chapterOne) { G.chapterOne = one; refreshMaps(); }
 }
 
 function setFwd() {
@@ -159,6 +170,7 @@ function startDive() {
   goLandscape();
   P.pos.set(SPAWN.x, SPAWN.y, SPAWN.z); P.vel.set(0, 0, 0); P.yaw = SPAWN.yaw; P.pitch = -0.12; setFwd(); P.head.copy(P.fwd); P.ghost = false;
   P.charging = false; P.dashT = 0; P.cool = 0; P.bubbleCd = 0; P.floatUp = false; P.stunT = 0; P.inkT = 0; fx.inkClear(); P.roofT = 0; P.phase = false; P.cave = null; P.surf = 0; P.caveLeft = Infinity;
+  P.surfaced = false; P.dived = false; P.leap = null; G.surfK = 0; G.leapK = 0; G.topK = 0; G.orbit = 0; G.surfStill = 0; G.surfUp = 0;
   G.zone = 0; G.deepest = 0;
   G.camPick = 0; penguin.root.visible = true;
   P.outfit = G.chosen; P.air = TUNE.AIR[P.outfit];
@@ -174,6 +186,7 @@ function startDive() {
   input.reset(); input.state.enabled = true;
   audio.splash();
   story.begin();
+  brine.armed = !atBerg(P.pos, 12);   // a dive that starts at the Berg waits for the next time back
   save();
 }
 
@@ -321,7 +334,7 @@ function wayOut() {
 }
 function updatePlayer(dt) {
   const inp = input.state;
-  const depth = -P.pos.y;
+  if (P.leap) { leapStep(dt, inp); return; }
   const caveWas = P.cave;
   P.cave = world.inCave(P.pos, 0.7);
   if (P.cave && !caveWas && G.time - (G.caveToast || -99) > 40 && !P.floatUp) { G.caveToast = G.time; hud.toast(`${P.cave.name} <small>Gold specks lead to air</small>`); }
@@ -366,6 +379,7 @@ function updatePlayer(dt) {
     else if (inp.a.released || !inp.a.down) {
       const c = P.charge < 0.25 ? 0 : P.charge;
       P.charging = false;
+      if (tryLeap(c)) { P.charge = 0; return; }   // rising near open air: out of the water in an arc instead
       P.dashT = lerp(TUNE.TAP_TIME, TUNE.CHARGE_DASH_TIME, c);
       P.dashSpeed = lerp(TUNE.TAP_SPEED, TUNE.CHARGE_SPEED, c);
       P.air = Math.max(0, P.air - lerp(TUNE.TAP_AIR, TUNE.CHARGE_AIR, c));
@@ -395,12 +409,22 @@ function updatePlayer(dt) {
     if (P.air < airMax * 0.5 && !P.breathed) { audio.breath(); P.breathed = true; }
     P.air = Math.min(airMax, P.air + (airMax / TUNE.REFILL[P.outfit]) * dt);
     if (P.air >= airMax) P.breathed = false;
-    if (P.floatUp && P.air > airMax * 0.3) { P.floatUp = false; P.phase = false; P.roofT = 0; P.caveLeft = Infinity; }
+    if (P.floatUp && P.air > airMax * 0.3) { P.floatUp = false; P.phase = false; P.roofT = 0; P.caveLeft = Infinity; P.pitch = Math.max(P.pitch, -0.1); }   // (bobbed up: looking ahead, not straight back down)
     if (P.surf < -1 && G.time - G.pocketToast > 20 && P.air < airMax - 1) { hud.toast('Air pocket! <small>Breathe easy</small>'); }
     if (P.surf < -1) G.pocketToast = G.time;
-  } else if (P.outfit === 'scuba' && overVent()) {
-    if (!P.atVent) { P.atVent = true; if (P.air < airMax - 1) { hud.toast('Air vent! <small>Tank filling</small>'); audio.breath(); } }
-    P.air = Math.min(airMax, P.air + (airMax / TUNE.VENT_FILL) * dt);
+  } else if (overVent() || airStops.over(P.pos)) {
+    // a vent's bubbles, or a bubble spring's column: both outfits breathe here (a tank fills, a snorkeller gulps)
+    if (!P.atVent) {
+      P.atVent = true;
+      if (P.air < airMax - 1) {
+        const spring = airStops.over(P.pos);
+        hud.toast(P.outfit === 'scuba' ? `${spring ? 'Bubble spring' : 'Air vent'}! <small>Tank filling</small>` : `${spring ? 'Bubble spring' : 'Air vent'}! <small>Gulp a breath</small>`, 'air');
+        audio.refill(); fx.bubbles(P.pos, 10, 0.3, 1.2); vibrate(20);
+      }
+    }
+    const before = P.air;
+    P.air = Math.min(airMax, P.air + (airMax / TUNE.VENT_FILL[P.outfit]) * dt);
+    if (before < airMax && P.air >= airMax) audio.full();
     if (Math.random() < 0.5) fx.bubbles(P.pos, 1, 0.2, 0.6);
   } else {
     P.atVent = false;
@@ -411,11 +435,27 @@ function updatePlayer(dt) {
       audio.gurgle();
     }
   }
+  hud.setFilling(!!P.atVent && !atSurface && P.air < airMax);   // the air bar glows while a vent or a spring fills it
   const lowMark = P.outfit === 'snorkel' ? 6 : 30;
   if (P.air < lowMark && !atSurface && !P.floatUp) {
     G.lowAirT -= dt;
     if (G.lowAirT <= 0) { G.lowAirT = 1.1; audio.lowAir(); }
   }
+
+  // the surface: come up from below into open air (not an air pocket, not a cave) and the penguin floats upright,
+  // head and shoulders out; swimming carries it along the top, and tilting the view down ducks it under again
+  if (P.pos.y < -1.6) P.dived = true;
+  const wasSurfaced = P.surfaced;
+  P.surfaced = P.dived && P.surf === 0 && !P.cave && P.pos.y > (wasSurfaced ? -1.2 : -0.75) && (P.pitch > TUNE.DIVE_PITCH || P.floatUp);
+  if (wasSurfaced && !P.surfaced && P.pitch <= TUNE.DIVE_PITCH && P.dashT <= 0) { P.vel.y = Math.min(P.vel.y, -2.6); fx.bubbles(P.pos, 8, 0.14, 0.6); }   // ducking under
+  if (P.surfaced) {
+    G.surfUp += dt;
+    const idle = !inp.moving && inp.lookIdle > 0.5 && Math.hypot(P.vel.x, P.vel.z) < 0.6 && !P.charging && P.dashT <= 0;
+    const was = G.surfStill;
+    G.surfStill = idle ? G.surfStill + dt : 0;
+    if (was < TUNE.SURF_STILL && G.surfStill >= TUNE.SURF_STILL) { const at = surfaceNow(); for (const fn of surfaceTalk.slice()) { try { fn(at); } catch (e) { console.error(e); } } }
+    if (!wasSurfaced && !G.surfTip) { G.surfTip = true; hud.toast('Surfaced! <small>Tilt down to dive &middot; rise fast and DASH to leap</small>'); }
+  } else { G.surfUp = 0; G.surfStill = 0; }
 
   // swim
   if (P.dashT > 0) {
@@ -466,19 +506,13 @@ function updatePlayer(dt) {
     let thr = inp.moveY > 0 ? inp.moveY : inp.moveY * 0.35;
     if (inp.moveY === 0 && inp.moveX !== 0) thr = 0.3 * Math.abs(inp.moveX);
     if (P.charging) thr *= 0.6;
-    v1.copy(P.fwd).multiplyScalar(cruise * thr);
+    if (P.surfaced) {   // along the top, held at the surface
+      v1.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)).multiplyScalar(cruise * thr * 0.8);
+      v1.y = clamp((-0.35 - P.pos.y) * 3, -1, 2.5);
+    } else v1.copy(P.fwd).multiplyScalar(cruise * thr);
     P.vel.lerp(v1, damp(3.2, dt));
   }
   P.dashing = P.dashT > 0;
-
-  // a snorkel only goes so deep
-  if (P.outfit === 'snorkel' && !P.floatUp) {
-    if (depth > TUNE.SNORKEL_SOFT && P.vel.y < 0) P.vel.y *= 1 - smoothstep(TUNE.SNORKEL_SOFT, TUNE.SNORKEL_MAX, depth);
-    if (depth > TUNE.SNORKEL_MAX) P.vel.y = Math.max(P.vel.y, Math.min(TUNE.FLOAT_SPEED, (depth - TUNE.SNORKEL_MAX) * 3 + 0.5));
-    if (depth > TUNE.SNORKEL_MAX - 1.2 && P.fwd.y < -0.15 && (inp.moveY > 0.2 || P.dashing) && P.shakeCd <= 0) {
-      P.shakeCd = 2.4; penguin.headShake(); audio.gurgle(); hud.pulseOutfit();
-    }
-  }
 
   vPrev.copy(P.pos);
   P.pos.addScaledVector(P.vel, dt);
@@ -590,16 +624,134 @@ fish.onEvent = (type, f) => {
   else if (type === 'growl' || type === 'duck') audio.miss();
 };
 
+// ---------- leaping out of the water ----------
+// Rising near open air, DASH throws the penguin out in an arc: up to LEAP_H over the water and LEAP_D along, turning
+// through the arc (a charged leap corkscrews), with a splash going out and coming back in. The arc is worked out first:
+// if it would come down on ice, a floe, rock, the shore or shallows, the leap goes straight up instead (a flip, back
+// into the same hole), and if even that has no room it is an ordinary dash.
+function leapClear(x0, y0, z0, vx, vy, vz) {
+  const g = TUNE.LEAP_G, h = 1 / 30;
+  let x = x0, y = y0, z = z0, wy = vy, out = false;
+  for (let i = 0; i < 180; i++) {
+    wy -= g * h; x += vx * h; y += wy * h; z += vz * h;
+    if (y > 0) out = true;
+    if (out && wy < 0 && y < -0.35) {   // back in: deep enough, open water, inside the map
+      v3.set(x, -0.8, z);
+      return floorY(x, z) < -1.8 && world.surfaceAt(v3) === 0 && !world.inCave(v3, 0.5) && world.solids.dist(x, -0.8, z) > 0.8;
+    }
+    if (y > -0.6) {
+      if (world.solids.dist(x, Math.max(y, -0.4), z) < 0.65 || floorY(x, z) > Math.min(y, -0.35) - 1) return false;
+      for (const c of world.colliders) {
+        if (c.kind === 'rock') { if (Math.hypot(x - c.x, y - c.y, z - c.z) < c.r + 0.6) return false; }
+        else if (Math.hypot(x - c.x, z - c.z) < c.r + 0.9) return false;   // floes, flats, bergs: never come down on the ice
+      }
+      if (world.edge ? world.edge(x, z, v2) < 2 : Math.hypot(x, z) > WORLD.radius - 2) return false;
+    }
+  }
+  return false;
+}
+// Where the camera watches a leap from: off to one side of the arc's middle, so the arc crosses the view
+// (beside the hole for a flip); whichever side is clear.
+function leapCamera(sx, sz, D, flip) {
+  const mx = P.pos.x + sx * D * 0.5, mz = P.pos.z + sz * D * 0.5;
+  vHead.set(mx, 1.2, mz);
+  let best = null, bc = -1;
+  for (const side of [1, -1]) {
+    const away = flip ? 3.8 : 5.4, back = flip ? 2.6 : 1.4;
+    vTry.set(mx + sz * side * away - sx * back, flip ? 1.8 : 1.5, mz - sx * side * away - sz * back);
+    const c = viewClear(vHead, vTry, 0.5);
+    if (c > bc) { bc = c; best = vTry.clone(); }
+    if (c >= 1) break;
+  }
+  if (bc < 1) best.lerpVectors(vHead, best, Math.max(0.3, bc - 0.05));
+  return best;
+}
+function tryLeap(c) {
+  if (P.surf !== 0 || P.cave || P.pos.y < -TUNE.LEAP_DEPTH || P.stunT > 0) return false;
+  if (!(P.vel.y > TUNE.LEAP_RISE || P.pitch > TUNE.LEAP_PITCH)) return false;   // only on the way up
+  if (G.lock && !G.lock.dead && G.lock.pos.distanceTo(P.pos) < TUNE.LOCK_RANGE) return false;   // a fish in your sights: the dash is for it, not a leap
+  const g = TUNE.LEAP_G, y0 = P.pos.y, H = lerp(TUNE.LEAP_H[0], TUNE.LEAP_H[1], c);
+  const vy = Math.sqrt(2 * g * (H - y0)), T = (vy + Math.sqrt(vy * vy + 2 * g * (y0 + 0.35))) / g;
+  const sx = Math.sin(P.yaw), sz = Math.cos(P.yaw);
+  let hs = lerp(TUNE.LEAP_D[0], TUNE.LEAP_D[1], c) / T, flip = false;
+  if (!leapClear(P.pos.x, y0, P.pos.z, sx * hs, vy, sz * hs)) {
+    flip = true;
+    hs = [0.35, 0, -0.35].find((h) => leapClear(P.pos.x, y0, P.pos.z, sx * h, vy, sz * h));
+    if (hs === undefined) return false;
+  }
+  P.leap = { t: 0, T, c, flip, spin: !flip && c >= 0.5, out: false, cam: leapCamera(sx, sz, hs * T, flip) };
+  P.vel.set(sx * hs, vy, sz * hs);
+  P.dashT = 0; P.dashing = false; P.surfaced = false; G.surfStill = 0; G.leaps = (G.leaps || 0) + 1;
+  audio.dash(c); G.fovKick = Math.max(G.fovKick, 5 + c * 4); vibrate(25);
+  fx.bubbles(P.pos, 10, 0.12, 0.6);
+  return true;
+}
+function leapStep(dt, inp) {
+  const L = P.leap;
+  L.t += dt;
+  P.yaw -= (inp.lookDX * TUNE.LOOK_SENS + (inp.moveX + inp.lookX) * TUNE.TURN * dt * 0.5) * (L.flip ? 0 : 1);   // (the view can look round a little; the arc is set)
+  const wasOut = P.pos.y > 0;
+  P.vel.y -= TUNE.LEAP_G * dt;
+  P.pos.addScaledVector(P.vel, dt);
+  const airMax = TUNE.AIR[P.outfit];
+  if (P.pos.y > -0.35) P.air = Math.min(airMax, P.air + (airMax / TUNE.REFILL[P.outfit]) * dt);   // a breath on the way
+  P.floatUp = false; P.charging = false; P.surf = 0; P.cave = null;
+  if (!wasOut && P.pos.y > 0) { L.out = true; topside.splash(P.pos, 0.8 + L.c * 0.5, P.vel); audio.splash(); vibrate(15); }
+  if ((L.out || L.t > 0.6) && P.vel.y < 0 && P.pos.y < -0.35) {
+    // back in with a splash, carried on down a little way
+    topside.splash(P.pos, 0.9 + L.c * 0.7, P.vel); audio.splash(); vibrate(35); fx.bubbles(P.pos, 16, 0.16, 0.9);
+    P.pitch = clamp(Math.atan2(P.vel.y, Math.hypot(P.vel.x, P.vel.z)), -TUNE.PITCH_CLAMP, -0.45);
+    P.vel.multiplyScalar(0.55);
+    P.leap = null; P.cool = 0.25;
+  } else if (L.t > 5) P.leap = null;   // (cannot happen: the arc was checked)
+  setFwd();
+  P.turnRate = 0; P.dashing = false;
+}
+
+// ---------- at the surface: a hook for whoever will talk to the diver up there (chapter three) ----------
+// surfaceNow(): null unless the diver is floating at the surface (not leaping); else where, which way it faces, how
+// long it has been up and how long it has kept still, and what is around (the Berg, a hole in the sea ice, open sea).
+// onSurfaceStill(fn): fn(surfaceNow()) once each time the diver settles still at the surface for SURF_STILL seconds;
+// returns a function that removes it. (window.__dive.surface has both.)
+const surfaceTalk = [];
+function onSurfaceStill(fn) { surfaceTalk.push(fn); return () => { const i = surfaceTalk.indexOf(fn); if (i >= 0) surfaceTalk.splice(i, 1); }; }
+function surfaceNow() {
+  if (G.mode !== 'play' || !P.surfaced || P.leap) return null;
+  const ice = world.landmarks.seaIce, hole = ice && [...ice.holes, ...ice.pockets].find((h) => Math.hypot(P.pos.x - h.x, P.pos.z - h.z) < h.r + 1.5);
+  return {
+    map: MAP_ID, x: P.pos.x, z: P.pos.z, yaw: P.yaw,
+    still: G.surfStill >= TUNE.SURF_STILL, stillFor: G.surfStill, upFor: G.surfUp,
+    place: MAP_ID === 'reef' && atBerg(P.pos) ? 'berg' : hole ? 'ice hole' : 'open sea',
+  };
+}
+
 function placePenguin(dt) {
-  // the body follows the view, or the dash
-  if (P.dashing) v1.copy(P.dashDir);
+  // upright at the surface (treading water), along the arc on a leap
+  const tread = P.surfaced && !P.leap && !P.dashing ? 1 : 0;   // (a dash along the top is swum flat out)
+  G.surfK = lerp(G.surfK, tread, damp(tread ? 4.5 : 8, dt)); if (Math.abs(G.surfK - tread) < 0.002) G.surfK = tread;
+  G.leapK = lerp(G.leapK, P.leap ? 1 : 0, damp(10, dt));
+  // the body follows the view, or the dash, or the arc
+  if (P.leap) v1.copy(P.vel).normalize();
+  else if (P.dashing) v1.copy(P.dashDir);
+  else if (P.surfaced) v1.set(Math.sin(P.yaw), 0, Math.cos(P.yaw));
   else if (P.floatUp) v1.set(Math.sin(P.yaw) * 0.6, 0.8, Math.cos(P.yaw) * 0.6);
   else v1.copy(P.fwd);
-  P.head.lerp(v1, damp(P.dashing ? 18 : 9, dt)).normalize();
+  P.head.lerp(v1, damp(P.leap ? 30 : P.dashing ? 18 : 9, dt)).normalize();
   penguin.root.position.copy(P.pos);
-  euler.set(-Math.asin(clamp(P.head.y, -1, 1)), Math.atan2(P.head.x, P.head.z), 0);
+  let roll = 0, twirl = 0;
+  if (P.leap) {
+    const f = smoothstep(0.08, 0.92, P.leap.t / P.leap.T) * Math.PI * 2;
+    if (P.leap.flip) twirl = f; else if (P.leap.spin) roll = f;
+  }
+  const k = G.surfK;
+  G.wadeLean = lerp(G.wadeLean || 0, 0.5 * clamp(Math.hypot(P.vel.x, P.vel.z) / 5, 0, 1), damp(4, dt));   // swimming along, it leans into it
+  euler.set(lerp(-Math.asin(clamp(P.head.y, -1, 1)), -Math.PI / 2 + 0.05 + G.wadeLean, k), Math.atan2(P.head.x, P.head.z) + twirl, roll);
   penguin.root.quaternion.setFromEuler(euler);
-  penguin.update(dt, { speed: P.vel.length(), turn: P.turnRate, dashing: P.dashing, charge: P.charging ? P.charge : 0, lampOn: P.lampOn, stunned: P.stunT > 0, lampPower: 1 + 0.9 * smoothstep(30, 80, -P.pos.y) });
+  if (k > 0) {   // bobbing on the waves, the water at the chest
+    G.bob += dt;
+    penguin.root.position.y = lerp(P.pos.y, topside.waveY(P.pos.x, P.pos.z) - 0.18 + Math.sin(G.bob * 2.1) * 0.035, k);
+  }
+  penguin.update(dt, { speed: P.vel.length(), turn: P.turnRate, dashing: P.dashing, charge: P.charging ? P.charge : 0, lampOn: P.lampOn, stunned: P.stunT > 0, lampPower: 1 + 0.9 * smoothstep(30, 80, -P.pos.y), tread: k, leap: G.leapK });
 }
 
 // The sea floor hides the view as surely as rock does (a cave's water runs under it, and does not).
@@ -630,6 +782,53 @@ function camSpot(i, dist, portrait, out) {
   if (i === 0 && !P.cave && !world.inCave(out, 0.4)) out.y = Math.max(out.y, groundY(out.x, out.z, 0.7) + 0.7);
   return out;
 }
+// The camera over the water: behind the penguin and a little above the waves, looking ahead; kept still a while at the
+// surface it swings slowly round to the front for a look at the penguin treading water (any touch brings it back).
+const vTop = new THREE.Vector3(), vLook = new THREE.Vector3(), vHead = new THREE.Vector3(), vTry = new THREE.Vector3();
+// vHead: the point over the diver the camera works from, as high as `top` but clear of ice and rock (at the rim of a
+// hole in the sea ice the ice can be right overhead: then it is lower, at worst the diver itself)
+function eyeOver(top) {
+  vHead.set(P.pos.x, P.pos.y, P.pos.z);
+  for (let y = P.pos.y + 0.2; y <= top + 1e-6; y += 0.15) { if (world.solids.dist(P.pos.x, y, P.pos.z) < 0.3) break; vHead.y = y; }
+  return vHead;
+}
+function topCamera(dt, portrait, out, look) {
+  if (P.leap) {   // a leap: watched from the side; the camera keeps the penguin in the middle of the view
+    eyeOver(Math.max(P.pos.y + 0.6, 0.55));
+    out.copy(P.leap.cam);
+    look.set(P.pos.x, Math.max(P.pos.y, -0.2) + 0.2 + (portrait ? 0.4 : 0), P.pos.z);
+    return;
+  }
+  const back = portrait ? 5.8 : 4.6;
+  const wy = topside.waveY(P.pos.x, P.pos.z);
+  const lift = 1.3;
+  eyeOver(0.55);
+  // the swing round goes whichever way ends clear of ice and rock (and not at all if neither does)
+  const idle = P.surfaced && G.surfStill > 2.5;
+  if (idle && Math.abs(G.orbit) < 0.05) {
+    G.orbitDir = 0;
+    for (const sgn of [1, -1]) {
+      const a = P.yaw + sgn * 2.5;
+      vTry.set(P.pos.x - Math.sin(a) * back, lift, P.pos.z - Math.cos(a) * back);
+      const iced = world.colliders.some((c) => c.kind !== 'rock' && Math.hypot(vTry.x - c.x, vTry.z - c.z) < c.r + 2.5);
+      if (!iced && viewClear(vHead, vTry, 0.42) >= 1) { G.orbitDir = sgn; break; }
+    }
+  }
+  G.orbit = idle && G.orbitDir ? clamp(G.orbit + dt * 0.45 * G.orbitDir, -2.5, 2.5) : G.orbit * (1 - damp(3.5, dt));
+  const yaw = P.yaw + G.orbit, near = 1 - 0.28 * Math.abs(G.orbit) / 2.5;   // (swung round, it comes in a little closer)
+  let best = -1;
+  for (const [b, u] of [[1, 0], [0.85, 1.3], [0.7, 2.6], [0.3, 3.2]]) {   // straight behind; if ice or rock is in the way, higher and closer (last: almost overhead)
+    vTry.set(P.pos.x - Math.sin(yaw) * back * b * near, lift + u - (1 - near) * 1.2, P.pos.z - Math.cos(yaw) * back * b * near);
+    const c = viewClear(vHead, vTry, 0.42);
+    if (c * b > best) { best = c * b; out.copy(vTry); }
+    if (c >= 1) break;
+  }
+  const tt = viewClear(vHead, out, 0.42);
+  if (tt < 1) out.lerpVectors(vHead, out, Math.max(0.2, tt - 0.04));
+  out.y = Math.max(out.y, wy + 0.4);
+  const ahead = 2.2 * (1 - Math.abs(G.orbit) / 2.5);
+  look.set(P.pos.x + Math.sin(P.yaw) * ahead, (P.leap ? P.pos.y + 0.3 : wy + 0.5) + (portrait ? 0.6 : 0), P.pos.z + Math.cos(P.yaw) * ahead);
+}
 function updateCamera(dt) {
   const portrait = camera.aspect < 1;
   const dist = portrait ? 6.2 : 5.0;
@@ -649,10 +848,15 @@ function updateCamera(dt) {
   }
   G.camPick = pick;
   G.camIn = t;
-  camPos.lerp(v1, damp(t < 1 ? 14 : 9, dt));
-  if (world.solids.dist(camPos.x, camPos.y, camPos.z) < 0.3 || underGround(camPos.x, camPos.y, camPos.z, 0.3)) camPos.lerpVectors(P.pos, camPos, Math.max(0.16, viewClear(P.pos, camPos, 0.36) - 0.03));
-  camera.position.copy(camPos);
   v2.copy(P.pos).addScaledVector(P.fwd, 4.5); v2.y += portrait ? 1.9 : 1.5;
+  // at the surface, or in the air on a leap, the camera comes up out of the water
+  const top = P.surfaced || P.leap ? 1 : 0;
+  G.topK = lerp(G.topK, top, damp(P.leap ? 9 : top ? 4 : 6, dt)); if (Math.abs(G.topK - top) < 0.003 || (!top && P.pos.y < -4)) G.topK = top;   // (well under: no more of the view from the top)
+  if (G.topK > 0) { topCamera(dt, portrait, vTop, vLook); v1.lerp(vTop, G.topK); v2.lerp(vLook, G.topK); }
+  camPos.lerp(v1, damp(t < 1 || P.leap ? 14 : 9, dt));
+  const pivot = G.topK > 0 ? vHead : P.pos;   // (coming up, the camera is kept out of ice and rock from over the diver's head)
+  if (world.solids.dist(camPos.x, camPos.y, camPos.z) < 0.3 || underGround(camPos.x, camPos.y, camPos.z, 0.3)) camPos.lerpVectors(pivot, camPos, Math.max(0.16, viewClear(pivot, camPos, 0.36) - 0.03));
+  camera.position.copy(camPos);
   camera.lookAt(v2);
   // squeezed right up against the diver, the view is through the diver's eyes: a screen full of the back of a head helps nobody
   const camGap = camPos.distanceTo(P.pos);
@@ -671,16 +875,14 @@ function updateHud(dt) {
   hud.setAir(P.air / airMax, P.air, P.air < (P.outfit === 'snorkel' ? 6 : 30) && -P.pos.y >= TUNE.SURFACE_BAND);
   hud.setDepth(depth, WORLD.maxDepth);
   hud.setButtons({ charge: P.charging ? P.charge : 0, dashReady: true, bubbleReady: P.bubbleCd <= 0, canAct: canAct() });
-  const snorkelEdge = P.outfit === 'snorkel' ? smoothstep(TUNE.SNORKEL_SOFT + 1, TUNE.SNORKEL_MAX + 0.5, -P.pos.y) * 0.8 : 0;
   const airEdge = P.floatUp ? 0.9 : P.stunT > 0 ? 0.7 : 0;
-  G.vig = lerp(G.vig, Math.max(snorkelEdge, airEdge), damp(5, dt));
-  hud.setVignette(G.vig, airEdge > snorkelEdge);
+  G.vig = lerp(G.vig, airEdge, damp(5, dt));
+  hud.setVignette(G.vig, airEdge > 0);
   // the deep closes in: the edges of the view darken with the pressure
   hud.setPressure(smoothstep(20, 100, -P.pos.y));
   hud.setInk(P.inkT / TUNE.INK_BLIND);
   const zone = zoneAt(-P.pos.y);
   if (zone > G.zone) { G.zone = zone; hud.zone(ZONES[zone].name, ZONES[zone].at + ' m'); audio.zone(zone); }
-  if (story.needsScuba && P.outfit === 'snorkel') { G.nagT = (G.nagT || 0) - dt; if (G.nagT <= 0) { G.nagT = 12; hud.pulseOutfit(); hud.toast('This echo is deep <small>Swap to the Scuba Suit</small>'); } }
   if (!G.firstCatch) { G.hintT += dt; if (G.hintT > 14) hud.hideHint(); }
 
   // lock ring
@@ -794,46 +996,87 @@ function step(real) {
     updateCamera(real);
     camera.updateMatrixWorld();
     updateHud(real);
+    checkBrinewick();
     story.update(dt, P, camera);
     audio.setBlind(P.inkT / TUNE.INK_BLIND);
     audio.setDepth(-P.pos.y);
   }
   for (const vp of world.vents) if (Math.random() < 0.2 && vp.distanceToSquared(P.pos) < 1600) fx.bubbles(vp, 1, 0.16, 0.5);
+  airStops.update(real);
   G.lampK = lerp(G.lampK, P.lampOn && G.mode === 'play' ? 1 : 0, damp(4, real));
   lamp.pos.copy(P.pos).addScaledVector(P.head, 0.9); lamp.dir.copy(P.head); lamp.k = G.lampK;
   for (const sp of world.seeps) if (Math.random() < 0.03 && sp.distanceToSquared(P.pos) < 900) fx.bubbles(sp, 1, 0.1, 0.35);
   world.update(real, camera, renderer.domElement.height, lamp, G.mode === 'play' ? P : null, fx.ring);
+  topside.update(real, camera, G.mode === 'play' ? { x: P.pos.x, z: P.pos.z, k: G.surfK } : null);
 }
 
 // ---------- the map picker ----------
 // The map is chosen once, as the page loads (world.js): picking another saves the choice and loads the page again.
+// The Rime Coast is chapter two: its card stays locked until chapter one is finished in the save, and it opens the
+// moment that happens (save() calls refreshMaps), with no reload.
 function switchMap(id) {
   try { localStorage.setItem(MAP_KEY, id); } catch (_) { /* not saved: only this load changes */ }
   const url = new URL(location.href);
-  if (id === 'rime' && !G.chapterOne) url.searchParams.set('map', 'rime');   // (a preview through ?map=rime stays one)
-  else url.searchParams.delete('map');
+  url.searchParams.delete('map');   // (an old ?map= link means nothing now)
   location.replace(url.toString());
 }
-function setupMaps() {
-  const open = G.chapterOne || MAP_FROM_URL === 'rime';
-  document.body.classList.add('map-' + MAP_ID);
+function refreshMaps() {
   for (const c of document.querySelectorAll('.map-card')) {
-    const id = c.dataset.map, locked = id === 'rime' && !open;
+    const id = c.dataset.map, locked = id === 'rime' && !G.chapterOne;
     c.classList.toggle('sel', id === MAP_ID); c.classList.toggle('locked', locked);
     c.setAttribute('aria-pressed', String(id === MAP_ID));
     const sub = c.querySelector('.msub');
-    if (sub) sub.textContent = id === 'reef' ? 'Chapter one' : locked ? 'Finish chapter one to unlock' : 'Chapter two: coming soon';
+    if (sub) sub.textContent = id === 'reef' ? 'Chapter one' : locked ? 'Finish chapter one to unlock' : 'Chapter two';
+  }
+}
+function setupMaps() {
+  document.body.classList.add('map-' + MAP_ID);
+  refreshMaps();
+  for (const c of document.querySelectorAll('.map-card')) {
     c.addEventListener('click', () => {
-      if (locked) { c.classList.remove('nope'); void c.offsetWidth; c.classList.add('nope'); audio.start(); audio.miss?.(); return; }
+      const id = c.dataset.map;
+      if (id === 'rime' && !G.chapterOne) { c.classList.remove('nope'); void c.offsetWidth; c.classList.add('nope'); audio.start(); audio.miss?.(); return; }
       if (id !== MAP_ID) switchMap(id);
     });
   }
   if (MAP_ID === 'rime') document.querySelector('#title .lede').innerHTML = '<b>The Rime Coast.</b> A cold shore, a deep trench, and some pups who should know better.';
-  // the Rime Coast was picked, then the journal was started over: it is locked again, so back to the reef
-  if (MAP_ID === 'rime' && !MAP_FROM_URL && !G.chapterOne) {
-    try { localStorage.setItem(MAP_KEY, 'reef'); if (localStorage.getItem(MAP_KEY) === 'reef') location.reload(); } catch (_) { /* stay */ }
-  }
+  // the Rime Coast was picked, then the journal was started over: world.js opened the reef instead; remember that
+  try { if (MAP_ID === 'reef' && localStorage.getItem(MAP_KEY) === 'rime') localStorage.setItem(MAP_KEY, 'reef'); } catch (_) { /* stay */ }
+  // chapter one finished in another tab: open the card here too
+  addEventListener('storage', (e) => {
+    if (e.key !== SAVE_KEY) return;
+    let one = false;
+    try { const s = JSON.parse(e.newValue || 'null'); one = !!s && typeof s === 'object' && chapterOneDone(s.story); } catch (_) { /* unreadable: leave it */ return; }
+    if (one !== !!G.chapterOne) { G.chapterOne = one; refreshMaps(); }
+  });
 }
+
+// ---------- Old Brinewick: the end of chapter one ----------
+// With the shard found, coming back to the Berg (the home floes round the start, near the surface) brings up
+// Old Brinewick's card. He reads the shard; "Dive the Rime Coast" goes there (the map is built as the page loads,
+// so that is a clean reload into the Rime Coast's title screen); "Later" just closes it. Chapter two is open
+// either way: finishing chapter one saved that already.
+const BERG = { x: 0, z: 8, r: 26, depth: 10 };   // the home floes: the big one at (0, 0), the start at (0, 16)
+const brine = { el: document.getElementById('brinewick'), armed: false, open: false };
+const atBerg = (p, extra = 0) => Math.hypot(p.x - BERG.x, p.z - BERG.z) < BERG.r + extra && -p.y < BERG.depth + extra;
+function showBrinewick(on) {
+  if (!brine.el || brine.open === on) return;
+  brine.open = on;
+  brine.el.classList.toggle('hidden', !on);
+  G.paused = on; input.state.enabled = !on;
+  if (on) { input.reset(); P.charging = false; P.charge = 0; audio.ghost?.(); saved.brinewick = saved.brinewick || 'met'; save(); }
+}
+function checkBrinewick() {
+  if (MAP_ID !== 'reef' || !story.done || brine.open) return;
+  if (!atBerg(P.pos, 12)) { brine.armed = true; return; }   // away from the Berg: the next time back, he is there
+  if (brine.armed && atBerg(P.pos) && !G.paused && !G.journal && document.getElementById('ending').classList.contains('hidden')) { brine.armed = false; showBrinewick(true); }
+}
+document.getElementById('brine-go')?.addEventListener('click', () => {
+  saved.brinewick = 'went'; save();
+  if (!G.chapterOne) return;   // (cannot happen: the story is done and saved)
+  switchMap('rime');
+});
+document.getElementById('brine-later')?.addEventListener('click', () => { saved.brinewick = saved.brinewick === 'went' ? 'went' : 'later'; save(); showBrinewick(false); });
 
 // ---------- menus ----------
 function pickOutfit(name) {
@@ -921,4 +1164,5 @@ setupMaps();
 requestAnimationFrame(frame);
 
 // For tests and tuning from the console.
-window.__dive = { story, P, G, TUNE, fish, fx, hud, portraits, audio, input, world, camera, renderer, scene, step, startDive, setOutfit, SPECIES, ALL_SPECIES, fmtGrams, save, mapId: MAP_ID };
+window.__dive = { story, P, G, TUNE, fish, fx, hud, portraits, audio, input, world, camera, renderer, scene, step, startDive, setOutfit, SPECIES, ALL_SPECIES, fmtGrams, save, mapId: MAP_ID, showBrinewick, BERG, airStops,
+  topside, surface: { at: surfaceNow, onStill: onSurfaceStill }, tryLeap, leapClear };

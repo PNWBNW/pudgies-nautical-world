@@ -4,15 +4,22 @@ import * as THREE from '../vendor/three.module.min.js';
 import { clamp, lerp, damp, smoothstep, fbm2, noise2, mulberry32, mergeColored, addCaustics, CAUSTIC_GLSL } from './util.js';
 import { makeMass, meshMass, createSolids, gradient, noise3 } from './solid.js';
 import { buildCave, caveDefs, meshCave, castToWall } from './cave.js';
+import { dressMaze } from './maze.js';
 import { createReef, createShells, forestAt, meadowAt, gardenAt, rubbleAt } from './reef.js';
 import { RIME_WORLD, RIME_ZONES, RIME_SHEET, rimeFloorDepth, rimeWaterColor, createRimeWorld } from './rime.js';
 
-// Which sea this page shows, decided once as it loads: ?map=reef|rime in the address first, else the one picked on the
-// title screen last time (saved under MAP_KEY), else the reef. Everything below is that map's: the reef's code is as it was.
+// Which sea this page shows, decided once as it loads: the one picked on the title screen last time (saved under
+// MAP_KEY), else the reef. The Rime Coast is chapter two: it opens only once chapter one is finished in the save
+// (SAVE_KEY), and nothing in the address can open it. Everything below is that map's: the reef's code is as it was.
 export const MAP_KEY = 'deep-breath-map';
+export const SAVE_KEY = 'deep-breath-v1';
 export const MAPS = ['reef', 'rime'];
-export const MAP_FROM_URL = (() => { try { const m = new URLSearchParams(location.search).get('map'); return MAPS.includes(m) ? m : null; } catch (_) { return null; } })();
-export const MAP_ID = MAP_FROM_URL || (() => { try { const m = localStorage.getItem(MAP_KEY); return MAPS.includes(m) ? m : 'reef'; } catch (_) { return 'reef'; } })();
+// Chapter one is finished (the reef's story saved as done): the Rime Coast is open.
+export const chapterOneDone = (st) => !!st && typeof st === 'object' && (st.done === true || (Number.isInteger(st.step) && st.step >= 5));
+export const savedChapterOne = () => { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return !!s && typeof s === 'object' && chapterOneDone(s.story); } catch (_) { return false; } };
+export const MAP_ID = (() => {
+  try { const m = localStorage.getItem(MAP_KEY); return m === 'rime' ? (savedChapterOne() ? 'rime' : 'reef') : 'reef'; } catch (_) { return 'reef'; }
+})();
 const RIME = MAP_ID === 'rime';
 
 export const WORLD = RIME ? RIME_WORLD : {
@@ -313,6 +320,7 @@ export function createWorld(scene) {
   const GLOW_TINTS = ['#59f2ff', '#8dffb0', '#ff7de9', '#b28dff', '#ffe27a'];
   const systems = caveDefs().map((def) => solids.add(buildCave(def, floorDepth)));
   const caveLights = [];   // { x, y, z, r, g, b, k }: what glows inside, baked onto the walls around it
+  let mazeArt = null;      // the Knotted Halls' landmarks (js/maze.js): placed here, drawn further down
   const ROOM_TINT = { glow: '#3fd6a6', crystal: '#8a7bff', vent: '#ff9a6a', hoard: '#d9a8ff', pool: '#8fe8ff', nook: '#ffd27a' };
   {
     const cr = mulberry32(5150), dir = new THREE.Vector3(), hit = new THREE.Vector3(), nrm = new THREE.Vector3();
@@ -344,7 +352,7 @@ export function createWorld(scene) {
         const c = room.pos, tints = ROOM_GLOW[room.kind], deep = -c.y > 70;
         const f = onWall(c, 0.05, -1, 0.05);
         entry.rooms[ri].floor = f ? f.pos.clone() : c.clone();
-        for (let i = 0, tries = 0, want = room.kind === 'crystal' ? 34 : room.kind === 'hoard' ? 10 : 6; i < want && tries < 200; tries++) {
+        for (let i = 0, tries = 0, want = room.crystals ?? (room.kind === 'crystal' ? 34 : room.kind === 'hoard' ? 10 : 6); i < want && tries < 200; tries++) {
           const a = cr() * 6.283, w = onWall(c, Math.cos(a), cr() * 1.7 - 0.75, Math.sin(a), room.radius + 6);
           if (!w || w.pos.distanceTo(c) > room.radius + 5) continue;
           const col = new THREE.Color(tints[(cr() * tints.length) | 0]), size = (room.kind === 'crystal' ? 0.9 : 0.6) + cr() * 1.3;
@@ -352,7 +360,7 @@ export function createWorld(scene) {
           light(w.pos.clone().addScaledVector(w.nrm, 0.5), col, size * 1.2);
           i++;
         }
-        for (let i = 0, want = room.kind === 'glow' ? 46 : room.kind === 'vent' ? 12 : room.kind === 'pool' ? 0 : 6; i < want; i++) {
+        for (let i = 0, want = room.plants ?? (room.kind === 'glow' ? 46 : room.kind === 'vent' ? 12 : room.kind === 'pool' ? 0 : 6); i < want; i++) {
           const w = onFloor(room, 0.9);
           if (!w) continue;
           const col = new THREE.Color(GLOW_TINTS[(cr() * GLOW_TINTS.length) | 0]), size = 0.6 + cr() * 1.2;
@@ -379,6 +387,8 @@ export function createWorld(scene) {
       }
       for (const p of m.pockets) for (let k = 0; k < 6; k++) light(new THREE.Vector3(p.pos.x + Math.cos(k) * p.r * 0.6, p.y - 0.6, p.pos.z + Math.sin(k) * p.r * 0.6), new THREE.Color('#9fe8ff'), 2.2);
     }
+    const maze = systems.find((m) => m.name === 'Knotted Halls');
+    if (maze) mazeArt = { m: maze, ...dressMaze(maze, light) };
   }
   const caveAir = (x, y, z, margin = 0) => { for (const m of systems) if (m.inAir(x, y, z, margin)) return m; return null; };
   // ledges that stand out from the face of the wall: a flat top to rest things on, an overhang beneath
@@ -428,7 +438,7 @@ export function createWorld(scene) {
   }
   fgeo.setAttribute('color', new THREE.BufferAttribute(fcol, 3));
   // where a cave breaks out through the ground, the ground itself is not drawn (the cave's own rock rings the opening)
-  const holes = systems.flatMap((m) => m.mouths).slice(0, 4);
+  const holes = systems.flatMap((m) => m.mouths).slice(0, 6);
   function makeFloorMat(holed) {
     const mat = addCaustics(new THREE.MeshLambertMaterial({ vertexColors: true }), time, 0.75), caustics = mat.onBeforeCompile;
     mat.onBeforeCompile = (shader) => {
@@ -782,10 +792,10 @@ export function createWorld(scene) {
     });
     poolMat.uniforms.uTime = time;
     for (const m of systems) for (const p of m.pockets) {
-      const mesh = new THREE.Mesh(new THREE.CircleGeometry(p.r + 4, 28).rotateX(Math.PI / 2), poolMat);
+      const mesh = new THREE.Mesh(new THREE.CircleGeometry(p.disc, 28).rotateX(Math.PI / 2), poolMat);
       mesh.position.set(p.pos.x, p.y, p.pos.z);
       group.add(mesh);
-      chunks.push({ mesh, x: p.pos.x, y: p.y, z: p.pos.z, r: p.r + 4, big: true, max: 75, cave: m, inside: true });
+      chunks.push({ mesh, x: p.pos.x, y: p.y, z: p.pos.z, r: p.disc, big: true, max: 75, cave: m, inside: true });
     }
   }
 
@@ -973,6 +983,18 @@ export function createWorld(scene) {
     }
   });
   for (const ch of moteChunks) { ch.max = 60; ch.cave = 'any'; ch.inside = true; }
+  // the Knotted Halls' landmarks: an anchor, stone faces, the shard's dais, a keepsake in each dead end (js/maze.js)
+  if (mazeArt) {
+    const stoneMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    stoneMat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.3;'); };
+    stoneMat.customProgramCacheKey = () => 'maze-stone';
+    for (const [geo, mat] of [[mazeArt.solid, stoneMat], [mazeArt.glow, glowFog(new THREE.MeshBasicMaterial({ vertexColors: true }), 'maze')]]) {
+      if (!geo) continue;
+      const mesh = new THREE.Mesh(geo, mat), sp = geo.boundingSphere;
+      mesh.name = 'maze landmarks'; group.add(mesh);
+      chunks.push({ mesh, x: sp.center.x, y: sp.center.y, z: sp.center.z, r: sp.radius, big: true, max: 75, cave: mazeArt.m, inside: true });
+    }
+  }
 
   // ---------- the living reef (js/reef.js) and the pearl shells ----------
   const reef = createReef({ group, time, floorDepth, solids, colliders, vents, gradient });
@@ -1246,7 +1268,8 @@ export function createWorld(scene) {
 
   return {
     mapId: 'reef', landmarks: { spawn: { x: 0, y: -0.6, z: 16, yaw: 0 } },
-    update, time, kelpSpots, colliders, vents, group, caves, solids, reef, systems,
+    underside: { surface, dome },   // (js/surface.js hides these while the camera is above the water)
+    update, time, kelpSpots, colliders, vents, group, caves, solids, reef, systems, mazeSpots: mazeArt ? mazeArt.spots : [],
     shells: shellSys.list, shellSystem: shellSys, forests: reef.forests, habitats: reef.habitats, seeps: reef.seeps,
     kelpAround: (p) => reef.kelpAround(p),
     // the cave system whose water `p` is in, if any (margin > 0 reaches a little into the rock)

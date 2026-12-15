@@ -3,6 +3,8 @@
 import * as THREE from '../vendor/three.module.min.js';
 
 const TAU = Math.PI * 2;
+const lerpN = (a, b, t) => a + (b - a) * t;
+const lerpRot = (r, x, y, z, t) => r.set(lerpN(r.x, x, t), lerpN(r.y, y, t), lerpN(r.z, z, t));
 
 // ---------- geometry helpers ----------
 
@@ -158,6 +160,7 @@ vec2 pgMask(vec3 p, vec3 n) {
 
 export function createPenguin() {
   const root = new THREE.Group();      // world position + heading
+  const necked = [];                   // the meshes that bend at the neck (see NECK below)
   const body = new THREE.Group();      // bank / wobble / squash
   root.add(body);
 
@@ -342,6 +345,55 @@ export function createPenguin() {
   const fins = [];
   for (const f of feet) fins.push(add(finGeo, finMat, null, null, null, f.pivot));
 
+  // ---------- the neck: bent forward when the penguin floats upright at the surface ----------
+  // One morph target per mesh: everything from the shoulders up bends round toward the belly, so a penguin standing
+  // upright in the water looks ahead instead of at the sky. The flippers and feet (on their own pivots) stay as they are.
+  // Body space: the bend runs from z = NECK.z0 to z = NECK.z1 about a line near the throat (y = NECK.yc), by NECK.angle.
+  const NECK = { z0: 0.16, z1: 0.56, yc: -0.22, angle: 1.3 };
+  {
+    const N = 64, spine = [];   // the bent spine: [y, z, angle] at evenly spaced z from z0 to z1
+    let sy = NECK.yc, sz = NECK.z0;
+    const ang = (z) => NECK.angle * sstep(NECK.z0, NECK.z1, z);
+    for (let i = 0; i <= N; i++) {
+      const z = NECK.z0 + (NECK.z1 - NECK.z0) * (i / N), a = ang(z);
+      spine.push([sy, sz, a]);
+      const dz = (NECK.z1 - NECK.z0) / N, am = ang(z + dz * 0.5);
+      sy -= Math.sin(am) * dz; sz += Math.cos(am) * dz;
+    }
+    const bend = (v, n) => {
+      if (v.z <= NECK.z0) return;
+      let cy, cz, a, along = 0;
+      if (v.z >= NECK.z1) { [cy, cz, a] = spine[N]; along = v.z - NECK.z1; }
+      else { const f = ((v.z - NECK.z0) / (NECK.z1 - NECK.z0)) * N, i = Math.min(N - 1, Math.floor(f)), t = f - i; cy = lerpN(spine[i][0], spine[i + 1][0], t); cz = lerpN(spine[i][1], spine[i + 1][1], t); a = lerpN(spine[i][2], spine[i + 1][2], t); }
+      const c = Math.cos(a), s = Math.sin(a), dy = v.y - NECK.yc;
+      v.set(v.x, cy - s * along + c * dy, cz + c * along + s * dy);
+      if (n) { const ny = n.y, nz = n.z; n.set(n.x, c * ny - s * nz, s * ny + c * nz); }
+    };
+    root.updateMatrixWorld(true);
+    const skip = new Set([...flippers.map((f) => f.pivot), ...feet.map((f) => f.pivot)]);
+    const inv = new THREE.Matrix4(), nm = new THREE.Matrix3(), nmInv = new THREE.Matrix3(), v = new THREE.Vector3(), n = new THREE.Vector3();
+    body.traverse((o) => {
+      if (!o.isMesh) return;
+      for (let q = o.parent; q; q = q.parent) if (skip.has(q)) return;
+      const g = o.geometry = o.geometry.clone();   // (spheres and the like are shared between meshes: each gets its own copy)
+      const P = g.attributes.position, Nn = g.attributes.normal;
+      const M = o.matrixWorld; inv.copy(M).invert(); nm.getNormalMatrix(M); nmInv.getNormalMatrix(inv);
+      const mp = new Float32Array(P.count * 3), mn = Nn ? new Float32Array(P.count * 3) : null;
+      for (let i = 0; i < P.count; i++) {
+        v.fromBufferAttribute(P, i).applyMatrix4(M);
+        if (Nn) n.fromBufferAttribute(Nn, i).applyMatrix3(nm).normalize();
+        bend(v, Nn ? n : null);
+        v.applyMatrix4(inv); mp[i * 3] = v.x; mp[i * 3 + 1] = v.y; mp[i * 3 + 2] = v.z;
+        if (Nn) { n.applyMatrix3(nmInv).normalize(); mn[i * 3] = n.x; mn[i * 3 + 1] = n.y; mn[i * 3 + 2] = n.z; }
+      }
+      g.morphAttributes.position = [new THREE.Float32BufferAttribute(mp, 3)];
+      if (Nn) g.morphAttributes.normal = [new THREE.Float32BufferAttribute(mn, 3)];
+      o.updateMorphTargets();
+      o.morphTargetInfluences[0] = 0;
+      necked.push(o);
+    });
+  }
+
   // headlamp light (only lit when deep in scuba)
   // a gentle fall-off with distance: it reaches as far as it ever did, without whiting out a wall right in front of it
   const lamp = new THREE.SpotLight(0xfff2c2, 0, 34, 0.55, 0.7, 0.35);
@@ -372,7 +424,10 @@ export function createPenguin() {
   let flap = 0, shake = 0, pop = 0, lampK = 0;
   // speed in m/s, turn = signed yaw rate, charge 0..1
   let stunK = 0, stunPh = 0;
-  function update(dt, { speed = 0, turn = 0, dashing = false, charge = 0, lampOn = false, stunned = false, lampPower = 1 }) {
+  // tread 0..1: upright at the surface, treading water (neck bent, flippers sculling, feet kicking below);
+  // leap 0..1: in the air on a leap (flippers swept back tight, feet together)
+  let neckK = 0, treadPh = 0;
+  function update(dt, { speed = 0, turn = 0, dashing = false, charge = 0, lampOn = false, stunned = false, lampPower = 1, tread = 0, leap = 0 }) {
     stunK += ((stunned ? 1 : 0) - stunK) * Math.min(1, dt * 6); stunPh += dt;
     const rate = dashing ? 20 : 3.5 + Math.min(speed, 8) * 1.15;
     flap += dt * rate;
@@ -390,6 +445,23 @@ export function createPenguin() {
     body.rotation.z += stunK * Math.sin(stunPh * 3.1) * 0.9 * Math.min(1, dt * 6);
     body.rotation.y += stunK * Math.sin(stunPh * 9) * 0.25;
     if (stunK > 0.05) for (const f of flippers) f.pivot.rotation.z = (Math.sin(stunPh * 14 + f.s) * 0.5 + 0.6) * f.s * stunK + f.pivot.rotation.z * (1 - stunK);
+    // treading water: the flippers scull out at the sides, the feet kick in turn, no banking
+    treadPh += dt * (3.2 + Math.min(speed, 6) * 0.5);
+    if (tread > 0.001) {
+      for (const f of flippers) {
+        const sw = Math.sin(treadPh + (f.s > 0 ? 0 : Math.PI)) * 0.55;
+        lerpRot(f.pivot.rotation, 0.25 * Math.sin(treadPh * 2 + f.s), (0.05 + sw) * -f.s, 0.42 * f.s, tread);
+      }
+      for (const f of feet) f.pivot.rotation.x = lerpN(f.pivot.rotation.x, Math.sin(treadPh * 1.3 + (f.s > 0 ? 0 : Math.PI)) * 0.75 - 0.25, tread);
+      body.rotation.z *= 1 - tread;
+      body.rotation.x = lerpN(body.rotation.x, Math.sin(treadPh * 0.5) * 0.04, tread);
+    }
+    if (leap > 0.001) {
+      for (const f of flippers) lerpRot(f.pivot.rotation, 0, 1.0 * -f.s, -0.35 * f.s, leap);
+      for (const f of feet) f.pivot.rotation.x = lerpN(f.pivot.rotation.x, 0.15, leap);
+    }
+    neckK += (tread - neckK) * Math.min(1, dt * 7);
+    if (Math.abs(necked[0].morphTargetInfluences[0] - neckK) > 1e-4) for (const m of necked) m.morphTargetInfluences[0] = neckK;
     shake = Math.max(0, shake - dt);
     pop = Math.max(0, pop - dt * 3.2);
     const sz = dashing ? 1.16 : 1 - charge * 0.16;
@@ -408,6 +480,7 @@ export function createPenguin() {
     get outfit() { return outfit; },
     update,
     headShake() { shake = 0.7; },
+    get neck() { return neckK; },
     gulp() { pop = 1; },
   };
 }

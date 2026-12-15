@@ -7,7 +7,8 @@ import { createPenguin } from './penguin.js';
 const ECHO_POINTS = 200;
 const SEE = 16;   // metres at which a hidden echo starts to show
 
-// Five echoes, each a riddle: nothing on screen points at them. `deep` ones need the scuba suit.
+// Five echoes, each a riddle: nothing on screen points at them. All of them can be reached on the snorkel: the deep ones
+// a breath at a time, from air vent to bubble spring (js/airstops.js); the scuba suit just makes it easy.
 const STEPS = [
   { title: 'A flicker in the shallows', goal: 'Search under the ice',
     intro: 'They tell of PNW.X, the Shardbearer, who swam alone into the deep and carried a Merkle Memory Shard out of this forest. Myth, or real? His first echo hides in the shadow under the ice: a floe, or one of the wide ice flats further out. Look for a gold glint. Lost? Tap ? and watch which way his ghost swims.',
@@ -15,15 +16,21 @@ const STEPS = [
   { title: "The Lantern's secret", goal: 'One Lantern Skip glints gold',
     intro: 'A Lantern Skip swallowed the next echo. Swim straight out from where you dived in, to where the sand starts to fall away about ten metres down. One Lantern Skip there trails gold sparks. DASH to catch it.',
     found: 'He was swift. The lantern fish lit his way, and could not keep up.' },
-  { title: 'A whisper in the kelp', goal: 'Find the humming kelp', deep: true,
+  { title: 'A whisper in the kelp', goal: 'Find the humming kelp',
     intro: 'Something hums in one of the kelp forests, down in the twilight where the water turns deep blue, twenty to thirty metres. Gold motes rise from the right stand. A BUBBLE ring will shake the echo loose.',
     found: 'He swam until the pressure hummed in his ears.' },
-  { title: 'Halls of stone', goal: 'Explore the caverns under the reef', deep: true,
+  { title: 'Halls of stone', goal: 'Explore the caverns under the reef',
     intro: 'He went under the reef itself. Turn your back on the canyon and cross to the far edge, where the reef wall drops into the dark. Forty metres down, gold lantern plants ring a cave mouth: the Maw. The echo lies deep inside, {room}. Gold specks on the walls lead back to air.',
     found: 'Where the light gave out he went on by touch, through halls of stone that glowed for no one.' },
-  { title: 'What the jellyfish guard', goal: 'Find what stands on the trench floor', deep: true,
-    intro: 'The echoes agree: something old stands on the floor of the trench, a hundred metres down, where the canyon ends and the jellyfish gather thickest. Follow the canyon down, fill your tank at a vent on the way, and mind the tentacles.',
-    found: 'And there it was, under jellyfish drifting like cathedrals: a shard, glowing in the midnight blue.' },
+  { title: 'The knotted halls', goal: 'Find the throat in the stone',
+    intro: 'The last echo is the shard itself, and he never left it in the trench. The old rhyme goes: "Swim out the way the canyon runs and keep it at your left flipper. Where the high sand stops climbing, the stone has a throat, ringed with gold, a quarter of the way down to the trench floor. Below, the halls tie themselves in knots, and three of them run out to nothing. Breathe where the bubbles rise, as he did." His old way up from the ruins on the trench floor is open still, for the bold.',
+    // one more line for each time his ghost is called on this echo (three in all)
+    hints: [
+      'He turns off the canyon onto the high sand beside it. Look down for gold lanterns round a dark hole.',
+      'Inside, he swims from one bubbling spring to the next, and never stops to wonder at the dead ends.',
+      'Past the hall where faces are carved in the walls, he swims toward a violet glow: the shard lights its own hall.',
+    ],
+    found: 'And there it was, at the heart of the knotted halls: a shard, glowing violet in the dark, where he had left it.' },
 ];
 // where in the caverns the fourth echo may lie, and how its riddle puts it
 const CAVE_ROOMS = [
@@ -309,7 +316,16 @@ export function createStory(scene, world, fish, fx, audio, hud, hooks) {
 
   // the shard: a jagged piece of dark crystal standing over the pedestal, a whole chapter cut into its faces
   const shard = new THREE.Group(); shard.name = 'shard';
-  const SHARD_AT = new THREE.Vector3(RX, RY + 3.7, RZ);
+  // it rests in the deepest hall of the Knotted Halls (js/cave.js), 47 m down: in from the throat on the high sand, or up
+  // the old back way from the ruins. (Without that cave, over the ruins' pedestal as it once was.)
+  const RUINS_AT = new THREE.Vector3(RX, RY + 3.7, RZ);
+  const maze = (world.systems || []).find((m) => m.name === 'Knotted Halls'), mazeHall = maze && maze.rooms.find((r) => r.node === maze.named.SH);
+  const SHARD_AT = RUINS_AT.clone();
+  if (mazeHall) {   // over the middle of the hall's floor (and its dais, js/maze.js), two metres up
+    let fy = mazeHall.pos.y;
+    while (fy > mazeHall.pos.y - 12 && maze.airDist(mazeHall.pos.x, fy - 0.1, mazeHall.pos.z) < 0) fy -= 0.1;
+    SHARD_AT.set(mazeHall.pos.x, Math.min(mazeHall.pos.y, fy + 3), mazeHall.pos.z);
+  }
   const scriptMat = new THREE.MeshBasicMaterial({ map: scriptTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide });
   {
     const outline = new THREE.Shape(SHARD.map(([x, y]) => new THREE.Vector2(x * SHARD_W, (y - 0.5) * SHARD_H)));
@@ -503,13 +519,13 @@ export function createStory(scene, world, fish, fx, audio, hud, hooks) {
     if (done) say('Take the shard to Old Brinewick', 'Old Brinewick, back at the Berg, might know how to read it. And maybe where you should dive next.');
     else if (active && STEPS[step]) {
       introT = 0;
-      const showed = replay(hooks.player);
-      say(`Echo ${step + 1} of ${STEPS.length}: ${STEPS[step].title}`, riddle() + (ghost.on && !showed ? '' : hintLine(hintsLeft())));
+      const showed = replay(hooks.player), extra = STEPS[step].hints && hintStep === step && hintsUsed > 0 ? ' ' + STEPS[step].hints[Math.min(hintsUsed, 3) - 1] : '';
+      say(`Echo ${step + 1} of ${STEPS.length}: ${STEPS[step].title}`, riddle() + extra + (ghost.on && !showed ? '' : hintLine(hintsLeft())));
     }
   });
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
   function showQuest() {
-    if (done) { el.quest.innerHTML = '<b>Chapter one unlocked</b> &middot; take the shard to Old Brinewick'; return; }
+    if (done) { el.quest.innerHTML = '<b>Chapter two unlocked</b> &middot; take the shard to Old Brinewick'; return; }
     el.quest.innerHTML = `<b>Echo ${step + 1} of ${STEPS.length}</b> &middot; ${STEPS[step].goal}`;
   }
 
@@ -567,7 +583,10 @@ export function createStory(scene, world, fish, fx, audio, hud, hooks) {
       }
       echo.position.copy(target); echo.visible = true;
     }
-    if (step === 4) { target.copy(SHARD_AT); where = 'the ruins'; }
+    if (step === 4) {
+      target.copy(SHARD_AT); where = mazeHall ? mazeHall.name : 'the ruins';
+      if (mazeHall) { targetMass = maze; targetNode = mazeHall.node; }
+    }
     if (quiet) introT = 7.2; else if (s.intro && step > 0) say(s.title, riddle());
     showQuest();
   }
@@ -616,10 +635,10 @@ export function createStory(scene, world, fish, fx, audio, hud, hooks) {
     get target() { return target; },
     get where() { return where; },                      // for tests: the place the current echo was put
     get ghost() { return ghost; },
-    get ruins() { return SHARD_AT; },
+    get ruins() { return RUINS_AT; },                   // over the ruins' pedestal on the trench floor (the back way in)
+    get shardAt() { return SHARD_AT; },
     guide, replay,
     steps: STEPS.length,
-    get needsScuba() { return active && !done && !!STEPS[step].deep; },
     load(s) { if (s && Number.isInteger(s.step)) { step = clamp(s.step, 0, STEPS.length); hintStep = step; hintsUsed = clamp(s.hints | 0, 0, HINTS); done = step >= STEPS.length || !!s.done; if (done) step = STEPS.length - 1; } },
     saveState() { return { step: done ? STEPS.length : step, done, hints: hintStep === step ? hintsUsed : 0 }; },
     get hintsLeft() { return hintsLeft(); },

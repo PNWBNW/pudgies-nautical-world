@@ -111,6 +111,10 @@ export function createAudio() {
     gurgle() { for (let i = 0; i < 4; i++) tone({ freq: 180 + Math.random() * 160, to: 420 + Math.random() * 200, dur: 0.09, type: 'sine', vol: 0.12, delay: i * 0.07 }); },
     lowAir() { tone({ freq: 520, dur: 0.09, type: 'square', vol: 0.05 }); tone({ freq: 520, dur: 0.09, type: 'square', vol: 0.05, delay: 0.16 }); },
     breath() { noise({ dur: 0.45, vol: 0.12, from: 500, to: 2200 }); },
+    // into a vent's bubbles or a spring's column: a deep breath and a run of rising bubble pops
+    refill() { noise({ dur: 0.5, vol: 0.13, from: 400, to: 2400 }); [0, 1, 2, 3].forEach((i) => tone({ freq: 300 + i * 140, to: 700 + i * 220, dur: 0.1, type: 'sine', vol: 0.1, delay: 0.08 + i * 0.07 })); },
+    // and full again: two bright notes
+    full() { tone({ freq: 1046.5, dur: 0.16, type: 'sine', vol: 0.1 }); tone({ freq: 1568, dur: 0.24, type: 'sine', vol: 0.09, delay: 0.09 }); },
     splash() { noise({ dur: 0.5, vol: 0.22, from: 3000, to: 500 }); },
     swap() { tone({ freq: 440, to: 660, dur: 0.12, type: 'triangle', vol: 0.12 }); tone({ freq: 660, to: 880, dur: 0.14, type: 'triangle', vol: 0.12, delay: 0.1 }); },
     // a pearl shell: two glassy notes, a third for a big one

@@ -7,13 +7,16 @@ import { noise3 } from './solid.js';
 import { mulberry32 } from './util.js';
 
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
-const CORE = 1.05;     // every passage is at least this wide around its centre line, whatever the lumps do
+const CORE_MIN = 1.05;     // every passage is at least this wide around its centre line, whatever the lumps do
 const K_AIR = 1.3, GRID = 6;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // def: { name, nodes: [[id, x, y, z, r]], passages: [[id | [x, y, z, r], ...]], rooms: [{ name, kind, node, radii, blobs?, columns?, spikes? }],
 //        mouths: [{ name, node, kind: 'wall' | 'hole' }], pockets: [{ name, node, level, r }] }
 export function buildCave(def, floorDepth) {
+  // def.core: every passage of this system is at least this wide round its centre line (the maze keeps its tunnels roomy);
+  // def.lumps: how lumpy its walls are (1 = the old systems')
+  const CORE = def.core ?? CORE_MIN, LUMPS = def.lumps ?? 1;
   const nodes = [], named = {}, air = [], rocks = [], portal = [];
   const addNode = (p, r, name) => { const n = { i: nodes.length, p, r, links: [], name: name || null, cost: Infinity, next: null }; nodes.push(n); if (name) named[name] = n; return n; };
   const link = (a, b) => { if (!a.links.includes(b)) { a.links.push(b); b.links.push(a); } };
@@ -53,7 +56,7 @@ export function buildCave(def, floorDepth) {
     const c = named[room.node].p, [rx, ry, rz] = room.radii;
     air.push(['e', c.x, c.y, c.z, rx, ry, rz]);
     for (const [dx, dy, dz, r] of room.blobs || []) air.push(['s', c.x + dx, c.y + dy, c.z + dz, r]);
-    const made = { name: room.name, kind: room.kind, pos: c.clone(), radii: room.radii, radius: Math.max(rx, rz), node: named[room.node] };
+    const made = { name: room.name, kind: room.kind, pos: c.clone(), radii: room.radii, radius: Math.max(rx, rz), node: named[room.node], crystals: room.crystals, plants: room.plants };
     rooms.push(made);
     // columns from floor to roof, away from the ways through
     for (let i = 0, tries = 0; i < (room.columns || 0) && tries < 200; tries++) {
@@ -150,7 +153,7 @@ export function buildCave(def, floorDepth) {
     // lumps: big slow ones and small quick ones, calmed where a passage meets the open sea so its mouth is a clean ring
     let calm = 1;
     for (let i = 0; i < mouths.length; i++) { const q = mouths[i].at, dm = Math.hypot(x - q.x, y - q.y, z - q.z); if (dm < 13) calm = Math.min(calm, Math.max(0, (dm - 4.5) / 8.5)); }
-    a += (noise3(x * 0.15, y * 0.15, z * 0.15) - 0.5) * 2.1 * calm + (noise3(x * 0.52 + 9, y * 0.52, z * 0.52 - 4) - 0.5) * 0.75 * (0.35 + 0.65 * calm);
+    a += ((noise3(x * 0.15, y * 0.15, z * 0.15) - 0.5) * 2.1 * calm + (noise3(x * 0.52 + 9, y * 0.52, z * 0.52 - 4) - 0.5) * 0.75 * (0.35 + 0.65 * calm)) * LUMPS;
     const rl = rockGrid.get(key);
     if (rl) {
       let r = 1e9;
@@ -200,7 +203,7 @@ export function buildCave(def, floorDepth) {
     const c = named[p.node], top = addNode(V(c.p.x, p.level - 0.45, c.p.z), 2);
     link(c, top); segs.push([c, top]);
     top.cost = 0; top.goal = 'pocket';
-    pockets.push({ name: p.name, pos: V(c.p.x, p.level, c.p.z), y: p.level, r: p.r, node: top });
+    pockets.push({ name: p.name, pos: V(c.p.x, p.level, c.p.z), y: p.level, r: p.r, disc: p.disc ?? p.r + 4, node: top });
   }
   for (const m of mouths) { m.node.cost = m.depth * 0.5; m.node.goal = 'exit'; }
   // each junction and bend learns which neighbour is nearer to air
@@ -405,5 +408,45 @@ export function caveDefs() {
     ],
     mouths: [{ name: 'Warren Mouth', node: 'W0', kind: 'wall' }, { name: 'The Sink', node: 'S2', kind: 'hole' }],
     pockets: [],
+  }, {
+    // The Knotted Halls: the last echo's maze, under the high ground beside the canyon. In from the top through a round
+    // throat 24 m down; tunnels that fork, loop back and run out in nooks; the shard in the deepest hall, 47 m down. An
+    // old back way runs on down under the slope and breaks out by the ruins on the trench floor, 97 m down.
+    // Laid out in plain x, y, z. Every tunnel is roomy (core: 1.8 m round its centre line at the least) and calm-walled.
+    name: 'Knotted Halls', seed: 4519, core: 1.8, lumps: 0.6,
+    nodes: [
+      ['E', -35, -20.5, 79, 2.6], ['AH', -37, -34.5, 89.5, 2.6], ['J1', -35.5, -38, 99, 2.3], ['HF', -42, -41, 107.5, 2.6],
+      ['M1', -37.5, -44.5, 114, 2.3], ['SH', -30.5, -46.5, 116.5, 2.6], ['L1', -27, -37, 95, 2.2], ['J3', -29, -42.5, 108, 2.3],
+      ['D1', -53, -38.5, 96, 2.2], ['D2', -51.5, -40.5, 103.5, 2.2], ['D3', -43, -47.5, 120, 2.2],
+      ['BH', -30, -76, 150, 2.6], ['X', -3, -97.5, 193, 2.8],
+    ],
+    passages: [
+      ['E', [-35.5, -28, 80.5, 2.4], 'AH'],                                   // the throat: straight down into the first hall
+      ['AH', [-36.5, -36, 94, 2.3], 'J1'],                                    // on, the way the bubbles go
+      ['AH', [-45, -36.5, 92, 2.2], [-49.5, -38, 94.5, 2.2], 'D1'],          // west: a nook with nothing in it but a shell
+      ['AH', [-31, -35.5, 91, 2.2], 'L1'],                                    // east, round the long way...
+      ['L1', [-26.5, -39.5, 101.5, 2.2], 'J3'],                               // ...down past the bubbling bend...
+      ['J1', [-32, -40.5, 104, 2.2], 'J3'],                                   // (a short cut across: the loop closes here)
+      ['J1', [-39, -39.5, 103, 2.3], 'HF'],                                   // the hall of faces
+      ['HF', [-47.5, -40.5, 104.5, 2.2], 'D2'],                               // west again: a second nook, a dead end
+      ['HF', [-40, -43, 111.5, 2.3], 'M1'],
+      ['M1', [-40.5, -46, 117.5, 2.2], 'D3'],                                 // south: the third nook, the deepest dead end
+      ['M1', [-34, -46, 115.5, 2.4], 'SH'],                                     // and the shard's hall
+      ['J3', [-29.5, -45, 113, 2.3], 'SH'],                                   // ...which the long way reaches too
+      // the back way: down under the slope, a breath in the hollow half way, out by the ruins
+      ['SH', [-28.5, -54, 122.5, 2.3], [-28.5, -60.5, 127, 2.3], [-29, -67, 133, 2.3], [-29.5, -72, 141, 2.3], 'BH'],
+      ['BH', [-30.5, -82, 162, 2.3], [-28, -88.5, 175, 2.3], [-21, -95.8, 187, 2.4], [-12, -97.8, 191, 2.6], 'X'],
+    ],
+    rooms: [
+      { name: 'Anchor Hall', kind: 'vent', node: 'AH', radii: [6.5, 3.4, 6], blobs: [[2.5, -0.6, -2.5, 3.2]], spikes: 3, crystals: 4, plants: 10 },
+      { name: 'Hall of Faces', kind: 'crystal', node: 'HF', radii: [7, 4, 6.2], blobs: [[0, 2.4, 0, 3.6], [-3, -0.6, 3, 3.4]], spikes: 4, crystals: 12, plants: 6 },
+      { name: "Shardbearer's Rest", kind: 'hoard', node: 'SH', radii: [6.5, 4.4, 5.6], blobs: [[2.5, -1, -2, 3.4]], spikes: 4, crystals: 8, plants: 4 },
+      { name: 'Whelk Nook', kind: 'nook', node: 'D1', radii: [4, 2.8, 4], spikes: 1 },
+      { name: 'Glimmer Nook', kind: 'nook', node: 'D2', radii: [4, 2.9, 3.8], spikes: 1 },
+      { name: 'Silent Nook', kind: 'nook', node: 'D3', radii: [4, 3, 4], spikes: 1 },
+      { name: 'Breath Hollow', kind: 'pool', node: 'BH', radii: [5, 4, 5], blobs: [[0, 3.4, 0, 3.4]] },
+    ],
+    mouths: [{ name: 'Lantern Throat', node: 'E', kind: 'hole' }, { name: 'Ruin Door', node: 'X', kind: 'wall' }],
+    pockets: [{ name: 'Hall of Faces', node: 'HF', level: -37.3, r: 4.5, disc: 5 }, { name: 'Breath Hollow', node: 'BH', level: -71.2, r: 3.6, disc: 4.5 }],   // (disc: the still water drawn at the top)
   }];
 }
