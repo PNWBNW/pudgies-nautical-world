@@ -37,7 +37,7 @@
 
   <button id="quest" class="pill" type="button" aria-label="Show the clue"></button>
   <div id="goal" class="hidden"></div>
-  <div id="story" class="hidden"><button id="story-x" type="button" aria-label="Close clue">&times;</button><b id="story-title"></b><p id="story-text"></p></div>
+  <div id="story" class="hidden"><button id="story-x" type="button" aria-label="Close clue">&times;</button><b id="story-title"></b><p id="story-text"></p><button id="story-ghost" class="hidden" type="button">Call the ghost</button></div>
 
   <div id="depth">
     <div class="track">
@@ -116,6 +116,7 @@
         <div class="jprog"><span id="jcount"></span><div class="jbar" aria-hidden="true"><i id="jbarfill"></i></div></div>
       </div>
       <div id="jtools"></div>
+      <button id="jhome" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5M6.5 10v8.5h4v-5h3v5h4V10" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>Main menu</button>
       <button id="jclose" class="go" type="button">Back to the water</button>
     </aside>
     <section class="jmain">
@@ -139,7 +140,7 @@
       <p class="quote" id="end-quote"></p>
       <p class="lede wide">A piece of another shard, with a whole chapter of the Shardbearer's story cut into it in a language you can't read. Old Brinewick, back at the Berg, might know how to read it. And maybe where you should dive next.</p>
       <p id="end-stats"></p>
-      <button id="ending-close" class="go">Keep exploring</button>
+      <div class="end-btns"><button id="ending-close" class="go">Keep exploring</button><button id="ending-home" type="button">Main menu</button></div>
     </div>
   </div>
 </div>

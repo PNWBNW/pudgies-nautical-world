@@ -321,6 +321,7 @@ export function createWorld(scene) {
   const systems = caveDefs().map((def) => solids.add(buildCave(def, floorDepth)));
   const caveLights = [];   // { x, y, z, r, g, b, k }: what glows inside, baked onto the walls around it
   let mazeArt = null;      // the Knotted Halls' landmarks (js/maze.js): placed here, drawn further down
+  const mazeTrail = [];    // the lantern trail's lanterns inside the Knotted Halls: placed here (their light baked on the walls), drawn with the trail
   const ROOM_TINT = { glow: '#3fd6a6', crystal: '#8a7bff', vent: '#ff9a6a', hoard: '#d9a8ff', pool: '#8fe8ff', nook: '#ffd27a' };
   {
     const cr = mulberry32(5150), dir = new THREE.Vector3(), hit = new THREE.Vector3(), nrm = new THREE.Vector3();
@@ -389,6 +390,20 @@ export function createWorld(scene) {
     }
     const maze = systems.find((m) => m.name === 'Knotted Halls');
     if (maze) mazeArt = { m: maze, ...dressMaze(maze, light) };
+    // the lantern trail goes on inside (drawn with the trail further down): at each fork on the way to the shard, a gold
+    // lantern a few metres into the right tunnel, on the floor to one side. The dead ends and the long way get none.
+    if (maze) {
+      const gold = new THREE.Color('#ffd27a'), down = new THREE.Vector3(0, -1, 0), side = new THREE.Vector3();
+      for (const [id, to, along] of [['AH', [-36.5, -36, 94], 4.5], ['J1', [-39, -39.5, 103], 3], ['HF', [-40, -43, 111.5], 5], ['M1', [-34, -46, 115.5], 3.2]]) {
+        const c = maze.named[id].p, d = new THREE.Vector3(to[0] - c.x, to[1] - c.y, to[2] - c.z).normalize();
+        side.set(d.z, 0, -d.x).normalize();
+        const from = c.clone().addScaledVector(d, along).addScaledVector(side, 0.9);
+        if (maze.airDist(from.x, from.y, from.z) > -0.4) from.addScaledVector(side, -0.9);
+        if (!castToWall(maze, from, down, 8, hit)) continue;
+        mazeTrail.push({ pos: hit.clone(), scale: 0.85 });
+        light(hit.clone().setY(hit.y + 1.3), gold, 1.8);
+      }
+    }
   }
   const caveAir = (x, y, z, margin = 0) => { for (const m of systems) if (m.inAir(x, y, z, margin)) return m; return null; };
   // ledges that stand out from the face of the wall: a flat top to rest things on, an overhang beneath
@@ -1050,6 +1065,110 @@ export function createWorld(scene) {
   for (const ch of reef.build()) { ch.max = 84; chunks.push(ch); }   // by then the fog has all but taken them
   const kelpSpots = reef.kelpSpots;
 
+  // ---------- the lantern trail: the way to the last echo ----------
+  // A gold-ringed stone on the sand under the Berg, a little way out from where a dive starts; from it a gold lantern
+  // on the floor every eight metres or so, out over the high sand to the Lantern Throat (the Knotted Halls' way in,
+  // ringed with the same lanterns), and on inside, one at each fork on the way to the shard (placed with the maze above).
+  // Unlit and bright, a gold mote rising off each, so they read from far off in the water. Three draw calls (the
+  // lanterns, the motes, the stone); nothing to bump into.
+  const trail = { start: null, lanterns: [] };
+  {
+    const throat = systems.find((m) => m.name === 'Knotted Halls')?.mouths.find((q) => q.name === 'Lantern Throat');
+    if (throat) {
+      const rocks = colliders.filter((c) => c.kind === 'rock');
+      // on the floor, clear of the reef's boulders and up onto anything solid
+      const seat = (x, z) => {
+        for (const c of rocks) { const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz); if (d < c.r + 0.8) { const k = (c.r + 0.8) / (d || 1); x = c.x + dx * k; z = c.z + dz * k; } }
+        let y = fyAt(x, z);
+        for (let k = 0; k < 14 && solids.dist(x, y + 0.3, z) < 0.1; k++) y += 0.4;
+        return new THREE.Vector3(x, y, z);
+      };
+      const A = new THREE.Vector3(-4, 0, 24), B = throat.at, N = 8, dx = B.x - A.x, dz = B.z - A.z, len = Math.hypot(dx, dz);
+      trail.start = seat(A.x, A.z);
+      for (let i = 1; i < N; i++) {
+        const t = i / N, wob = Math.sin(t * Math.PI * 2) * 2.2;   // a gentle S, not a ruler line
+        trail.lanterns.push({ pos: seat(A.x + dx * t + (dz / len) * wob, A.z + dz * t - (dx / len) * wob), scale: 1.6 });
+      }
+      for (const l of mazeTrail) trail.lanterns.push(l);
+      const lanternGeo = mergeColored([
+        { geo: new THREE.SphereGeometry(0.5, 9, 4), pos: [0, 0.02, 0], scale: [1, 0.4, 1], color: '#6b6690' },   // a pebble it stands in
+        { geo: new THREE.CylinderGeometry(0.05, 0.08, 1.15, 5, 1, true), pos: [0, 0.6, 0], color: '#b07d22' },
+        { geo: new THREE.SphereGeometry(0.34, 10, 7), pos: [0, 1.4, 0], color: '#ffbf2e' },
+        { geo: new THREE.ConeGeometry(0.22, 0.26, 8), pos: [0, 1.81, 0], color: '#ffe680' },
+        { geo: new THREE.TorusGeometry(0.48, 0.045, 4, 16), pos: [0, 1.4, 0], rot: [Math.PI / 2, 0, 0], color: '#ffd54a' },
+      ]);
+      const glowMat = (key) => glowFog(new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true }), key);
+      // each lantern's head bobs and brightens slowly, out of step with its neighbours: a beacon, not a plant
+      const lanternMat = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true });
+      lanternMat.onBeforeCompile = (sh) => {
+        sh.uniforms.uTime = time;
+        // (the colour chunk comes before the position one in the shader)
+        sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
+          float lPh = fract(instanceMatrix[3].x * 0.23 + instanceMatrix[3].z * 0.41) * 6.2832;
+          float lHead = step(1.0, position.y);
+          float lBeat = sin(uTime * 1.9 + lPh);
+          vColor.rgb *= 1.0 + lHead * (0.1 + 0.18 * lBeat);`).replace('#include <begin_vertex>', `#include <begin_vertex>
+          transformed.y += lHead * lBeat * 0.1;`);
+      };
+      const lanterns = new THREE.InstancedMesh(lanternGeo, glowFog(lanternMat, 'trail'), trail.lanterns.length);
+      const moteMat = new THREE.MeshBasicMaterial({ color: 0xfff0b8 });
+      moteMat.onBeforeCompile = (sh) => {
+        sh.uniforms.uTime = time;
+        sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+          float tPh = fract(instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.61);
+          float tF = fract(uTime * 0.28 + tPh);
+          transformed *= 1.0 - tF * tF;
+          transformed.y += tF * 3.2;
+          transformed.x += sin(tF * 7.0 + tPh * 6.28) * 0.18;`);
+      };
+      const motes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 6, 4), glowFog(moteMat, 'trailmote'), trail.lanterns.length + 1);
+      const m4 = new THREE.Matrix4(), s4 = new THREE.Vector3(), q4 = new THREE.Quaternion(), p4 = new THREE.Vector3();
+      trail.lanterns.forEach((l, i) => {
+        lanterns.setMatrixAt(i, m4.compose(l.pos, q4.setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 1.3), s4.setScalar(l.scale)));
+        motes.setMatrixAt(i, m4.compose(p4.copy(l.pos).setY(l.pos.y + 1.9 * l.scale), q4.identity(), s4.setScalar(1)));
+      });
+      // the stone: a rounded boulder, gold rings round it, a lantern on its top
+      const stoneParts = [{ geo: new THREE.SphereGeometry(1.15, 14, 9), pos: [0, 0.55, 0], scale: [1, 0.8, 0.92], color: '#8d88b0' }];
+      for (const [y, r] of [[0.35, 1.16], [0.85, 1.1]]) stoneParts.push({ geo: new THREE.TorusGeometry(r, 0.08, 5, 28), pos: [0, y, 0], rot: [Math.PI / 2, 0, 0], color: '#ffc93a' });
+      stoneParts.push({ geo: new THREE.CylinderGeometry(0.05, 0.08, 0.9, 5, 1, true), pos: [0, 1.7, 0], color: '#b07d22' }, { geo: new THREE.SphereGeometry(0.38, 10, 7), pos: [0, 2.2, 0], color: '#ffbf2e' }, { geo: new THREE.ConeGeometry(0.24, 0.28, 8), pos: [0, 2.63, 0], color: '#ffe680' });
+      const stoneGeo = mergeColored(stoneParts);
+      {   // only the boulder's own skin is shaded, darker underneath; the rings and the lantern keep their full glow
+        const sp = stoneGeo.attributes.position, sc = stoneGeo.attributes.color;
+        for (let i = 0; i < sp.count; i++) if (sc.getX(i) < 0.8 && sp.getY(i) < 1.3) { const k = 0.55 + 0.4 * smoothstep(0, 1.3, sp.getY(i)); sc.setXYZ(i, sc.getX(i) * k, sc.getY(i) * k, sc.getZ(i) * k); }
+      }
+      const stone = new THREE.Mesh(stoneGeo, glowMat('trailstone'));
+      stone.position.copy(trail.start); stone.position.y -= 0.15; stone.scale.setScalar(1.3);
+      // and over the stone a soft beam of gold light, up to just under the surface: what a diver sees first on going under.
+      // Gold, fading out upward, with the thin fog the other glowing things have. (Plain blending: added light turns
+      // white against the bright shallows.)
+      const beamH = Math.max(4, -2.2 - (trail.start.y + 1.2));
+      const beamGeo = new THREE.CylinderGeometry(0.85, 1.3, beamH, 14, 1, true).translate(0, beamH / 2, 0);
+      const beamMat = glowFog(new THREE.MeshBasicMaterial({ color: 0xffd65a, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }), 'trailbeam');
+      {
+        const fog = beamMat.onBeforeCompile;
+        beamMat.onBeforeCompile = (sh, r) => {
+          fog(sh, r);
+          sh.vertexShader = 'varying float vBeamK;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+            vBeamK = pow(clamp(1.0 - position.y / ${beamH.toFixed(3)}, 0.0, 1.0), 0.9);`);
+          sh.fragmentShader = 'varying float vBeamK;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+            diffuseColor.a *= vBeamK;`);
+        };
+      }
+      const beam = new THREE.Mesh(beamGeo, beamMat);
+      beam.position.copy(trail.start); beam.position.y += 1.2; beam.renderOrder = 4;
+      trail.beam = beam;
+      motes.setMatrixAt(trail.lanterns.length, m4.compose(p4.copy(trail.start).setY(trail.start.y + 3.5), q4.identity(), s4.setScalar(1.3)));
+      lanterns.instanceMatrix.needsUpdate = true; motes.instanceMatrix.needsUpdate = true;
+      for (const mesh of [lanterns, motes, stone, beam]) {
+        mesh.name = 'lantern trail'; group.add(mesh);
+        if (mesh.isInstancedMesh) { mesh.computeBoundingSphere(); if (mesh === motes) mesh.boundingSphere.radius += 3.5; }
+        else { mesh.geometry.computeBoundingSphere(); }
+        const sp = mesh.isInstancedMesh ? mesh.boundingSphere : mesh === beam ? { center: beam.position.clone().setY(beam.position.y + beamH / 2), radius: beamH / 2 + 1.3 } : { center: stone.position, radius: 2.4 * 1.3 };
+        chunks.push({ mesh, x: sp.center.x, y: sp.center.y, z: sp.center.z, r: sp.radius, fogK: GLOW_FOG, inside: true });
+      }
+    }
+  }
+
   // ---------- sun shafts ----------
   const rayTex = (() => {
     const cv = document.createElement('canvas'); cv.width = 64; cv.height = 256;
@@ -1269,7 +1388,7 @@ export function createWorld(scene) {
   return {
     mapId: 'reef', landmarks: { spawn: { x: 0, y: -0.6, z: 16, yaw: 0 } },
     underside: { surface, dome },   // (js/surface.js hides these while the camera is above the water)
-    update, time, kelpSpots, colliders, vents, group, caves, solids, reef, systems, mazeSpots: mazeArt ? mazeArt.spots : [],
+    update, time, kelpSpots, colliders, vents, group, caves, solids, reef, systems, mazeSpots: mazeArt ? mazeArt.spots : [], trail,
     shells: shellSys.list, shellSystem: shellSys, forests: reef.forests, habitats: reef.habitats, seeps: reef.seeps,
     kelpAround: (p) => reef.kelpAround(p),
     // the cave system whose water `p` is in, if any (margin > 0 reaches a little into the rock)

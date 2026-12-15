@@ -1107,6 +1107,22 @@ document.getElementById('menu').addEventListener('click', () => openJournal(true
   document.getElementById('air').appendChild(document.getElementById('depthnum'));
 }
 document.getElementById('jclose').addEventListener('click', () => openJournal(false));
+// Main menu: back to the title screen (outfit, map and "Dive in"). Everything is saved first (the story's step and
+// ghost hints, fish, shells, points, the outfit) and the page loads afresh on this map, which opens on its title screen:
+// nothing is lost, so no "are you sure".
+function goHome() {
+  if (G.leaving) return;
+  G.leaving = true;
+  for (const id of freshPages()) G.seen[id] = true;
+  save();
+  try { localStorage.setItem(MAP_KEY, MAP_ID); } catch (_) { /* the map is decided from the save anyway */ }
+  G.paused = true; input.state.enabled = false;
+  const url = new URL(location.href);
+  url.searchParams.delete('map');
+  location.replace(url.toString());
+}
+document.getElementById('jhome').addEventListener('click', goHome);
+document.getElementById('ending-home')?.addEventListener('click', goHome);   // the end of chapter one offers it too
 let resetArmed = 0;
 function armReset(on) {
   const b = document.getElementById('jreset');

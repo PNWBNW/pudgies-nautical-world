@@ -6,12 +6,13 @@ import { createPenguin } from './penguin.js';
 
 const ECHO_POINTS = 200;
 const SEE = 16;   // metres at which a hidden echo starts to show
+const SHARD_REACH = 3.6;   // the shard is big, and stands among crystals: touching its glow is enough
 
 // Five echoes, each a riddle: nothing on screen points at them. All of them can be reached on the snorkel: the deep ones
 // a breath at a time, from air vent to bubble spring (js/airstops.js); the scuba suit just makes it easy.
 const STEPS = [
   { title: 'A flicker in the shallows', goal: 'Search under the ice',
-    intro: 'They tell of PNW.X, the Shardbearer, who swam alone into the deep and carried a Merkle Memory Shard out of this forest. Myth, or real? His first echo hides in the shadow under the ice: a floe, or one of the wide ice flats further out. Look for a gold glint. Lost? Tap ? and watch which way his ghost swims.',
+    intro: 'They tell of PNW.X, the Shardbearer, who swam alone into the deep and carried a Merkle Memory Shard out of this forest. Myth, or real? His first echo hides in the shadow under the ice: a floe, or one of the wide ice flats further out. Look for a gold glint. Tap ? to read this again any time. Lost? The card it opens can call his ghost: watch which way it swims.',
     found: 'Before dawn, a small figure slipped beneath the ice on a single breath.' },
   { title: "The Lantern's secret", goal: 'One Lantern Skip glints gold',
     intro: 'A Lantern Skip swallowed the next echo. Swim straight out from where you dived in, to where the sand starts to fall away about ten metres down. One Lantern Skip there trails gold sparks. DASH to catch it.',
@@ -22,13 +23,15 @@ const STEPS = [
   { title: 'Halls of stone', goal: 'Explore the caverns under the reef',
     intro: 'He went under the reef itself. Turn your back on the canyon and cross to the far edge, where the reef wall drops into the dark. Forty metres down, gold lantern plants ring a cave mouth: the Maw. The echo lies deep inside, {room}. Gold specks on the walls lead back to air.',
     found: 'Where the light gave out he went on by touch, through halls of stone that glowed for no one.' },
-  { title: 'The knotted halls', goal: 'Find the throat in the stone',
-    intro: 'The last echo is the shard itself, and he never left it in the trench. The old rhyme goes: "Swim out the way the canyon runs and keep it at your left flipper. Where the high sand stops climbing, the stone has a throat, ringed with gold, a quarter of the way down to the trench floor. Below, the halls tie themselves in knots, and three of them run out to nothing. Breathe where the bubbles rise, as he did." His old way up from the ruins on the trench floor is open still, for the bold.',
-    // one more line for each time his ghost is called on this echo (three in all)
+  { title: 'The knotted halls', goal: 'Follow the gold lanterns',
+    intro: 'The last echo is the shard itself, and he marked the way. Right below where you dive in, a gold-ringed stone sits on the sand under a beam of gold light. From it, gold lanterns lead over the sand to a ring of rock with a dark hole in the middle: swim down the hole. Inside, at each fork, take the tunnel with a lantern. At the bottom stands the shard: a tall dark stone with glowing gold writing. (His old deep way, up from the ruins on the trench floor, is open still, for the bold.)',
+    // one more line for each time his ghost is called on this echo (three in all): where the trail starts, what the way
+    // in looks like, and how to choose at the forks (js/world.js puts a lantern in the right tunnel at each one).
+    // Called from inside the Knotted Halls, it is always the last line: the one about the forks and the shard.
     hints: [
-      'He turns off the canyon onto the high sand beside it. Look down for gold lanterns round a dark hole.',
-      'Inside, he swims from one bubbling spring to the next, and never stops to wonder at the dead ends.',
-      'Past the hall where faces are carved in the walls, he swims toward a violet glow: the shard lights its own hall.',
+      'Dive straight down from where you start: the gold beam is right there. Then swim from lantern to lantern, ahead and to the right, away from the ice.',
+      'About eight lanterns on, 24 metres down, they ring a round rock with a hole in its middle. Fill up with air, then swim down into the hole, not onto the rock.',
+      'At every fork take the tunnel with a gold lantern: the dead ends have none. Breathe at the bubbling springs. Past the hall of carved faces, the shard stands by a bubble pot: tall, dark, covered in gold writing.',
     ],
     found: 'And there it was, at the heart of the knotted halls: a shard, glowing violet in the dark, where he had left it.' },
 ];
@@ -340,8 +343,10 @@ export function createStory(scene, world, fish, fx, audio, hud, hooks) {
       const a = i * 2.2 + 0.6, chip = new THREE.Mesh(gem.geometry, dark);
       chip.position.set(Math.cos(a) * 1.5, -0.8 + i * 0.75, Math.sin(a) * 1.1); chip.rotation.set(a, a * 2, 0.6); chip.scale.set(0.6, 0.9, 0.36); shard.add(chip);
     }
-    const glow = new THREE.Mesh(halo.geometry, facing(new THREE.MeshBasicMaterial({ color: 0x9a6bff, transparent: true, opacity: 0.09, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), 'glow', GLOW_SOFT));
-    glow.scale.set(2.5, 3, 2.5); glow.renderOrder = 5; shard.add(glow);
+    // a warm gold glow that breathes, so it reads as the prize and not as one more violet crystal in a violet hall
+    const glow = new THREE.Mesh(halo.geometry, facing(new THREE.MeshBasicMaterial({ color: 0xffcf6a, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), 'glow', GLOW_SOFT));
+    glow.scale.set(2.7, 3.2, 2.7); glow.renderOrder = 5; glow.name = 'shard glow'; shard.add(glow);
+    shard.userData.glow = glow;
   }
   shard.position.copy(SHARD_AT); shard.rotation.z = 0.14; scene.add(shard);
 
@@ -415,8 +420,10 @@ export function createStory(scene, world, fish, fx, audio, hud, hooks) {
           want.subVectors(pts[i], pos);
           const left = want.length();
           // a heading, not an escort: he is gone long before he gets there
-          if (i === pts.length - 1 && left < 9) endAt = Math.min(endAt, t + FADE * 0.8);
-          speed += (SPEED - speed) * damp1(3, dt);
+          // (called close to the echo: he slows and lingers over it a moment, so there is something to see)
+          if (i === pts.length - 1 && left < 9) endAt = Math.min(endAt, Math.max(t + FADE * 0.8, LOOK + 2.4));
+          const top = i === pts.length - 1 ? clamp(left * 1.4, 1.5, SPEED) : SPEED;
+          speed += (top - speed) * damp1(3, dt);
         }
         if (want.lengthSq() > 1e-4) dir.lerp(want.normalize(), damp1(t < LOOK ? 7 : 4.5, dt)).normalize();
         if (speed > 0) {
@@ -509,19 +516,42 @@ export function createStory(scene, world, fish, fx, audio, hud, hooks) {
   function say(title, text, seconds = 0) {   // 0: stays until closed
     el.cardTitle.textContent = title; el.cardText.textContent = text;
     el.card.classList.remove('hidden'); el.card.classList.remove('in'); void el.card.offsetWidth; el.card.classList.add('in');
+    document.getElementById('story-ghost').classList.add('hidden');
     cardT = seconds;
   }
   const riddle = () => STEPS[step].intro.replace('{room}', hint);
   document.getElementById('story-x').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); cardT = 0; el.card.classList.add('hidden'); });
+  // "?" only reads the clue: free, as often as you like. Calling the ghost is a separate, deliberate tap.
+  const ghostBtn = document.getElementById('story-ghost');
+  function clueText() {
+    const hs = STEPS[step].hints;
+    let k = Math.min(hintsUsed, 3) - 1;
+    if (hs && maze && world.inCave(hooks.player.pos, 1) === maze) k = hs.length - 1;   // already inside: the line about the forks
+    const extra = hs && hintStep === step && hintsUsed > 0 ? ' ' + hs[k] : '';
+    return riddle() + extra;
+  }
+  function showGhostBtn(on) {
+    const n = hintsLeft(), can = on && active && !done && STEPS[step] && n > 0 && !ghost.on && target.y < 1e5;
+    ghostBtn.classList.toggle('hidden', !can);
+    if (can) ghostBtn.textContent = `Call the ghost (${n} left)`;
+  }
+  function readClue() {
+    say(`Echo ${step + 1} of ${STEPS.length}: ${STEPS[step].title}`, clueText() + (hintsLeft() > 0 ? '' : hintLine(0)));
+    showGhostBtn(true);
+  }
   el.quest.addEventListener('pointerdown', (e) => {
     e.preventDefault(); e.stopPropagation();
     if (!el.card.classList.contains('hidden')) { el.card.classList.add('hidden'); return; }
-    if (done) say('Take the shard to Old Brinewick', 'Old Brinewick, back at the Berg, might know how to read it. And maybe where you should dive next.');
-    else if (active && STEPS[step]) {
-      introT = 0;
-      const showed = replay(hooks.player), extra = STEPS[step].hints && hintStep === step && hintsUsed > 0 ? ' ' + STEPS[step].hints[Math.min(hintsUsed, 3) - 1] : '';
-      say(`Echo ${step + 1} of ${STEPS.length}: ${STEPS[step].title}`, riddle() + extra + (ghost.on && !showed ? '' : hintLine(hintsLeft())));
-    }
+    if (done) { say('Take the shard to Old Brinewick', 'Old Brinewick, back at the Berg, might know how to read it. And maybe where you should dive next.'); showGhostBtn(false); }
+    else if (active && STEPS[step]) { introT = 0; readClue(); }
+  });
+  ghostBtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    if (!active || done || !STEPS[step] || ghostBtn.classList.contains('hidden') || ghost.on) return;   // (a stray tap while he is out spends nothing)
+    const showed = replay(hooks.player);
+    say(`Echo ${step + 1} of ${STEPS.length}: ${STEPS[step].title}`, clueText() + (showed ? ' Follow the ghost.' : '') + hintLine(hintsLeft()));
+    showGhostBtn(false);
+    cardT = showed ? 6 : 0;
   });
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
   function showQuest() {
@@ -587,7 +617,7 @@ export function createStory(scene, world, fish, fx, audio, hud, hooks) {
       target.copy(SHARD_AT); where = mazeHall ? mazeHall.name : 'the ruins';
       if (mazeHall) { targetMass = maze; targetNode = mazeHall.node; }
     }
-    if (quiet) introT = 7.2; else if (s.intro && step > 0) say(s.title, riddle());
+    if (quiet) introT = 7.2; else if (s.intro && step > 0) { say(s.title, riddle()); showGhostBtn(true); }
     showQuest();
   }
 
@@ -674,6 +704,13 @@ export function createStory(scene, world, fish, fx, audio, hud, hooks) {
       if (shard.visible) {
         shard.rotation.y = time * 0.45; shard.position.y = SHARD_AT.y + Math.sin(time * 0.9) * 0.16;
         scriptMat.opacity = 0.78 + Math.sin(time * 2.1) * 0.22;
+        const g = shard.userData.glow, beat = 0.5 + 0.5 * Math.sin(time * 2.4);
+        g.material.opacity = 0.12 + 0.16 * beat; g.scale.set(2.6 + beat * 0.5, 3.1 + beat * 0.6, 2.6 + beat * 0.5);
+        // gold motes rising off it while the diver is near enough to see (the fx pool: nothing new is drawn)
+        if (active && !done && step === 4 && Math.random() < 0.35 && P.pos.distanceToSquared(SHARD_AT) < 30 * 30) {
+          v.set(SHARD_AT.x + (Math.random() - 0.5) * 1.6, shard.position.y - 1 + Math.random() * 2.4, SHARD_AT.z + (Math.random() - 0.5) * 1.6);
+          fx.spark(v, 1, GOLD, 1.3);
+        }
       }
       if (cardT > 0) { cardT -= dt; if (cardT <= 0) el.card.classList.add('hidden'); }
       if (!active) return;
@@ -681,7 +718,7 @@ export function createStory(scene, world, fish, fx, audio, hud, hooks) {
       if (endT > 0) { endT -= dt; if (endT <= 0) showEnding(); }
       { const n = done ? '' : String(hintsLeft()); if (el.quest.dataset.hints !== n) el.quest.dataset.hints = n; }
       if (done) { el.quest.classList.remove('near'); return; }
-      if (introT > 0) { introT -= dt; if (introT <= 0) say(STEPS[step].title, riddle()); }
+      if (introT > 0) { introT -= dt; if (introT <= 0) { say(STEPS[step].title, riddle()); showGhostBtn(true); } }
       if (questFish) {
         if (questFish.dead) { questFish = null; setup(); return; }
         target.copy(questFish.pos);
@@ -704,9 +741,10 @@ export function createStory(scene, world, fish, fx, audio, hud, hooks) {
         fx.spark(v, 2, GOLD, 1.5);
       }
       el.quest.classList.toggle('near', d < (questFish ? 18 : 9));
+      if (P.floatUp) return;   // out of air and drifting up: nothing is picked up on the way (the diver has to swim to it)
       if ((step === 0 || step === 3) && d < 2.6) collect(target.clone());
       else if (step === 2 && revealed && d < 2.6) collect(target.clone());
-      else if (step === 4 && d < 2.9) finish(P);
+      else if (step === 4 && d < SHARD_REACH) finish(P);
     },
   };
 }
