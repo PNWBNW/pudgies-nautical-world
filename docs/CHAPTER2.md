@@ -43,18 +43,18 @@ Three hidden **clue carvings** narrow it down. Like the echoes, they have no way
 Each clue is added to the riddle card ("?"). Clues are optional: a player who reads Brinewick's riddle well can go straight to the crowned berg. The golden ghost does not appear in this chapter; the clues do that job.
 
 ### 2. Sawyer's Seal Pups
-Under the crowned berg lives a pod of four seal pups, **Sawyer's Seal Pups**. The pups have no names of their own; they are known only as a group, and each is told apart by its object and its style. Each has one of the Shardbearer's objects. The first time you get close, a card:
+Under the crowned berg lives a pod of four seal pups, **Sawyer's Seal Pups**. Each pup has a name of its own too (see the table). Each has one of the Shardbearer's objects. The first time you get close, a card:
 
-> The pups circle you, chirping. One holds up a little brass compass and wiggles it. *Catch us and you can keep it!*
+> The pups circle you, chirping. Scoot holds up a little brass compass and wiggles it. *Catch us and you can keep it!*
 
 **The four objects** (kept after the chapter; they come back later in the game):
 
-| Object | Symbol | Pup's style |
-|---|---|---|
-| Brass compass | a star (north) | The fastest pup. Straight sprints, sharp turns. |
-| Whale-tooth carving | a wave | Hides behind ice and in under-ice caves. |
-| Shell horn | a spiral | Shows off: loops and barrel rolls, easy to see, hard to cut off. |
-| Lantern lens | a sun | Goes deep, where the headlamp matters. |
+| Pup | Object | Symbol | Style |
+|---|---|---|---|
+| **Scoot** | Brass compass | a star (north) | The fastest pup. Straight sprints, sharp turns. |
+| **Nook** | Whale-tooth carving | a wave | Hides behind ice and in under-ice caves. |
+| **Tootles** | Shell horn | a spiral | Shows off: loops and barrel rolls, easy to see, hard to cut off. |
+| **Glimmer** | Lantern lens | a sun | Goes deep, where the headlamp matters. |
 
 **How the game plays.** The pups play keep-away. Each holds its object in its mouth and swims faster and smarter than fish: it doubles back, uses the ice as cover, and pops up to the surface to breathe (and to tease). When you get close, the pup **throws** its object to another pup. The object arcs through the water, slows and starts to sink, and the other pup swims to catch it. You win an object two ways:
 - **Catch the pup**: dash into a pup holding an object (two hits, kept between chases like the big fish). It lets go, and the object drifts down; swim through it to grab it.
