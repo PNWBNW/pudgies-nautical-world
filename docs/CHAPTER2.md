@@ -43,7 +43,7 @@ Three hidden **clue carvings** narrow it down. Like the echoes, they have no way
 Each clue is added to the riddle card ("?"). Clues are optional: a player who reads Brinewick's riddle well can go straight to the crowned berg. The golden ghost does not appear in this chapter; the clues do that job.
 
 ### 2. Sawyer's Seal Pups
-Under the crowned berg lives a pod of four seal pups, **Sawyer's Seal Pups**. Each has one of the Shardbearer's objects. The first time you get close, a card:
+Under the crowned berg lives a pod of four seal pups, **Sawyer's Seal Pups**. The pups have no names of their own; they are known only as a group, and each is told apart by its object and its style. Each has one of the Shardbearer's objects. The first time you get close, a card:
 
 > The pups circle you, chirping. One holds up a little brass compass and wiggles it. *Catch us and you can keep it!*
 
@@ -93,6 +93,5 @@ Chapter 2 step, which clues were found, which objects you hold, wrong tries at t
 5. The chapter 1 to chapter 2 handover (Brinewick's card, the map unlock), and the journal and relic saves.
 
 ## Still open
-- Names for the four pups (Sawyer's call?).
 - What the key opens (chapter 3).
 - How many cold-water creatures, and which.
