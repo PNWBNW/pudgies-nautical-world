@@ -8,7 +8,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { clamp, lerp, damp, smoothstep, fbm2, noise2, mulberry32, mergeColored, addCaustics, CAUSTIC_GLSL } from './util.js';
 import { makeMass, meshMass, createSolids, gradient, noise3 } from './solid.js';
-import { createReef, createShells } from './reef.js';
+import { createReef, createShells, COLD_KINDS } from './reef.js';
 
 export const RIME_WORLD = {
   radius: 290,        // (fish keep inside this; the walls below are the real edge)
@@ -50,6 +50,75 @@ const GULLIES = [[-150, -1, 42, 0.35], [-96, 1, 46, -0.25], [-24, -1, 50, -0.3],
 const CROWN_X = 46;
 const clamAt = (() => { const x = CROWN_X - 4, w = trenchHalf(x), s = trenchSlope(x), k = 1 / Math.sqrt(1 + s * s); return { x: x + s * k * (w - 7), z: trenchZ(x) - k * (w - 7), d: 26 }; })();
 
+// ---------- the rugged deep: under the sea ice the trench opens into a black basin of craggy ranges ----------
+// Ridgelines tens of metres tall, scree and gullies between them, and one tall seamount whose summit vent breathes
+// a column of bubbles up to the ice (the ground itself: the floor sheet, so it collides like any floor).
+export const RIDGE_BASIN = { x: 158, z: 30, rx: 60, rz: 45 };
+export const VENT_MOUNT = { x: 140, z: 30, top: 14.5, r: 40 };   // its summit is 14.5 m down, some 12 m under the ice
+// Ridged noise in 0..1: sharp crests where plain noise is smooth, each octave strongest on the crests of the last.
+function ridged(x, z, oct) {
+  let sum = 0, amp = 0.5, norm = 0, prev = 1;
+  for (let i = 0; i < oct; i++) {
+    let v = 1 - Math.abs(2 * noise2(x, z) - 1);
+    v *= v;
+    sum += v * amp * (0.35 + 0.65 * prev); norm += amp; prev = v;
+    x = x * 2.07 + 13.3; z = z * 2.07 - 7.1; amp *= 0.5;
+  }
+  return sum / norm;
+}
+// The main ridgelines across the basin: [x0, z0, x1, z1, height (m over the floor), half width (m)]. Their crests
+// wander up and down in peaks and saddles; spurs run down their flanks with gullies between.
+export const RIDGE_LINES = [[146, 66, 204, 46, 50, 17], [160, 2, 206, 20, 46, 15], [176, 30, 192, 58, 36, 11], [112, 58, 150, 64, 30, 12]];
+function ridgeLines(x, z) {
+  let best = 0;
+  for (const [x0, z0, x1, z1, H, W] of RIDGE_LINES) {
+    const bx = x1 - x0, bz = z1 - z0, L2 = bx * bx + bz * bz, t = clamp(((x - x0) * bx + (z - z0) * bz) / L2, 0, 1);
+    const px = x0 + bx * t - x, pz = z0 + bz * t - z, q = Math.hypot(px, pz), L = Math.sqrt(L2), s = t * L;
+    if (q > W * 1.6) continue;
+    const along = noise2(s * 0.07 + x0, 3.3), spur = ridged(s * 0.11 + z0, q * 0.05 + 1.7, 2);
+    const w = W * (0.75 + 0.5 * along) * (0.8 + 0.45 * spur), end = smoothstep(0, 0.12, t) * smoothstep(1, 0.88, t) * 0.6 + 0.4;
+    const crest = H * (0.55 + 0.45 * ridged(s * 0.045 + x1, 7.7, 2)) * end;
+    best = Math.max(best, crest * Math.pow(Math.max(0, 1 - q / w), 1.25));
+  }
+  return best;
+}
+// 0..1: how far into the basin a point is (0 outside its rim, 1 on its floor and ranges).
+function basinK(x, z) {
+  const B = RIDGE_BASIN;
+  if (x < B.x - B.rx * 1.3 || z < B.z - B.rz * 1.3 || z > B.z + B.rz * 1.3) return 0;
+  const q = Math.hypot((x - B.x) / B.rx, (z - B.z) / B.rz) + (fbm2(x * 0.025 + 61, z * 0.025 - 14, 2) - 0.5) * 0.36 + (ridged(x * 0.05 + 3, z * 0.05 - 2, 2) - 0.3) * 0.14;
+  return smoothstep(1.04, 0.64, q);
+}
+// The ground of the basin at a point: its floor, the ranges rising from it, the seamount; and how rugged it is there.
+const RD = { d: 0, k: 0, crag: 0, mount: 0 };
+function ruggedDeep(x, z) {
+  const B = basinK(x, z);
+  RD.k = B; RD.crag = 0; RD.mount = 0;
+  if (B <= 0) return RD;
+  const floor = 72 + 5 * smoothstep(110, 190, x) + 5 * (fbm2(x * 0.04 - 9, z * 0.04 + 5, 2) - 0.5);
+  // the ranges: ridged noise stretched along a slant, so the crests run in long broken lines across the basin
+  const u = x * 0.8 + z * 0.6, v = -x * 0.6 + z * 0.8;
+  const R = ridged(u * 0.011 + 4.1, v * 0.019 - 2.7, 4), peaks = noise2(x * 0.035 + 20, z * 0.035 - 6);
+  const rise = Math.max((22 + 28 * peaks) * Math.pow(smoothstep(0.15, 0.85, R), 1.2), ridgeLines(x, z)) * smoothstep(0.15, 0.7, B);
+  // the seamount: a steep cone with spurs down its flanks and a small crater at its top
+  const mx = x - VENT_MOUNT.x, mz = z - VENT_MOUNT.z, mr = Math.hypot(mx, mz);
+  let mount = 0;
+  if (mr < VENT_MOUNT.r * 1.5) {
+    const a = Math.atan2(mz, mx), spur = ridged(Math.cos(a) * 1.9 + 7 + mr * 0.025, Math.sin(a) * 1.9 - 3 + mr * 0.02, 3);
+    const t = mr / (VENT_MOUNT.r * (0.78 + 0.6 * spur));
+    mount = (floor - VENT_MOUNT.top) * Math.pow(Math.max(0, 1 - t), 1.2) - 2.2 * smoothstep(3.2, 1, mr);
+  }
+  // scree and crags: finer, sharper noise wherever the ground stands up
+  const tall = clamp(Math.max(rise, mount) / 26, 0, 1);
+  const crag = (ridged(x * 0.09 - 5, z * 0.09 + 8, 2) - 0.45) * 3.2 * tall + (noise2(x * 0.23 + 3, z * 0.23) - 0.5) * 2.2 * tall + (noise2(x * 0.5, z * 0.5) - 0.5) * 0.9 * tall;
+  let target = floor - rise;
+  if (target < 30) target = 30 - 11 * (1 - Math.exp(-(30 - target) / 11));   // (the highest crests ease toward 19 m, never flat-topped)
+  target -= crag;
+  target = Math.min(target, floor - mount - crag * 0.5);
+  RD.d = target; RD.crag = tall; RD.mount = mount;
+  return RD;
+}
+
 // Depth of the sea floor (metres, positive; negative above water, at the walls).
 function rawDepth(x, z) {
   const sz = z - shoreZ(x);   // how far out from the shoreline
@@ -83,6 +152,9 @@ function rawDepth(x, z) {
     const gd = lerp(Math.min(30, trenchFloor(gx) - 4), 14, t);
     d = Math.max(d, lerp(d, gd, smoothstep(gw + 4, gw - 2.5, q)));
   }
+  // the rugged deep: the basin under the sea ice, its ranges and its seamount
+  const rd = ruggedDeep(x, z);
+  if (rd.k > 0) d = lerp(d, rd.d, rd.k);
   // bumps: gravel ripples on the shelf, scree on the trench floor
   d += (fbm2(x * 0.05, z * 0.05, 3) - 0.5) * (2.2 + 2 * north) * (1 - 0.7 * smoothstep(w + 2, w - 6, dc));
   d += (noise2(x * 0.23, z * 0.23) - 0.5) * 0.7;
@@ -327,6 +399,7 @@ function rimeShapes(scene) {
       const D = high ? 20 + r() * 4 : Math.min(trenchFloor(x) - 8, 31 + r() * 3);
       const at = wallAt(x, side, D), len = 5 + r() * 6, R = 2.2 + r() * 0.9, icy = i % 4 === 1;
       const out = 1.4 + r(), cx = at.x - side * at.nx * out, cz = at.z - side * at.nz * out, y = -D - 0.4;
+      if (floorDepth(at.x, at.z) > D + 3 || basinK(at.x, at.z) > 0.05) continue;   // (none in the open basin: no wall to hang on)
       const solid = [['c', cx - at.tx * len, y - 0.3, cz - at.tz * len, cx + at.tx * len, y + 0.2, cz + at.tz * len, R, R * 0.8],
         ['s', cx + at.tx * len * 0.35 + side * at.nx * 1.5, y + 0.8, cz + at.tz * len * 0.35 + side * at.nz * 1.5, R * 1.15]];
       if (icy) for (let k = 0; k < 6; k++) {   // icicles under the frosted ones
@@ -347,9 +420,10 @@ function rimeShapes(scene) {
       const F = trenchFloor(x); if (F < 52) continue;
       const side = i % 2 ? -1 : 1, D = F - 14 - r() * 18, at = wallAt(x, side, D), R = 3 + r() * 1.8, out = R * 0.5;
       const cx = at.x - side * at.nx * out, cz = at.z - side * at.nz * out, y = -D;
+      if (floorDepth(at.x, at.z) > D + 3 || basinK(at.x, at.z) > 0.05) continue;
       rock({ name: 'outcrop', solid: [['s', cx, y, cz, R], ['s', cx + at.tx * R * 0.9, y - R * 0.6, cz + at.tz * R * 0.9, R * 0.75], ['s', cx - at.tx * R * 0.8 + side * at.nx * 1.5, y + R * 0.7, cz - at.tz * R * 0.8 + side * at.nz * 1.5, R * 0.7]], k: 1.6, noise: 1.2, nf: 0.3, cell: 0.9 }, {});
     }
-    const ex = TRENCH_END - 2, ez = trenchZ(ex), yF = -trenchFloor(ex);
+    const ex = TRENCH_END - 2, ez = trenchZ(ex), yF = fyAt(ex, ez);
     rock({ name: 'rubble cone', solid: [['s', ex + 4, yF + 3, ez, 7], ['s', ex - 3, yF + 1, ez - 6, 4.5], ['s', ex - 1, yF + 1.5, ez + 7, 5], ['s', ex + 8, yF + 12, ez + 2, 5.5], ['s', ex - 7, yF, ez + 1, 2.6], ['c', ex + 6, yF + 14, ez - 3, ex + 3, yF + 26, ez - 4, 2.4, 1.2]], k: 2, noise: 1.6, nf: 0.25, cell: 0.9 }, {});
   }
 
@@ -457,6 +531,88 @@ function rimeShapes(scene) {
     const mass = ice({ name: 'sea ice', solid, air, k: 4.5, noise: 0.9, nf: 0.16, cell: 1.05, top: 0.55, D: 4, x: 142, z: trenchZ(142), R: 50 }, { sheet: true });
     return { mass, holes, pockets, x0: 86, x1: 198 };
   })();
+  // ---------- the rugged deep's towers: dark columns and chimneys standing up out of the floor (solid: they collide) ----------
+  const spires = [], iceUnder = (x, z) => { let y = -0.3; while (y > -12 && ceiling.mass.sdf(x, y, z) < 0) y -= 0.2; return y; };
+  const nearAir = (x, z, m) => ceiling.holes.some((h) => Math.hypot(x - h.x, z - h.z) < h.r + m) || ceiling.pockets.some((p) => Math.hypot(x - p.x, z - p.z) < p.r + m);
+  // cols: [dx, dz, top (depth, m), base radius, top radius, lean x, lean z]; a knuckle or two on each, so none is a plain tube
+  function towers(name, cx, cz, cols, opts = {}) {
+    const r = mulberry32(Math.round(cx * 31 + cz * 17)), solid = [];
+    let top = 1e9, reach = 0;
+    for (const [dx, dz, t, rb, rt, lx = 0, lz = 0] of cols) {
+      const x = cx + dx, z = cz + dz, y0 = fyAt(x, z) - 2.5, y1 = -t;
+      if (opts.hex) { solid.push(['h', x, y0, z, y1, rb, r() * 1.05]); top = Math.min(top, t); reach = Math.max(reach, Math.hypot(dx, dz) + rb); continue; }
+      solid.push(['c', x, y0, z, x + lx, y1, z + lz, rb, rt]);
+      for (let k = 0; k < (opts.knuckles ?? 2); k++) {
+        const f = 0.25 + r() * 0.55, a = r() * 6.283, rr = lerp(rb, rt, f);
+        solid.push(['s', x + lx * f + Math.cos(a) * rr * 0.55, lerp(y0, y1, f), z + lz * f + Math.sin(a) * rr * 0.55, rr * (0.75 + r() * 0.3)]);
+      }
+      top = Math.min(top, t); reach = Math.max(reach, Math.hypot(dx, dz) + rb);
+    }
+    const m = rock({ name, solid, k: opts.k ?? 1.1, noise: opts.noise ?? 1.0, nf: opts.nf ?? 0.3, cell: opts.cell ?? 0.8 }, { basalt: true, dark: !!opts.dark });
+    spires.push({ name, x: cx, z: cz, r: reach, top: -top, bottom: fyAt(cx, cz), mass: m });
+    return m;
+  }
+  // the Organ Pipes: a stand of columns in the west trench, the tallest reaching up to 7 m under the surface (seen from the flats)
+  {
+    const c = across(-128, 0), cols = [], r = mulberry32(1288);
+    for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) {   // packed on a hex grid, tallest in the middle, ragged at the edges
+      const dx = (i + (j & 1) * 0.5) * 3.2, dz = j * 2.8, q = Math.hypot(dx, dz);
+      if (q > 8.6 || r() < 0.12 + q * 0.035) continue;
+      cols.push([dx, dz, 4.5 + q * 1.9 + r() * 4 + (r() < 0.15 ? 7 : 0), 1.45 + r() * 0.2]);
+    }
+    towers('organ pipes', c.x, c.z, cols, { hex: true, k: 0.25, noise: 0.35, nf: 0.5, cell: 0.5, dark: true });
+  }
+  // the Smokestacks: black chimneys where the trench opens into the basin, the tallest 45 m from foot to top
+  { const c = across(108, -1); towers('smokestacks', c.x, c.z, [[0, 0, 22, 4.2, 1.9, 0.8, 0.4], [5.4, 3, 29, 3.4, 1.7], [-4.4, 4.2, 33, 3.1, 1.5, -0.6, 0.5], [3, -5.2, 26, 3.5, 1.7, 0.5, -0.8],
+    [-5.6, -3, 39, 2.9, 1.5], [8.4, -1.6, 43, 2.6, 1.3, 0.8, 0]], { cell: 0.75, noise: 1.7, nf: 0.38, knuckles: 4, dark: true }); }
+  // pinnacles on the crests of the ranges: the highest points of the basin get a jagged spike (never closer than 15 m to the ice)
+  {
+    const B = RIDGE_BASIN, cand = [];
+    for (let x = B.x - B.rx; x <= B.x + B.rx; x += 3) for (let z = B.z - B.rz; z <= B.z + B.rz; z += 3) {
+      if (basinK(x, z) < 0.9 || Math.hypot(x - VENT_MOUNT.x, z - VENT_MOUNT.z) < 26 || x > RIME_WORLD.east - 14) continue;
+      const d = floorDepth(x, z);
+      if (d < 22 || d > 56) continue;
+      let top = true;
+      for (let a = 0; a < 8 && top; a++) if (floorDepth(x + Math.cos(a * 0.785) * 5, z + Math.sin(a * 0.785) * 5) < d - 0.2) top = false;
+      if (top) cand.push({ x, z, d });
+    }
+    cand.sort((a, b) => a.d - b.d);
+    const r = mulberry32(8080), picked = [];
+    for (const p of cand) {
+      if (picked.length >= 7 || picked.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 24)) continue;
+      picked.push(p);
+      const h = Math.min(7 + r() * 8, p.d - 16), lx = (r() - 0.5) * 2.4, lz = (r() - 0.5) * 2.4;
+      towers('pinnacle', p.x, p.z, [[0, 0, p.d - h, 2.6 + r(), 0.7 + r() * 0.4, lx, lz], [2.2 * Math.cos(p.x), 2.2 * Math.sin(p.z), p.d - h * 0.55, 1.9, 0.6, -lx * 0.5, -lz * 0.5]], { noise: 1.2, cell: 0.7 });
+    }
+  }
+  // the vent on the seamount's summit: a squat chimney in its crater, a ring of crags round it; its mouth well under the ice
+  const ventTop = (() => {
+    const x = VENT_MOUNT.x, z = VENT_MOUNT.z, y0 = fyAt(x, z), mouth = Math.min(y0 + 4.5, iceUnder(x, z) - 9.5), r = mulberry32(6262), solid = [['c', x, y0 - 2, z, x, mouth, z, 2.3, 1.25], ['s', x, y0 + 0.6, z, 3.2]];
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * 6.283 + r() * 0.5, q = 4.2 + r() * 1.8, cx = x + Math.cos(a) * q, cz = z + Math.sin(a) * q, g = fyAt(cx, cz);
+      solid.push(['c', cx, g - 2, cz, cx + Math.cos(a) * 1.2, Math.min(g + 2.5 + r() * 3, mouth - 1), cz + Math.sin(a) * 1.2, 1.6 + r() * 0.6, 0.45]);
+    }
+    const m = rock({ name: 'vent summit', solid, k: 1.2, noise: 0.9, nf: 0.35, cell: 0.55, air: [['c', x, mouth - 2.2, z, x, mouth + 1.5, z, 0.75, 0.9]] }, { basalt: true, vent: true });
+    spires.push({ name: 'vent summit', x, z, r: 7, top: mouth, bottom: y0, mass: m });
+    return new THREE.Vector3(x, mouth - 0.3, z);
+  })();
+  // ice teeth: jagged blue stalactites hanging from the sea ice, clustered over the seamount and in a few drifts elsewhere
+  // (drawn only: thin, they never close a hole, a pocket or its shaft, and the diver passes them as if they were not there)
+  const iceTeeth = [];
+  {
+    const r = mulberry32(3131), clusters = [[VENT_MOUNT.x, VENT_MOUNT.z, 24, 70], [118, 46, 12, 16], [166, 4, 12, 18], [150, 60, 10, 12], [186, 40, 11, 14], [112, 12, 10, 12]];
+    for (const [cx, cz, R, n] of clusters) for (let i = 0, k = 0; k < n && i < n * 8; i++) {
+      const a = r() * 6.283, q = Math.sqrt(r()) * R, x = cx + Math.cos(a) * q, z = cz + Math.sin(a) * q;
+      if (Math.hypot(x - ventTop.x, z - ventTop.z) < 6 || nearAir(x, z, 4.5) || ceiling.mass.sdf(x, -0.3, z) > -0.3) continue;
+      const y = iceUnder(x, z) + 0.6;
+      if (y > -1.2) continue;
+      const len = (2.2 + r() * 5.5) * (q < R * 0.5 ? 1.15 : 0.85), w = 0.35 + r() * 0.5 + len * 0.06;
+      if (y - len < fyAt(x, z) + 6) continue;
+      iceTeeth.push({ x, y, z, len, w, ry: r() * 6.283, tilt: (r() - 0.5) * 0.18 });
+      k++;
+    }
+  }
+
   // the shore ice: a shelf of old sea ice along the beach, its edge a low white cliff over the shallows
   for (let x = -236; x <= 236; x += 34) {
     const z0 = shoreZ(x), r = mulberry32(Math.round(x + 900));
@@ -490,12 +646,12 @@ function rimeShapes(scene) {
   })();
   const inMass = (x, z, margin = 1) => solids.masses.some((m) => x > m.box.min.x - margin && x < m.box.max.x + margin && z > m.box.min.z - margin && z < m.box.max.z + margin && m.box.min.y < fyAt(x, z) + 6);
 
-  return { floorDepth, fyAt, time, rand, group, hemi, sun, domeMat, dome, solids, colliders, caves, ledges, pillars, grottos, bergs, crown, ceiling, iceWall, sunkenFloe, stone, look, inMass, scene };
+  return { floorDepth, fyAt, time, rand, group, hemi, sun, domeMat, dome, solids, colliders, caves, ledges, pillars, grottos, bergs, crown, ceiling, iceWall, sunkenFloe, stone, look, inMass, scene, spires, ventTop, iceTeeth };
 }
 
 export function createRimeWorld(scene) {
   const S = rimeShapes(scene);
-  const { floorDepth, fyAt, time, rand, group, hemi, sun, domeMat, dome, solids, colliders, caves, ledges, pillars, grottos, bergs, crown, ceiling, sunkenFloe, stone, look, inMass } = S;
+  const { floorDepth, fyAt, time, rand, group, hemi, sun, domeMat, dome, solids, colliders, caves, ledges, pillars, grottos, bergs, crown, ceiling, sunkenFloe, stone, look, inMass, spires, ventTop, iceTeeth } = S;
   const chunks = [];   // { mesh, x, y, z, r, fogK, big, max, far }: hidden when the fog has swallowed them
 
   // ---------- sea floor: pale gravel near the shore, slate down the trench walls, dark silt at the bottom ----------
@@ -509,6 +665,7 @@ export function createRimeWorld(scene) {
   const gravel = new THREE.Color('#a2a7aa'), gravel2 = new THREE.Color('#878e93'), warm = new THREE.Color('#9e9a93'), cool = new THREE.Color('#93a0a8');
   const slate = new THREE.Color('#7c8a99'), deepC = new THREE.Color('#465f84'), ooze = new THREE.Color('#33436a'), snow = new THREE.Color('#f7fbff'), wet = new THREE.Color('#6c757b');
   const bedFloor = new THREE.Color('#5d5f55'), rust = new THREE.Color('#857264'), c = new THREE.Color(), tmpC = new THREE.Color();
+  const basaltA = new THREE.Color('#4a4f5c'), basaltB = new THREE.Color('#5a5350'), scree = new THREE.Color('#6c7079'), siltDeep = new THREE.Color('#82909e');
   const STRATA = ['#7f9cc8', '#c9a47c', '#6c7aa8', '#d6dade', '#b8785e', '#8fb0c0'].map((h) => new THREE.Color(h)), silt = new THREE.Color('#d7dcd6');
   for (let i = 0; i < fp.count; i++) {
     const x = fp.getX(i), z = fp.getZ(i), d = -fp.getY(i);
@@ -527,6 +684,17 @@ export function createRimeWorld(scene) {
       tmpC.copy(band).lerp(deepC, smoothstep(40, 95, d) * 0.55).multiplyScalar(0.92 + 0.16 * n);
       c.lerp(tmpC, steepK);
       c.lerp(silt, smoothstep(0.86, 0.97, ny) * smoothstep(17, 22, d) * (1 - smoothstep(45, 90, d) * 0.6) * 0.55);
+    }
+    // the rugged deep: dark, near-black rock on the ranges and the seamount, grey scree and silt in the hollows between
+    {
+      const rk = ruggedDeep(x, z);
+      if (rk.k > 0) {
+        const ny = fnor.getY(i), steepK = smoothstep(0.9, 0.55, ny), hi = clamp(rk.crag * 1.4, 0, 1);
+        tmpC.copy(basaltB).lerp(basaltA, smoothstep(0.35, 0.65, fbm2(x * 0.07 + 3, z * 0.07 - 1, 2)));
+        tmpC.lerp(scree, (1 - steepK) * (1 - hi) * 0.7).lerp(siltDeep, smoothstep(0.88, 0.98, ny) * (1 - hi * 0.6) * 0.6);
+        tmpC.multiplyScalar(0.8 + 0.4 * noise2(x * 0.4 - 7, z * 0.4 + 2) - 0.25 * steepK * hi);
+        c.lerp(tmpC, rk.k * 0.92);
+      }
     }
     if (d < 40) { const b = bedAt(x, z); if (b > 0) c.lerp(bedFloor, b * 0.5); }
     c.lerp(rust, smoothstep(0.62, 0.75, fbm2(x * 0.04 + 9, z * 0.04 - 5, 2)) * 0.12 * (1 - smoothstep(20, 40, d)));
@@ -555,6 +723,25 @@ export function createRimeWorld(scene) {
           float wob = sin(vCausticPos.x * 0.13 + vCausticPos.z * 0.11) * 2.2 + sin(vCausticPos.x * 0.41 - vCausticPos.z * 0.37) * 0.6;
           float band = sin(vCausticPos.y * 1.35 + wob), crack = smoothstep(0.82, 0.97, sin(vCausticPos.y * 0.45 + wob * 0.5));
           diffuseColor.rgb *= 1.0 + steep * (band * 0.12 - 0.1 - crack * 0.3);
+          // crags: broken faces and dark cracks in any steep rock, stronger in the deep
+          vec3 cp3 = vCausticPos * vec3(0.55, 0.32, 0.55);
+          float cr = vn3(cp3) * 0.65 + vn3(cp3 * 2.3 + 7.1) * 0.35;
+          float facet = abs(fract(cr * 3.0) - 0.5);
+          cragK = steep * smoothstep(-6.0, -22.0, vCausticPos.y) * (1.0 - smoothstep(0.08, 0.3, fwidth(cr) * 3.0));
+          cragH = (cr + facet * 0.35) * cragK;
+          diffuseColor.rgb *= 1.0 - cragK * (smoothstep(0.1, 0.02, facet) * 0.28 + (0.5 - cr) * 0.22);
+        }`);
+      shader.fragmentShader = shader.fragmentShader.replace('void main() {', `float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+        float vn3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y),
+                     mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+        void main() { float cragH = 0.0, cragK = 0.0;`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        if (cragK > 0.01) {   // bump the shading normal with the crags (screen-space derivatives of their height)
+          vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
+          float det = dot(sx, r1);
+          vec3 grad = sign(det) * (dFdx(cragH) * r1 + dFdy(cragH) * r2) * 1.4;
+          normal = normalize(abs(det) * normal - grad);
         }`);
     };
     mat.customProgramCacheKey = () => 'rime-floor';
@@ -623,6 +810,7 @@ export function createRimeWorld(scene) {
     const white = new THREE.Color('#f6fcff'), aqua = new THREE.Color('#a6e0f2'), blue = new THREE.Color('#3f9fd6'), deepIce = new THREE.Color('#2f78b8'), glass = new THREE.Color('#8fdcf4');
     const old = new THREE.Color('#d9eef0'), algae = new THREE.Color('#9fb88a');
     const shallow = new THREE.Color('#8f9aa6'), mid = new THREE.Color('#4d6079'), abyss = new THREE.Color('#2a3552'), frost = new THREE.Color('#e6f6ff');
+    const basaltR = new THREE.Color('#4a4c55'), basaltW = new THREE.Color('#62564d'), siltR = new THREE.Color('#77808a'), ember = new THREE.Color('#b06a3a');
     const pink = new THREE.Color('#e9a0b4'), olive = new THREE.Color('#a3a46a'), lichen = new THREE.Color('#c9b88a');
     for (const m of solids.masses) {
       const how = look.get(m) || {};
@@ -651,6 +839,15 @@ export function createRimeWorld(scene) {
           const d = -y, n1 = noise3(x * 0.3, y * 0.3, z * 0.3), n2 = noise3(x * 1.1 + 7, y * 1.1, z * 1.1 - 3);
           out.copy(shallow).lerp(mid, smoothstep(14, 46, d)).lerp(abyss, smoothstep(55, 92, d));
           if (how.stone) out.copy(shallow).lerp(lichen, 0.35);
+          if (how.basalt) {   // dark columnar rock: long vertical joints, a little warmer than the slate, silt on what faces up
+            const joint = noise3(x * 1.3, y * 0.07, z * 1.3);
+            out.copy(basaltR).lerp(how.dark ? basaltR : basaltW, smoothstep(0.3, 0.7, n1)).multiplyScalar(0.75 + 0.5 * joint);
+            out.lerp(siltR, smoothstep(0.75, 0.95, n.y) * (how.dark ? 0.3 : 0.45));
+            if (how.dark) out.lerp(abyss, 0.25);
+            if (how.vent) { const k = smoothstep(ventTop.y - 4, ventTop.y, y) * smoothstep(4, 1, Math.hypot(x - ventTop.x, z - ventTop.z)); out.lerp(ember, k * 0.7); }
+            out.multiplyScalar(0.85 + 0.2 * n2);
+            return;
+          }
           const crust = smoothstep(0.52, 0.7, noise3(x * 0.2 + 11, y * 0.2, z * 0.2 + 3)) * (1 - smoothstep(18, 40, d));
           out.lerp(n1 > 0.5 ? pink : olive, crust * 0.5 * Math.max(0, n.y));
           out.multiplyScalar(0.76 + 0.34 * n1 + 0.1 * n2 + 0.12 * n.y);
@@ -704,8 +901,117 @@ export function createRimeWorld(scene) {
     chunks.push({ mesh, x: mesh.boundingSphere.center.x, y: mesh.boundingSphere.center.y, z: mesh.boundingSphere.center.z, r: mesh.boundingSphere.radius, big: true });
   }
 
+  // ---------- the seamount's vent: a column of bubbles rising to the ice, a shimmer of warm water, a faint glow ----------
+  vents.push(ventTop.clone());
+  const column = (() => {
+    let top = -0.3; while (top > -12 && ceiling.mass.sdf(ventTop.x, top, ventTop.z) < 0) top -= 0.2;
+    const H = top - ventTop.y, N = 1300, info = new Float32Array(N * 4), pos = new Float32Array(N * 3), r = mulberry32(777);
+    for (let i = 0; i < N; i++) { info[i * 4] = r(); info[i * 4 + 1] = r() * 6.283; info[i * 4 + 2] = Math.sqrt(r()); info[i * 4 + 3] = r(); }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('aInfo', new THREE.BufferAttribute(info, 4));
+    const U = { uTime: time, uBase: { value: ventTop.clone() }, uH: { value: H }, uScale: { value: 300 }, uFog: { value: 0.03 }, uFogCol: { value: new THREE.Color() } };
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: U,
+      vertexShader: /* glsl */ `
+        uniform float uTime; uniform vec3 uBase; uniform float uH; uniform float uScale; uniform float uFog;
+        attribute vec4 aInfo; varying float vA;
+        void main() {
+          float sp = 0.75 + 0.5 * aInfo.w;
+          float t = fract(aInfo.x + uTime * 1.6 * sp / uH);
+          float y = t * uH, spread = 0.35 + 3.6 * pow(t, 1.4), ang = aInfo.y + uTime * (aInfo.z - 0.5) * 0.9 + y * 0.08;
+          vec3 p = uBase + vec3(cos(ang) * spread * aInfo.z, y, sin(ang) * spread * aInfo.z);
+          p.x += sin(y * 0.23 + uTime * 0.6) * 0.9 * t; p.z += cos(y * 0.19 + uTime * 0.45) * 0.7 * t;
+          vec4 mv = viewMatrix * vec4(p, 1.0);
+          float dist = -mv.z, fogK = exp(-uFog * uFog * dist * dist);
+          vA = smoothstep(0.0, 0.04, t) * (1.0 - smoothstep(0.88, 1.0, t)) * fogK * smoothstep(0.6, 2.5, dist);
+          gl_PointSize = (0.16 + 0.3 * aInfo.w) * (0.75 + 0.9 * t) * uScale / max(dist, 0.5);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: /* glsl */ `
+        varying float vA;
+        void main() {
+          float d = length(gl_PointCoord - 0.5);
+          float a = (1.0 - smoothstep(0.38, 0.5, d)) * (0.3 + 0.7 * smoothstep(0.15, 0.42, d)) * vA * 0.85;
+          if (a < 0.01) discard;
+          gl_FragColor = vec4(vec3(0.82, 0.95, 1.0) * a, a);
+        }`,
+    });
+    const pts = new THREE.Points(geo, mat);
+    pts.frustumCulled = false; pts.renderOrder = 6;
+    group.add(pts);
+    // the shimmer: two crossed ribbons of rippling, faintly warm water up the column
+    const smat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: U,
+      vertexShader: /* glsl */ `
+        uniform float uTime; uniform float uFog; varying vec2 vUv; varying float vF;
+        void main() {
+          vUv = uv;
+          vec3 p = position; p.x *= 0.6 + 2.2 * pow(uv.y, 1.3);
+          p.x += sin(uv.y * 9.0 + uTime * 0.8) * 0.5 * uv.y;
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          vF = exp(-uFog * uFog * mv.z * mv.z);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform float uTime; varying vec2 vUv; varying float vF;
+        void main() {
+          float across = 1.0 - abs(vUv.x - 0.5) * 2.0;
+          float ripple = 0.55 + 0.45 * sin(vUv.y * 46.0 - uTime * 3.1 + sin(vUv.x * 9.0 + uTime) * 1.5);
+          float a = across * across * ripple * smoothstep(0.0, 0.06, vUv.y) * (1.0 - smoothstep(0.8, 1.0, vUv.y)) * vF * 0.22;
+          vec3 c = mix(vec3(1.0, 0.72, 0.45), vec3(0.7, 0.9, 1.0), smoothstep(0.0, 0.35, vUv.y));
+          gl_FragColor = vec4(c * a, a);
+        }`,
+    });
+    const sgeo = new THREE.PlaneGeometry(2.6, H, 1, 24).translate(0, H / 2, 0);
+    const shimmer = new THREE.Group();
+    for (let k = 0; k < 2; k++) { const m = new THREE.Mesh(sgeo, smat); m.rotation.y = k * Math.PI / 2; m.renderOrder = 5; shimmer.add(m); }
+    shimmer.position.copy(ventTop); group.add(shimmer);
+    // a faint warm glow at the vent's mouth
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+    const g2 = cv.getContext('2d'), grd = g2.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grd.addColorStop(0, 'rgba(255,190,120,0.9)'); grd.addColorStop(0.35, 'rgba(255,140,70,0.35)'); grd.addColorStop(1, 'rgba(255,120,60,0)');
+    g2.fillStyle = grd; g2.fillRect(0, 0, 64, 64);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.55 }));
+    glow.position.copy(ventTop).add(new THREE.Vector3(0, 0.8, 0)); glow.scale.set(5, 5, 1); glow.renderOrder = 6;
+    group.add(glow);
+    const mid = ventTop.y + H / 2;
+    for (const m of [pts, shimmer, glow]) chunks.push({ mesh: m, x: ventTop.x, y: mid, z: ventTop.z, r: H / 2 + 4, big: true });
+    return { U, x: ventTop.x, z: ventTop.z, y0: ventTop.y, y1: top, r: 4 };
+  })();
+  // ---------- ice teeth under the sea ice ----------
+  {
+    const parts = [], r = mulberry32(4545);
+    const spike = (ox, oz, len, rad, lean) => {
+      const g = new THREE.CylinderGeometry(rad, 0.02, len, 6, 3).translate(ox, -len / 2, oz);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {   // jagged: each ring pushed in and out (keyed on position, so the seam stays closed)
+        const y = p.getY(i), h = noise2(p.getX(i) * 3.1 + y * 1.7 + 4, p.getZ(i) * 3.1 - y * 1.3);
+        const k = 1 + (h - 0.5) * 0.7 * smoothstep(-len, -0.2 * len, y);
+        p.setX(i, ox + (p.getX(i) - ox) * k + lean * -y / len); p.setZ(i, oz + (p.getZ(i) - oz) * k);
+      }
+      g.computeVertexNormals();
+      return g;
+    };
+    parts.push({ geo: spike(0, 0, 1, 0.5, 0), color: '#bfe8f8' }, { geo: spike(0.32, 0.12, 0.55, 0.22, 0.08), color: '#a6dcf2' }, { geo: spike(-0.26, -0.2, 0.4, 0.18, -0.06), color: '#a6dcf2' });
+    const geo = mergeColored(parts);
+    const p = geo.attributes.position, col = geo.attributes.color, deep = new THREE.Color('#2f7cc0'), cc = new THREE.Color();
+    for (let i = 0; i < p.count; i++) { cc.setRGB(col.getX(i), col.getY(i), col.getZ(i)).lerp(deep, smoothstep(-0.1, -0.9, p.getY(i))); col.setXYZ(i, cc.r, cc.g, cc.b); }
+    const mat = addCaustics(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), time, 0.3, 0.62);
+    const mesh = new THREE.InstancedMesh(geo, mat, iceTeeth.length), o = new THREE.Object3D(), tint = new THREE.Color();
+    iceTeeth.forEach((t, i) => {
+      o.position.set(t.x, t.y, t.z); o.rotation.set(t.tilt, t.ry, 0); o.scale.set(t.w, t.len, t.w); o.updateMatrix();
+      mesh.setMatrixAt(i, o.matrix); mesh.setColorAt(i, tint.setRGB(1, 1, 1).offsetHSL(0, 0, (r() - 0.5) * 0.12));
+    });
+    mesh.computeBoundingSphere();
+    group.add(mesh);
+    const bs = mesh.boundingSphere;
+    chunks.push({ mesh, x: bs.center.x, y: bs.center.y, z: bs.center.z, r: bs.radius, big: true });
+    S.iceTeethMesh = mesh;
+  }
+
   // ---------- the living floor: the reef's plants and creatures, in cold-water kinds and colours (js/reef.js) ----------
-  const reef = createReef({ group, time, floorDepth, solids, colliders, vents, gradient, bare: true, forests: KELP_BEDS, forestAt: bedAt });
+  const reef = createReef({ group, time, floorDepth, solids, colliders, vents, gradient, bare: true, forests: KELP_BEDS, forestAt: bedAt, extraKinds: COLD_KINDS });
   const blocked = reef.blocked, tc = new THREE.Color(), tn = new THREE.Vector3();
   const up = (x, z, k = 1) => tn.set((floorDepth(x + 1, z) - floorDepth(x - 1, z)) * 0.5 * k, 1, (floorDepth(x, z + 1) - floorDepth(x, z - 1)) * 0.5 * k).normalize().clone();
   const inside = (x, z, m = 4) => rimeEdge(x, z) > -m;
@@ -763,8 +1069,8 @@ export function createRimeWorld(scene) {
         const s = 0.7 + r() * 0.8, which = r();
         if (which < 0.45) put('feather', x, -d - 0.05, z, r() * 6.283, s * 1.2, s * 1.2, s * 1.2, tc.set('#7e4a40').lerp(new THREE.Color('#5e4250'), r()));
         else if (which < 0.8) put('ribbon', x, -d - 0.05, z, r() * 6.283, s, s, s, tc.set('#6e5c38').lerp(new THREE.Color('#4f5a3a'), r()));
-        else if (which < 0.9) put('urchin', x, -d, z, 0, 1, 1, 1, pick(r, ['#5b7a3a', '#6a3a6a']));
-        else put('star', x, -d + 0.02, z, r() * 6.283, s, s, s, pick(r, ['#c8603e', '#b0503e', '#c88a5a', '#8a6a8a']), up(x, z));
+        else if (which < 0.9) put('urchin', x, -d, z, 0, 0.45, 0.45, 0.45, pick(r, ['#8a4a3e', '#7a4644']));
+        else put('star', x, -d + 0.02, z, r() * 6.283, s * 0.45, s * 0.45, s * 0.45, pick(r, ['#a8644a', '#9a5a48', '#b08a6a', '#8a7470']), up(x, z));
       }
       habitats.push({ kind: 'forest', x: f.x, y: -floorDepth(f.x, f.z) + 3, z: f.z, r: f.r * 0.8 });
     }
@@ -786,20 +1092,20 @@ export function createRimeWorld(scene) {
   // cold-water life: plumose anemones, soft corals and sponges on the trench walls, sea pens and glass sponges in the deep
   {
     const r = mulberry32(6606);
-    const ANEM = ['#f6f1ea', '#ffb27a', '#ffd9c0', '#f08a6a', '#fff4d8'], SOFT = ['#e0605a', '#ff8fa8', '#f0a050', '#d85a8a'], PEN = ['#ffe0c8', '#c8d8ff', '#ffc8f0', '#d8fff0'];
+    const ANEM = ['#e4ded4', '#d2b4a0', '#dccabc', '#c4988a', '#e8e0cc'], SOFT = ['#a8685c', '#b08a86', '#b89070', '#9c7078'], PEN = ['#e4d8c8', '#ccd0d8', '#d8ccd0', '#d0d8d0'];
     const life = (count, tries, ok, each) => { for (let i = 0, n = 0; n < count && i < tries; i++) { const { x, z } = sample(r), d = floorDepth(x, z); if (d < 1.5 || !inside(x, z, 6) || !ok(x, z, d) || blocked(x, -d + 0.4, z)) continue; each(x, z, d); n++; } };
     life(420, 40000, (x, z, d) => d > 14 && d < 64 && fbm2(x * 0.05 + 80, z * 0.05 + 11, 2) > 0.46, (x, z, d) => {
       const u = up(x, z, 0.75), k = r(), s = 0.7 + r() * 0.8;
       if (k < 0.4) put('anemone', x, -d, z, r() * 6.283, s, s * (1 + r() * 0.4), s, tc.set(pick(r, ANEM)).lerp(new THREE.Color('#b9a8e8'), smoothstep(30, 60, d) * 0.3), u);
-      else if (k < 0.7) put('soft', x, -d, z, r() * 6.283, s * 1.2, s * 1.2, s * 1.2, tc.set(pick(r, SOFT)), u);
-      else if (k < 0.85) put('encrust', x, -d, z, r() * 6.283, s, s * 0.8, s, tc.set('#f0a0b8').offsetHSL((r() - 0.5) * 0.05, 0, 0), u);
-      else put('barrel', x, -d, z, r() * 6.283, s, s, s, tc.set('#c9b48a'), u);
+      else if (k < 0.7) put('soft', x, -d, z, r() * 6.283, s * 0.7, s * 0.7, s * 0.7, tc.set(pick(r, SOFT)), u);
+      else if (k < 0.85) put('encrust', x, -d, z, r() * 6.283, s * 0.7, s * 0.5, s * 0.7, tc.set('#9c8890').offsetHSL((r() - 0.5) * 0.05, 0, 0), u);
+      else put('barrel', x, -d, z, r() * 6.283, s * 0.6, s * 0.6, s * 0.6, tc.set('#b8ac94'), u);
     });
-    life(200, 30000, (x, z, d) => d > 3 && d < 30 && r() < 0.4, (x, z, d) => { const s = 0.6 + r() * 0.8; put(r() < 0.5 ? 'star' : 'urchin', x, -d + 0.02, z, r() * 6.283, s, s, s, r() < 0.5 ? pick(r, ['#ff6a3d', '#e0453a', '#ff9a3d', '#b05ad0', '#f6d04a']) : pick(r, ['#5b7a3a', '#6a3a6a', '#3a4a7a']), up(x, z)); });
-    life(160, 30000, (x, z, d) => d > 4 && d < 40 && r() < 0.35, (x, z, d) => { const s = 0.8 + r() * 0.9; put('anemone', x, -d, z, r() * 6.283, s, s * 1.3, s, tc.set(pick(r, ANEM)), up(x, z, 0.6)); });
-    life(90, 30000, (x, z, d) => d > 16 && d < 34 && r() < 0.5, (x, z, d) => { const s = 0.8 + r() * 0.9; put('cucumber', x, -d, z, r() * 6.283, s, s, s, pick(r, ['#c8603a', '#e8b080', '#8a5a3a']), up(x, z)); });
-    life(340, 50000, (x, z, d) => d > 40 && fbm2(x * 0.035 - 40, z * 0.035 + 22, 2) > 0.46 && (!inPit(x, z, 2) || r() < 0.25), (x, z, d) => { const s = 0.7 + r() * 1.1; put('seapen', x, -d - 0.03, z, r() * 6.283, s, s, s, pick(r, PEN)); });
-    life(160, 50000, (x, z, d) => d > 50 && fbm2(x * 0.04 + 70, z * 0.04 - 33, 2) > 0.5, (x, z, d) => { const s = 0.8 + r() * 0.9; put('glass', x, -d, z, r() * 6.283, s, s, s, tc.set(pick(r, ['#e8f6ff', '#d8e4ff', '#f4ecff'])), up(x, z, 0.6)); });
+    life(200, 30000, (x, z, d) => d > 3 && d < 30 && r() < 0.4, (x, z, d) => { const s = (0.6 + r() * 0.8) * 0.5; put(r() < 0.5 ? 'star' : 'urchin', x, -d + 0.02, z, r() * 6.283, s, s, s, r() < 0.5 ? pick(r, ['#ab6a50', '#94564a', '#b48460', '#86747a', '#a89470']) : pick(r, ['#8a4a3e', '#7a4a48', '#6e5a58']), up(x, z)); });
+    life(160, 30000, (x, z, d) => d > 4 && d < 40 && r() < 0.35, (x, z, d) => { const s = (0.8 + r() * 0.9) * 0.7; put('anemone', x, -d, z, r() * 6.283, s, s * 1.3, s, tc.set(pick(r, ANEM)), up(x, z, 0.6)); });
+    life(90, 30000, (x, z, d) => d > 16 && d < 34 && r() < 0.5, (x, z, d) => { const s = (0.8 + r() * 0.9) * 0.6; put('cucumber', x, -d, z, r() * 6.283, s, s, s, pick(r, ['#9c6a50', '#b8a088', '#7a5c4a']), up(x, z)); });
+    life(170, 50000, (x, z, d) => d > 40 && fbm2(x * 0.035 - 40, z * 0.035 + 22, 2) > 0.46 && (!inPit(x, z, 2) || r() < 0.25) && up(x, z).y > 0.8, (x, z, d) => { const s = (0.7 + r() * 1.1) * 0.6; put('seapen', x, -d - 0.03, z, r() * 6.283, s, s, s, pick(r, PEN)); });
+    life(60, 50000, (x, z, d) => d > 50 && fbm2(x * 0.04 + 70, z * 0.04 - 33, 2) > 0.5 && up(x, z).y > 0.7, (x, z, d) => { const s = (0.8 + r() * 0.9) * 0.6; put('glass', x, -d, z, r() * 6.283, s, s, s, tc.set(pick(r, ['#c4ccd2', '#c0c4d0', '#ccc6cc'])), up(x, z, 0.6)); });
     life(120, 50000, (x, z, d) => d > 70 && fbm2(x * 0.04 + 5, z * 0.04 + 60, 2) > 0.5 && up(x, z).y > 0.75, (x, z, d) => { const s = 0.8 + r(); put('worms', x, -d - 0.05, z, r() * 6.283, s, s, s, '#ffffff', up(x, z, 0.6)); });
     for (const v of vents) for (let k = 0; k < 8; k++) { const a = r() * 6.283, q = 1.5 + r() * 4, x = v.x + Math.cos(a) * q, z = v.z + Math.sin(a) * q, d = floorDepth(x, z); if (Math.abs(-d - v.y) > 4 || up(x, z).y < 0.75 || blocked(x, -d + 0.4, z)) continue; const s = 0.8 + r() * 1.1; put('worms', x, -d - 0.05, z, r() * 6.283, s, s, s, '#ffffff', up(x, z, 0.6)); }
     // frost-white anemones on the ledges and pillars
@@ -815,7 +1121,7 @@ export function createRimeWorld(scene) {
         gradient(m, p.x, p.y, p.z, g, 0.25);
         if (g.y < 0.1) continue;
         const s = 0.5 + r() * 0.6;
-        put(r() < 0.6 ? 'anemone' : 'encrust', p.x, p.y, p.z, r() * 6.283, s, s, s, tc.set(pick(r, r() < 0.5 ? ANEM : ['#f0a0b8', '#ffc0a0'])), g.clone());
+        put(r() < 0.6 ? 'anemone' : 'encrust', p.x, p.y, p.z, r() * 6.283, s, s, s, tc.set(pick(r, r() < 0.5 ? ANEM : ['#b08890', '#b89a8c'])), g.clone());
         n++;
       }
     }
@@ -835,6 +1141,132 @@ export function createRimeWorld(scene) {
       }
     }
     for (const g of grottos) { const p = g.inside; shellSys.add(p.x + 1.5, fyAt(p.x + 1.5, p.z + 1) + 0.12, p.z + 1, 5, g.name); }
+  }
+  // ---------- cold-water life on the floor: fan worms, sponges, brittle stars, urchins, coralline crust and cobbles ----------
+  // Muted and small (the colours of the photographs come from the camera's light): a light scatter all over, thicker in a
+  // few garden patches past 8 m and in showcase spots along the ways a diver swims. Steep ground gets what clings, the deep
+  // fewer, paler and a little bigger. Never in rock, on the clam's ledge, in the sinkhole's shaft or a grotto's mouth.
+  {
+    const r = mulberry32(7707), u0 = new THREE.Vector3();
+    const homes = shellSys.list.map((s) => s.home), rocks = colliders.filter((c) => c.kind === 'rock');
+    const keepOut = grottos.flatMap((g) => [g.mouth, g.inside, g.exit]);
+    const postX = PLAY_X - 46, postW = trenchHalf(postX), posts = [across(postX, -(postW + 4.5)), across(postX, postW + 4.5)];
+    const C = {
+      fanworm: [0.6, 1.1, ['#c2bac6', '#d0c8c4', '#b4a9b6', '#cac2b8']],
+      fingerSponge: [0.6, 1, ['#ac9762', '#a08c66', '#b4a276']],
+      tubeSponge: [0.6, 1, ['#d4ccbe', '#c6beb0', '#bab0a2']],
+      ballSponge: [0.55, 1.05, ['#c09a84', '#b48a7a', '#bc9e88', '#a88a7c']],
+      brittle: [0.7, 1.15, ['#a46a54', '#966050', '#ac846c', '#9a8a7e']],
+      crust: [0.35, 0.75, ['#9a7e88', '#907884', '#a28a90', '#968088']],
+      cobble: [0.8, 1.4, ['#d8d0d0', '#c8c0c4', '#e0d8d4']],
+      hydroid: [0.7, 1.25, ['#d0ccc4', '#c4c0b8', '#d6d0c6']],
+      urchin: [0.32, 0.5, ['#8a4a3e', '#7a4644', '#8c5a4e']],
+      anemone: [0.4, 0.7, ['#e0d8cc', '#d0b8a8', '#c8c0c8']],
+      glass: [0.45, 0.75, ['#c0c6cc', '#c8c4be', '#bcbcc4']],
+      seapen: [0.45, 0.75, ['#d4c8b8', '#bcc0c8', '#c8bcc0']],
+    };
+    // what grows here: shallow scour, the middle depths, the deep; steep ground apart
+    const ZONES = {
+      steep: [['crust', 34], ['ballSponge', 20], ['fanworm', 16], ['tubeSponge', 8], ['hydroid', 10], ['anemone', 12]],
+      shallow: [['brittle', 26], ['urchin', 18], ['cobble', 24], ['ballSponge', 10], ['fanworm', 14], ['crust', 8]],
+      mid: [['fanworm', 20], ['fingerSponge', 11], ['tubeSponge', 11], ['ballSponge', 13], ['brittle', 12], ['cobble', 10], ['crust', 8], ['urchin', 7], ['hydroid', 8]],
+      deep: [['fanworm', 20], ['tubeSponge', 15], ['hydroid', 16], ['ballSponge', 9], ['brittle', 10], ['crust', 7], ['glass', 4], ['cobble', 6], ['fingerSponge', 8]],
+      abyss: [['glass', 12], ['seapen', 12], ['hydroid', 22], ['fanworm', 20], ['tubeSponge', 13], ['brittle', 9], ['crust', 6]],
+    };
+    const choose = (list) => { let t = 0; for (const e of list) t += e[1]; let q = r() * t; for (const e of list) if ((q -= e[1]) <= 0) return e[0]; return list[0][0]; };
+    const grey = new THREE.Color('#aeb0b4');
+    function grow(x, z, d, crowd = 0) {
+      const u = up(x, z, 0.9), steep = u.y < 0.74;
+      const zone = steep ? 'steep' : d < 5.5 ? 'shallow' : d < 40 ? 'mid' : d < 62 ? 'deep' : 'abyss';
+      const name = choose(ZONES[zone]), c = C[name];
+      const deep = smoothstep(55, 82, d), s = lerp(c[0], c[1], r()) * (1 + 0.4 * deep) * (d < 5.5 ? 0.8 : 1) * (1 + crowd * 0.15 * r());
+      tc.set(pick(r, c[2])).offsetHSL((r() - 0.5) * 0.03, (r() - 0.5) * 0.06, (r() - 0.5) * 0.08).lerp(grey, 0.3 * deep);
+      const lean = name === 'seapen' || name === 'glass' || name === 'hydroid' ? up(x, z, 0.4) : name === 'fanworm' || name === 'fingerSponge' || name === 'tubeSponge' ? up(x, z, 0.65) : u;
+      const sink = name === 'crust' || name === 'brittle' ? 0.03 : name === 'cobble' ? 0.04 : 0.06;
+      if (name === 'seapen' || name === 'glass') { if (steep) return false; }
+      put(name, x, -d - sink * s, z, r() * 6.283, s, s * (name === 'crust' || name === 'brittle' ? 1 : 0.9 + r() * 0.25), s, tc, lean.clone());
+      return true;
+    }
+    function ok(x, z, d, m = 0.6) {
+      if (d < 1.3 || !inside(x, z, 6) || onClamLedge(x, z)) return false;
+      if (inPit(x, z, 1.5) && d < RIME_INTERNAL.PIT.floor - 3) return false;   // (the sinkhole's shaft stays open; its floor may grow)
+      if (iceOver(x, z) > d - 1.5) return false;
+      for (const p of keepOut) if (Math.hypot(p.x - x, p.y + d, p.z - z) < 8) return false;
+      for (const p of posts) if (Math.hypot(p.x - x, p.z - z) < 3) return false;
+      for (const h of homes) if (Math.abs(h.x - x) < 0.9 && Math.abs(h.z - z) < 0.9) return false;
+      for (const c of rocks) if (Math.abs(c.x - x) < c.r + 0.5 && Math.hypot(c.x - x, c.z - z) < c.r * 0.92 && c.y + c.r * 0.5 > -d) return false;
+      return !blocked(x, -d + m, z) && !blocked(x, -d + 0.15, z);
+    }
+    // 1. the light scatter: everywhere, thinner in the scoured shallows
+    for (let i = 0, n = 0; n < 11000 && i < 150000; i++) {
+      const { x, z } = sample(r), d = floorDepth(x, z);
+      if (r() > (d < 5 ? 0.45 : 1) || !ok(x, z, d)) continue;
+      if (grow(x, z, d)) n++;
+    }
+    // 2. what clings to the steep walls of the trench and the ranges, set square to the slope
+    for (let i = 0, n = 0; n < 1400 && i < 60000; i++) {
+      const { x, z } = sample(r), d = floorDepth(x, z);
+      if (d < 8 || up(x, z, 0.9).y > 0.74 || !ok(x, z, d, 0.4)) continue;
+      if (grow(x, z, d)) n++;
+    }
+    // 3. patches: gardens where a slow noise is high (past 8 m), and the showcase spots by the routes
+    const patch = (cx, cz, R, want, crowd = 1) => {
+      for (let i = 0, n = 0; n < want && i < want * 12; i++) {
+        const a = r() * 6.283, q = Math.sqrt(r()) * R, x = cx + Math.cos(a) * q, z = cz + Math.sin(a) * q;
+        if (r() > (1 - smoothstep(0.35, 1, q / R)) * (0.3 + 0.7 * smoothstep(0.4, 0.62, fbm2(x * 0.3 + 9, z * 0.3 - 4, 2)))) continue;
+        const d = floorDepth(x, z);
+        if (!ok(x, z, d)) continue;
+        if (grow(x, z, d, crowd)) n++;
+      }
+    };
+    const gardens = [];
+    for (let i = 0; i < 6000 && gardens.length < 22; i++) {
+      const { x, z } = sample(r), d = floorDepth(x, z);
+      if (d < 9 || !inside(x, z, 14) || fbm2(x * 0.035 + 13, z * 0.035 - 7, 2) < 0.6 || gardens.some((g) => Math.hypot(g[0] - x, g[1] - z) < 40)) continue;
+      gardens.push([x, z]);
+    }
+    for (const [x, z] of gardens) patch(x, z, 6 + r() * 4, 50 + ((r() * 40) | 0));
+    const lip = (x, side, out = 3) => { const a = across(x, side * (trenchHalf(x) + out)); return [a.x, a.z]; };
+    const SHOW = [
+      [[4, -118], 7, 34], [[-6, -78], 8, 50], [[6, -40], 8, 60], [lip(2, -1, 2), 9, 80],   // spawn to the trench
+      [lip(postX, -1, 9), 8, 70], [lip(postX, 1, 9), 7, 50],                                  // round the warning post (the sign stays clear)
+      [lip(-96, -1), 9, 80], [lip(-40, 1), 9, 70], [lip(30, -1), 8, 70], [lip(92, 1), 9, 70],   // the trench lips
+      [[crown.x + 4, crown.z - 6], 10, 55], [[-100, trenchZ(-100)], 9, 60],                                                  // on the floor under the crowned berg's keel
+      [lip(-128, -1, -6), 10, 70], [lip(-128, 1, -6), 10, 60],                                // round the foot of the Organ Pipes
+      [[107.8, 26], 9, 60], [[96, 44], 8, 50],                                                 // round the Smokestacks
+      [[122, 18], 9, 60], [[156, 46], 9, 60], [[138, 6], 8, 45],                              // the seamount's lower flanks
+      [[188, 31], 10, 80], [[170, 40], 8, 50], [[170, 58], 9, 50],                            // the valley floor and a saddle
+    ];
+    for (const [[x, z], R, want] of SHOW) patch(x, z, R, want, 1.5);
+    for (const v of vents) if (Math.hypot(v.x - ventTop.x, v.z - ventTop.z) > 1) patch(v.x, v.z, 7, 14);
+    // 4. a skirt of life round some of the big boulders
+    for (const c of rocks) {
+      if (r() > 0.4 || c.y < -95) continue;
+      for (let k = 0, n = 3 + ((r() * 5) | 0); k < n; k++) {
+        const a = r() * 6.283, q = c.r * (1 + r() * 0.6), x = c.x + Math.cos(a) * q, z = c.z + Math.sin(a) * q, d = floorDepth(x, z);
+        if (ok(x, z, d)) grow(x, z, d, 1);
+      }
+    }
+    // 5. on the tops of the ledges and the towers: crust, sponges and fan worms
+    const g = new THREE.Vector3();
+    for (const m of solids.masses) {
+      if (m.kind !== 'rock' || (look.get(m) || {}).wall) continue;
+      const s0 = m.sphere;
+      for (let i = 0, n = 0; n < 9 && i < 50; i++) {
+        const th = r() * 6.283, cy = 0.55 + r() * 0.45, sr = Math.sqrt(1 - cy * cy);
+        const dir = u0.set(-sr * Math.cos(th), -cy, -sr * Math.sin(th)), p = new THREE.Vector3(s0.center.x - dir.x * s0.radius, s0.center.y - dir.y * s0.radius, s0.center.z - dir.z * s0.radius);
+        let hit = false;
+        for (let k = 0; k < 90; k++) { const dd = m.sdf(p.x, p.y, p.z); if (dd < 0.05) { hit = true; break; } p.addScaledVector(dir, Math.max(0.1, dd * 0.8)); }
+        if (!hit || p.y < fyAt(p.x, p.z) + 0.5 || p.y > -3 || p.y < -96 || onClamLedge(p.x, p.z)) continue;
+        if (Math.hypot(p.x - ventTop.x, p.z - ventTop.z) < 7 && p.y > ventTop.y - 3) continue;   // (the vent's mouth stays clear)
+        gradient(m, p.x, p.y, p.z, g, 0.25);
+        if (g.y < 0.35) continue;
+        const name = pick(r, ['crust', 'crust', 'ballSponge', 'fanworm', 'tubeSponge', 'hydroid']), c = C[name], s = lerp(c[0], c[1], r()) * (name === 'crust' ? 0.6 : 0.85);
+        tc.set(pick(r, c[2])).offsetHSL(0, 0, (r() - 0.5) * 0.08);
+        put(name, p.x, p.y - 0.03, p.z, r() * 6.283, s, s, s, tc, g.clone());
+        n++;
+      }
+    }
   }
   for (const s of shellSys.list) reef.keepClear(s.home.x, s.home.y, s.home.z);
   for (const ch of reef.build()) { ch.max = 84; chunks.push(ch); }
@@ -1052,7 +1484,7 @@ export function createRimeWorld(scene) {
   // ---------- light and fog ----------
   const fogCol = new THREE.Color(), tmp = new THREE.Vector3(), edgeN = { x: 0, z: 0 };
   const curtain = new THREE.Color('#8aa6b0');
-  let shade01 = 0, edge01 = 0, forest01 = 0;
+  let shade01 = 0, edge01 = 0, forest01 = 0, basin01 = 0;
   const DENSITY = [[0, 0.018], [15, 0.022], [45, 0.031], [75, 0.039], [100, 0.045]];
   const HEMI = [[0, 1.25], [4, 1.25], [15, 0.95], [45, 0.4], [60, 0.26], [75, 0.18], [100, 0.14]];
   const SUN = [[0, 1.45], [4, 1.45], [15, 1.0], [45, 0.13], [62, 0], [100, 0]];
@@ -1104,6 +1536,15 @@ export function createRimeWorld(scene) {
     warningPost: { x: post.x, y: post.y, z: post.z, sign: post.sign.clone(), far: post.far, ropeEnds: post.ends.map((e) => e.clone()) },
     seaIce: { x0: ceiling.x0, x1: ceiling.x1, holes: ceiling.holes.map((h) => ({ ...h })), pockets: ceiling.pockets.map((p) => ({ ...p })) },
     trenchEnd: { x: TRENCH_END, y: -floorDepth(TRENCH_END, trenchZ(TRENCH_END)), z: trenchZ(TRENCH_END) },
+    // the rugged deep under the sea ice: its basin (an ellipse; its floor 70 to 80 m, ranges rising to 19 m), the vent
+    // seamount and the bubble column off its summit (keep that clear), the towers (solid), and where the ice teeth hang
+    rugged: {
+      basin: { ...RIDGE_BASIN, floor: [70, 80], peaks: 19 },
+      ventMount: { x: VENT_MOUNT.x, z: VENT_MOUNT.z, r: VENT_MOUNT.r, summit: fyAt(VENT_MOUNT.x, VENT_MOUNT.z), vent: ventTop.clone() },
+      bubbleColumn: { x: column.x, z: column.z, y0: column.y0, y1: column.y1, r: column.r },
+      spires: spires.map((t) => ({ name: t.name, x: +t.x.toFixed(1), z: +t.z.toFixed(1), r: +t.r.toFixed(1), top: +t.top.toFixed(1), bottom: +t.bottom.toFixed(1) })),
+      iceTeeth: iceTeeth.length,
+    },
   };
   // where jellyfish drift (chapter2.js hangs them here): strung along the trench, in the middle of the water
   const jellySpots = [];
@@ -1116,6 +1557,11 @@ export function createRimeWorld(scene) {
       const y = -lerp(24, F - 8, 0.35 + r() * 0.4);
       if (solids.dist(a.x, y, a.z) < 6) continue;
       jellySpots.push({ x: a.x, y, z: a.z, s: 1 + r() * 1.6 });
+    }
+    // and a few over the basin's valleys, drifting between the ranges (clear of the rock and of the vent's bubbles)
+    for (const [x, y, z] of [[150, -38, 52], [188, -40, 8], [196, -46, 42], [166, -50, 16]]) {
+      if (floorDepth(x, z) < -y + 8 || solids.dist(x, y, z) < 6 || Math.hypot(x - column.x, z - column.z) < 10 || jellySpots.some((j) => Math.hypot(j.x - x, j.z - z) < 12)) continue;
+      jellySpots.push({ x, y, z, s: 1.2 + r() * 1.4 });
     }
   }
 
@@ -1133,7 +1579,8 @@ export function createRimeWorld(scene) {
     fogCol.multiplyScalar(1 - shade01 * 0.35);
     scene.fog.color.copy(fogCol);
     scene.background.copy(fogCol);
-    scene.fog.density = ramp(depth, DENSITY) * (1 + forest01 * 0.3) * (1 + edge01 * 1.1);
+    basin01 = lerp(basin01, basinK(cp.x, cp.z), damp(1.5, dt));
+    scene.fog.density = ramp(depth, DENSITY) * (1 + forest01 * 0.3) * (1 + edge01 * 1.1) * (1 - 0.36 * basin01);   // (clearer water over the basin: the ranges show from afar)
     const dim = 1 - shade01;
     hemi.intensity = ramp(depth, HEMI) * dim;
     sun.intensity = ramp(depth, SUN) * dim * dim;
@@ -1187,6 +1634,7 @@ export function createRimeWorld(scene) {
     snowU.uAmbient.value = clamp(hemi.intensity / 1.25, 0, 1);
     sparkU.uCam.value.copy(cp); sparkU.uScale.value = viewHeight;
     sparkU.uAmount.value = smoothstep(45, 85, depth) * 0.8;
+    column.U.uScale.value = viewHeight; column.U.uFog.value = scene.fog.density;
   }
 
   const solidAt = (p, margin = 0) => solids.isSolid(p, margin);
@@ -1226,9 +1674,18 @@ export function createRimeWorld(scene) {
         for (const k of ceiling.pockets) { const q = (k.x - p.x) ** 2 + (k.z - p.z) ** 2; if (q < bd) { bd = q; best = k; } }
         if (best) out.set(best.x - p.x, 0, best.z - p.z); else iceGrid.centre(n, out).sub(p).setY(0);
       }
-      if (out.lengthSq() < 0.25) out.set(0, 1, 0);
+      if (out.lengthSq() < 0.25) return out.set(0, 1, 0);
+      // deep down, rise as well on the way: over the ranges and towers in the basin, not into them (level from 9 m up, under the keels)
+      const hl = Math.hypot(out.x, out.z);
+      out.y = hl * 0.85 * smoothstep(-9, -16, p.y);
       return out.normalize();
     },
     triangles() { let t = 0; for (const m of solids.masses) t += m.triangles || 0; return t; },
+    // the highest the floor rises within `rad` of (x, z): on the steep crags the camera keeps clear of the slope beside it
+    groundTop(x, z, rad) {
+      let y = fyAt(x, z);
+      for (let a = 0; a < 6; a++) y = Math.max(y, fyAt(x + Math.cos(a * 1.047) * rad, z + Math.sin(a * 1.047) * rad) - rad * 0.35);
+      return y;
+    },
   };
 }

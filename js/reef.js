@@ -427,6 +427,130 @@ const SHAPES = {
     const g = new THREE.LatheGeometry(q ? [V2(0.08, 0), V2(0.14, 0.3), V2(0.26, 0.75), V2(0.3, 1.05), V2(0.24, 1.1), V2(0.16, 0.8), V2(0.02, 0.4)] : [V2(0.08, 0), V2(0.28, 0.9), V2(0.22, 1.1)], q ? 10 : 4);
     return finish(add(acc(), g, { color: (x, y, z) => { const k = lerp(0.55, 1, y) * (0.85 + 0.15 * Math.sin(Math.atan2(z, x) * 10)); return [k, k, k]; }, bend: () => [0, 0.22, 0] }));
   },
+
+  // ----- cold-water kinds (only the Rime Coast grows these: COLD_KINDS) -----
+  // fan worm: a thin pale stalk under a crown of fine filaments; the crown snaps shut when the diver comes close
+  fanworm(q) {
+    const a = acc(), H = 0.5, sway = (x, y) => 0.05 * y * y;
+    if (!q) {
+      add(a, new THREE.ConeGeometry(0.035, H, 3, 1, true), { pos: [0, H / 2, 0], color: [0.6, 0.6, 0.6], bend: sway });
+      add(a, new THREE.ConeGeometry(0.13, 0.1, 5, 1, true), { pos: [0, H + 0.04, 0], rot: [Math.PI, 0, 0], color: [0.72, 0.72, 0.72], bend: sway });
+      return finish(a);
+    }
+    add(a, tube([V3(0, 0, 0), V3(0.015, H * 0.5, 0), V3(0, H, 0.01)], [0.028, 0.024, 0.022], 4, 0), { color: grad(0.5, 0.72, 0, H), bend: sway });
+    const top = V3(0, H, 0.01), N = 13;
+    for (let i = 0; i < N; i++) {
+      const an = (i / N) * 6.283 + hash(i) * 0.2, out = V3(Math.cos(an), 0, Math.sin(an)), len = 0.2 + hash(i, 2) * 0.06;
+      const pts = [0, 0.5, 1].map((t) => top.clone().addScaledVector(out, len * (0.15 + 0.85 * t) * (0.6 + 0.4 * t)).add(V3(0, len * (1.1 * t - 0.25 * t * t), 0)));
+      pts[0].copy(top).addScaledVector(out, 0.02);
+      const side = V3(-out.z, 0, out.x);
+      add(a, strip(pts, [0.02, 0.03, 0.012], side), {
+        color: (x, y, z) => { const t = clamp(Math.hypot(x - top.x, y - top.y, z - top.z) / len, 0, 1), k = lerp(0.82, 1.12, t) * (0.94 + 0.08 * Math.sin(t * 16)); return [k, k, k]; },
+        bend: (x, y, z) => { const t = clamp(Math.hypot(x - top.x, y - top.y, z - top.z) / len, 0, 1); return [sway(x, y) + 0.04 * t, 0, 1]; },
+        pivot: (x, y, z) => [lerp(x, top.x, 0.82), top.y - 0.02 + (y - top.y) * 0.25, lerp(z, top.z, 0.82)],
+      });
+    }
+    return finish(a);
+  },
+  // finger sponge: a few blunt branching fingers
+  fingerSponge(q) {
+    const a = acc(), col = (x, y) => { const k = lerp(0.62, 1.05, smoothstep(0, 0.6, y)); return [k, k, k]; };
+    if (!q) { for (let i = 0; i < 3; i++) { const an = i * 2.1 + 0.3; add(a, new THREE.ConeGeometry(0.07, 0.5, 3, 1, true), { pos: [Math.cos(an) * 0.08, 0.22, Math.sin(an) * 0.08], rot: [Math.sin(an) * 0.35, 0, -Math.cos(an) * 0.35], color: col }); } return finish(a); }
+    for (let i = 0; i < 4; i++) {
+      const an = i * 1.7 + 0.3, lean = 0.25 + hash(i, 4) * 0.3, h = 0.32 + hash(i) * 0.18, r = 0.045 + hash(i, 2) * 0.012;
+      const b = V3(Math.cos(an) * 0.05, 0, Math.sin(an) * 0.05), m = V3(Math.cos(an) * lean * h * 0.4, h * 0.55, Math.sin(an) * lean * h * 0.4), t = V3(Math.cos(an) * lean * h, h, Math.sin(an) * lean * h).add(b);
+      add(a, tube([b, m.add(b), t], [r * 1.2, r, r * 0.9], 5, 0.9), { color: col });
+      for (let k = 0; k < 2; k++) {
+        const a2 = an + (k ? 1.1 : -1.1), q = 0.1 + hash(i, k + 6) * 0.08, from = b.clone().lerp(t, 0.55);
+        add(a, tube([from, from.clone().add(V3(Math.cos(a2) * q * 0.6, q * 0.5, Math.sin(a2) * q * 0.6)), from.clone().add(V3(Math.cos(a2) * q * 0.8, q * 1.3, Math.sin(a2) * q * 0.8))], [r * 0.85, r * 0.8, r * 0.75], 4, 0.9), { color: col });
+      }
+    }
+    return finish(a);
+  },
+  // volcano sponge: lumpy chalky tubes, wide at the foot, open at the top
+  tubeSponge(q) {
+    const a = acc();
+    if (!q) { for (let i = 0; i < 2; i++) add(a, new THREE.CylinderGeometry(0.08, 0.15, 0.42 - i * 0.12, 4, 1, true), { pos: [i * 0.13, 0.2 - i * 0.06, i * 0.05], color: [0.9, 0.9, 0.9] }); return finish(a); }
+    for (let i = 0; i < 3; i++) {
+      const an = i * 2.2, h = 0.32 + hash(i) * 0.26, w = 0.09 + hash(i, 2) * 0.03, at = { pos: [Math.cos(an) * 0.11 * (i ? 1 : 0.2), 0, Math.sin(an) * 0.11 * (i ? 1 : 0.2)], rot: [Math.sin(an) * 0.12, 0, -Math.cos(an) * 0.12] };
+      const g = new THREE.LatheGeometry([V2(w * 1.6, -0.04), V2(w * 1.25, h * 0.3), V2(w * 0.95, h * 0.7), V2(w * 0.8, h), V2(w * 0.55, h - 0.02)], 6), p = g.attributes.position;
+      for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k), n = 1 + 0.16 * noise2(Math.atan2(z, x) * 1.3 + i * 7, y * 9 + i); p.setXYZ(k, x * n, y, z * n); }
+      g.computeVertexNormals();
+      add(a, g, { ...at, color: (x, y) => { const k = lerp(0.7, 1.04, smoothstep(0, h, y)); return [k, k, k]; } });
+      add(a, new THREE.LatheGeometry([V2(w * 0.56, h - 0.02), V2(w * 0.4, h - 0.1), V2(0, h - 0.16)], 6), { ...at, color: '#5a524c' });
+    }
+    return finish(a);
+  },
+  // ball sponges: a cluster of round puffs, one or two up on short stalks
+  ballSponge(q) {
+    const a = acc();
+    if (!q) { add(a, new THREE.OctahedronGeometry(0.13), { pos: [0, 0.11, 0], color: [0.95, 0.95, 0.95] }); add(a, new THREE.OctahedronGeometry(0.09), { pos: [0.15, 0.08, 0.06], color: [0.85, 0.85, 0.85] }); return finish(a); }
+    for (let i = 0; i < 4; i++) {
+      const an = i * 2.4 + 0.5, q = i ? 0.12 + hash(i) * 0.1 : 0, s = 0.07 + hash(i, 2) * 0.06, stalk = i === 1 || i === 3 ? 0.08 + hash(i, 3) * 0.1 : 0;
+      const x = Math.cos(an) * q, z = Math.sin(an) * q;
+      if (stalk) add(a, new THREE.CylinderGeometry(0.014, 0.022, stalk + s * 0.5, 4, 1, true), { pos: [x, (stalk + s * 0.5) / 2, z], color: [0.6, 0.6, 0.6] });
+      add(a, new THREE.SphereGeometry(s, 6, 4), { pos: [x, stalk + s * 0.85, z], scale: [1, 0.92, 1], color: (xx, y) => { const k = lerp(0.68, 1.05, smoothstep(stalk, stalk + s * 1.7, y)); return [k, k, k]; } });
+    }
+    return finish(a);
+  },
+  // brittle star: a small disc and five long thin arms that curl on the floor (and twitch a little)
+  brittle() {
+    const a = acc();
+    add(a, new THREE.SphereGeometry(0.06, 7, 3, 0, 6.283, 0, 1.6), { pos: [0, 0.008, 0], scale: [1, 0.45, 1], color: (x, y, z) => { const k = 0.82 + 0.25 * Math.pow(Math.abs(Math.sin(Math.atan2(z, x) * 2.5)), 2); return [k, k, k]; } });
+    for (let i = 0; i < 5; i++) {
+      const an = (i / 5) * 6.283 + 0.2, curl = (hash(i, 3) - 0.5) * 2.2, L = 0.42 + hash(i) * 0.12, pts = [];
+      for (let k = 0; k <= 6; k++) { const t = k / 6, a2 = an + curl * t * t; pts.push(V3(Math.cos(an) * 0.04 + Math.cos(a2) * L * t, 0.018 + 0.02 * Math.sin(t * 3.1) * (1 - t), Math.sin(an) * 0.04 + Math.sin(a2) * L * t)); }
+      add(a, tube(pts, pts.map((p, k) => lerp(0.017, 0.005, k / 6)), 3, 1), {
+        color: (x, y, z) => { const t = clamp(Math.hypot(x, z) / L, 0, 1), k = (0.95 - 0.15 * t) * (0.92 + 0.1 * Math.sin(t * 40)); return [k, k, k]; },
+        bend: (x, y, z) => 0.1 * clamp(Math.hypot(x, z) / L, 0, 1) ** 2,
+      });
+    }
+    return finish(a);
+  },
+  // coralline crust: a thin lobed patch of pink stone hugging the ground, knobbled, paler at the growing edge
+  crust() {
+    const R = [0, 0.45, 0.8, 1], S = 14, pos = [], cols = [], idx = [];
+    for (let i = 0; i < R.length; i++) for (let j = 0; j < S; j++) {
+      const th = (j / S) * 6.283, lob = 0.5 * (1 + 0.22 * Math.sin(th * 3 + 0.8) + 0.12 * Math.sin(th * 5 + 2)), r = R[i] * lob;
+      pos.push(Math.cos(th) * r, 0.05 * (1 - R[i] * R[i]) + (i === 1 || i === 2 ? 0.012 * Math.sin(th * 7 + i) : 0) + 0.004, Math.sin(th) * r);
+      const k = (i === 3 ? 1.1 : 0.86 + 0.12 * hash(i * S + j)); cols.push(k, k, k);
+    }
+    for (let i = 0; i < R.length - 1; i++) for (let j = 0; j < S; j++) { const a0 = i * S + j, b0 = i * S + (j + 1) % S; idx.push(a0, b0, a0 + S, b0, b0 + S, a0 + S); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    g.setIndex(idx); g.computeVertexNormals();
+    const a = add(acc(), g, {});
+    for (let k = 0; k < 3; k++) { const an = k * 1.9, q = 0.08 + hash(k, 9) * 0.18; add(a, new THREE.SphereGeometry(0.035, 5, 2, 0, 6.283, 0, 1.6), { pos: [Math.cos(an) * q, 0.03, Math.sin(an) * q], scale: [1, 0.7, 1], color: [1.02, 1.02, 1.02] }); }
+    return finish(a);
+  },
+  // cobbles: a few dark red-brown stones, pink coralline crusting their tops (colour in the vertices; tint near-white)
+  cobble() {
+    const a = acc();
+    for (let i = 0; i < 3; i++) {
+      const an = i * 2.3, q = i ? 0.16 + hash(i) * 0.12 : 0, s = 0.09 + hash(i, 2) * 0.07, seed = i * 3.7;
+      const g = new THREE.IcosahedronGeometry(1, i ? 0 : 1), p = g.attributes.position, cols = [];
+      for (let k = 0; k < p.count; k++) {
+        _v.fromBufferAttribute(p, k);
+        const crust = _v.y > 0.15 && noise2(_v.x * 2.4 + seed, _v.z * 2.4 - seed) > 0.42 - _v.y * 0.25;
+        const base = i === 1 ? [0.42, 0.36, 0.36] : i === 2 ? [0.5, 0.4, 0.4] : [0.44, 0.34, 0.38];
+        cols.push(...(crust ? [0.74, 0.55, 0.6] : base));
+      }
+      g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+      add(a, g, { pos: [Math.cos(an) * q, s * 0.28, Math.sin(an) * q], scale: [s * (1.1 + hash(i, 3) * 0.4), s * 0.62, s * (0.9 + hash(i, 4) * 0.3)], rot: [0, hash(i, 5) * 6, 0] });
+    }
+    return finish(a);
+  },
+  // hydroids: a tuft of thread-thin white stalks with tiny heads
+  hydroid() {
+    const a = acc(), sway = (x, y) => 0.12 * y * y;
+    for (let i = 0; i < 4; i++) {
+      const an = i * 1.9, h = 0.32 + hash(i) * 0.24, lean = 0.12 + hash(i, 2) * 0.15, b = V3(Math.cos(an) * 0.04, 0, Math.sin(an) * 0.04);
+      const pts = [b, b.clone().add(V3(Math.cos(an) * lean * h * 0.3, h * 0.5, Math.sin(an) * lean * h * 0.3)), b.clone().add(V3(Math.cos(an) * lean * h, h, Math.sin(an) * lean * h))];
+      for (const sd of [V3(Math.sin(an), 0, -Math.cos(an)), V3(Math.cos(an), 0, Math.sin(an))]) add(a, strip(pts, [0.016, 0.012, 0.008], sd), { color: grad(0.6, 0.95, 0, h), bend: sway });
+      add(a, new THREE.OctahedronGeometry(0.025), { pos: [pts[2].x, pts[2].y + 0.015, pts[2].z], scale: [1, 1.4, 1], color: [1.08, 1.08, 1.08], bend: sway(0, h) });
+    }
+    return finish(a);
+  },
 };
 // how far out the skin of a unit bommie is along a direction
 export function bommieR(x, y, z) { return 0.8 + 0.3 * fbm2(x * 1.6 + y * 0.9 + 3, z * 1.6 - y * 0.8 + 9, 2) + 0.07 * noise2(x * 4 + z * 2, y * 4 - z * 2); }
@@ -481,6 +605,11 @@ const KINDS = [
   ['anemone', 0, 1], ['mushroom', 0, 1], ['lettuce', 1, 1], ['encrust', 0, 1], ['bommie', 0, 1], ['rockL', 0, 1], ['rockS', 0, 1], ['rubble', 0, 1],
   ['pebbles', 0, 0, 15], ['kelpS', 1, 1], ['kelpM', 1, 1], ['kelpL', 1, 1], ['ribbon', 1, 1], ['feather', 1, 1], ['grass', 1, 1],
   ['urchin', 0, 0, 17], ['star', 0, 0, 16], ['cucumber', 0, 0, 16], ['clam', 0, 0, 20], ['worms', 1, 1], ['seapen', 1, 1], ['glass', 0, 1],
+];
+// cold-water kinds that only the Rime Coast asks for (createReef's `extraKinds`), so the reef's own pools stay as they are
+export const COLD_KINDS = [
+  ['fanworm', 1, 1], ['fingerSponge', 0, 1], ['tubeSponge', 0, 1], ['ballSponge', 0, 1], ['brittle', 0, 0, 17],
+  ['crust', 0, 0, 17], ['cobble', 0, 0, 17], ['hydroid', 1, 0, 17],
 ];
 const NEAR_R = 24, CS = 16, FAR_CELL = 50;
 
@@ -560,9 +689,9 @@ const CORAL = {
 
 // `bare`: build only the machinery (the pools, the far copies, the sway), and let the caller put() what grows where
 // (the Rime Coast does); `forests` and `forestAt` then say where its kelp is thick.
-export function createReef({ group, time, floorDepth, solids, colliders, vents, gradient, bare = false, forests = FORESTS, forestAt: thickAt = forestAt }) {
+export function createReef({ group, time, floorDepth, solids, colliders, vents, gradient, bare = false, forests = FORESTS, forestAt: thickAt = forestAt, extraKinds = [] }) {
   const push = { pts: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector4(0, 99, 0, 0)) }, rad: { value: [2.5, 2.5, 2.5, 2.5, 2.5, 4.2] } };
-  const types = KINDS.map(([name, leafy, hasFar, R]) => ({ name, leafy: !!leafy, hasFar: !!hasFar, R: hasFar ? NEAR_R : R, near: SHAPES[name](1), far: hasFar ? SHAPES[name](0) : null, pos: [], mats: [], cols: [], n: 0 }));
+  const types = [...KINDS, ...extraKinds].map(([name, leafy, hasFar, R]) => ({ name, leafy: !!leafy, hasFar: !!hasFar, R: hasFar ? NEAR_R : R, near: SHAPES[name](1), far: hasFar ? SHAPES[name](0) : null, pos: [], mats: [], cols: [], n: 0 }));
   const T = Object.fromEntries(types.map((t) => [t.name, t]));
   for (const t of types) { t.near.computeBoundingSphere(); t.bound = t.near.boundingSphere.radius + t.near.boundingSphere.center.length(); }
   const kelpSpots = [], habitats = [], seeps = [], bommies = [];

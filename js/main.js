@@ -604,8 +604,10 @@ function placePenguin(dt) {
 
 // The sea floor hides the view as surely as rock does (a cave's water runs under it, and does not).
 const vG = new THREE.Vector3();
+// (a map with steep, craggy ground says how high it rises within `rad` of a point, so the camera keeps off a cliff beside it too)
+const groundY = (x, z, rad) => (world.groundTop ? world.groundTop(x, z, rad) : floorY(x, z));
 function underGround(x, y, z, rad) {
-  return y < floorY(x, z) + rad && !world.inCave(vG.set(x, y, z), 0.4);
+  return y < groundY(x, z, rad) + rad && !world.inCave(vG.set(x, y, z), 0.4);
 }
 // How far from `a` toward `b` the camera can sit before rock, ice or the sea floor gets in the way (0..1).
 function viewClear(a, b, rad) {
@@ -625,7 +627,7 @@ function camSpot(i, dist, portrait, out) {
   const [turn, lift, back] = CAM_SPOTS[i], cp = Math.cos(P.pitch), yaw = P.yaw + turn, d = dist * back;
   out.set(P.pos.x - Math.sin(yaw) * cp * d, P.pos.y - Math.sin(P.pitch) * d + (i === 0 && portrait ? 2.3 : lift), P.pos.z - Math.cos(yaw) * cp * d);
   out.y = Math.min(out.y, (P.cave && P.surf !== null ? P.surf : 0) - 0.3);
-  if (i === 0 && !P.cave && !world.inCave(out, 0.4)) out.y = Math.max(out.y, floorY(out.x, out.z) + 0.7);
+  if (i === 0 && !P.cave && !world.inCave(out, 0.4)) out.y = Math.max(out.y, groundY(out.x, out.z, 0.7) + 0.7);
   return out;
 }
 function updateCamera(dt) {

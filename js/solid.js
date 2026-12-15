@@ -12,8 +12,18 @@ export function noise3(x, y, z) {
 }
 
 // Shapes: ['s', x, y, z, r]   ['e', x, y, z, rx, ry, rz]   ['c', ax, ay, az, bx, by, bz, ra, rb?]
+//         ['h', x, y0, z, y1, r, turn]: an upright six-sided column from y0 to y1 (r to its flats), turned about y
 function shapeDist(s, x, y, z) {
   if (s[0] === 's') return Math.hypot(x - s[1], y - s[2], z - s[3]) - s[4];
+  if (s[0] === 'h') {
+    const c = Math.cos(s[6] || 0), sn = Math.sin(s[6] || 0), dx = x - s[1], dz = z - s[3];
+    let px = Math.abs(dx * c - dz * sn), py = Math.abs(dx * sn + dz * c);
+    const kx = -0.8660254, ky = 0.5, kz = 0.57735, r = s[5], m = 2 * Math.min(kx * px + ky * py, 0);
+    px -= m * kx; py -= m * ky;
+    const qx = px - Math.min(Math.max(px, -kz * r), kz * r), qy = py - r;
+    const a = Math.hypot(qx, qy) * Math.sign(qy), hh = (s[4] - s[2]) / 2, b = Math.abs(y - (s[2] + s[4]) / 2) - hh;
+    return Math.min(Math.max(a, b), 0) + Math.hypot(Math.max(a, 0), Math.max(b, 0));
+  }
   if (s[0] === 'e') {
     const px = x - s[1], py = y - s[2], pz = z - s[3];
     const k0 = Math.hypot(px / s[4], py / s[5], pz / s[6]);
@@ -28,6 +38,7 @@ function shapeBox(s, box) {
   const grow = (x, y, z, rx, ry, rz) => { box.expandByPoint(new THREE.Vector3(x - rx, y - ry, z - rz)); box.expandByPoint(new THREE.Vector3(x + rx, y + ry, z + rz)); };
   if (s[0] === 's') grow(s[1], s[2], s[3], s[4], s[4], s[4]);
   else if (s[0] === 'e') grow(s[1], s[2], s[3], s[4], s[5], s[6]);
+  else if (s[0] === 'h') { const r = s[5] * 1.16; grow(s[1], s[2], s[3], r, 0, r); grow(s[1], s[4], s[3], r, 0, r); }
   else { const r = Math.max(s[7], s[8] ?? 0); grow(s[1], s[2], s[3], r, r, r); grow(s[4], s[5], s[6], r, r, r); }
 }
 
