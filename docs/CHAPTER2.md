@@ -9,13 +9,28 @@ Chapter 1 ends with the shard and a note that Old Brinewick, back at the Berg, m
 ### 0. Brinewick reads the shard (card)
 Shown once chapter 1 is finished, on the title screen or at the start of the next dive.
 
-> Old Brinewick turns the shard over in a flipper and squints. "Shardbearer's hand, sure as tide. Listen."
+> Old Brinewick turns the shard over in a flipper and squints. "Shardbearer's hand, sure as tide. It's a story. Listen."
 >
-> *"Past the warm water, where the ice runs to the edge of the world, I left what I could not carry with the pups who never stop playing. Find the crowned ice. Below it, they keep my four, and the old shell keeps my key. North, then wave, then horn, then light."*
+> *The night the fog ate the world, I was far from the Berg with no stars to steer by.*
+> *I asked the one with a single trembling finger, who only ever points one way, and it showed me where home must be.*
+> *The swim was long and cold, so I held tight to the old giant's smile, the one the waves are carved into, and it kept my courage up.*
+> *When I was close enough to hear the ice creak, I put my beak to the curl that remembers the sea and blew until the whole Berg woke.*
+> *And they hung out the glass that holds a sun, and I followed its light to the door.*
+>
+> *Past the warm water, where the ice runs to the edge of the world, I left what I could not carry with the pups who never stop playing. Find the crowned ice. Tell my story under it, and the old shell will give you my key.*
 >
 > "The Rime Coast," says Brinewick. "Cold enough to crack a beak. Bring the scuba suit."
 
-The last line of the inscription is the clam's order (step 3). Players won't spot that yet, and they shouldn't.
+**The order is hidden in the story.** No line names an object or gives a number. Each object is told as a riddle, and the order comes from what happens: you find your way, you make the long swim, you call when you're close, and they light your way home.
+
+| Story line | Object | Symbol on it |
+|---|---|---|
+| "a single trembling finger, who only ever points one way" | Brass compass (the needle) | a star |
+| "the old giant's smile, the one the waves are carved into" | Whale-tooth carving | a wave |
+| "the curl that remembers the sea", blown "until the whole Berg woke" | Shell horn | a spiral |
+| "the glass that holds a sun", "followed its light" | Lantern lens | a sun |
+
+"Tell my story under it" is the hint that the clam wants the objects in the order of the story. When you win each object from a pup, its card describes it in words that echo the story ("A brass compass. Its needle trembles, but it only ever points one way."), so players can match them up.
 
 ### 1. Find clues, solve the riddle (where to dive)
 The Rime Coast has several big icebergs. Only one has the **crowned** top (three ice points like a crown). From the surface, many look alike, and the crown is hidden by fog unless you are close or underneath looking up.
@@ -50,10 +65,10 @@ A pup that loses its object doesn't sulk: it chirps, flips, and follows you arou
 ### 3. The giant clam
 On the sea floor under the berg, about 25 m down, sits a giant clam ringed by four empty stone sockets. Its shell is carved with the Shardbearer's mark. With all four objects, swim close and a small tray of the four objects appears; tap them in the order you think is right, and each one floats into the next socket.
 
-- **Right order** (north, wave, horn, light = compass, tooth, horn, lens): the sockets light up one by one, the clam groans open, and a heavy key glows inside. Swim in and take it.
+- **Right order** (the order of the story: compass, tooth, horn, lens): the sockets light up one by one, the clam groans open, and a heavy key glows inside. Swim in and take it.
 - **Wrong order**: the clam snaps shut, a burst of bubbles and sand throws the objects out, and the pups dart in to grab them, chirping happily. Back to step 2. It's quicker the second time because they stay close to the clam, but they still play.
 
-The order is in the last line of Brinewick's translation. If a player is stuck, the riddle card can underline that line after two wrong tries.
+The order is the order of Brinewick's story. If a player is stuck, after two wrong tries the riddle card adds Brinewick's nudge: "Tell it the way the Shardbearer lived it, start to finish." After four, it highlights the four object lines of the story in gold, still without naming the objects.
 
 ### 4. The key (card, end of chapter 2)
 > The key is cold, heavy and old, with the Shardbearer's mark on the bow. It doesn't belong to anything under the sea. Somewhere back on shore, a door has been waiting for it.
