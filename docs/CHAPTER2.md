@@ -73,6 +73,18 @@ On the sea floor under the berg, about 25 m down, sits a giant clam ringed by fo
 
 The order is the order of Brinewick's story. If a player is stuck, after two wrong tries the riddle card adds Brinewick's nudge: "Tell it the way the Shardbearer lived it, start to finish." After four, it highlights the four object lines of the story in gold, still without naming the objects.
 
+### The satchel and placing the objects
+**Carrying.** Objects you win go into the penguin's **satchel**. The swim HUD only shows four small pips by the air bar (one fills per object), and only during chapter 2. The menu gets a **Satchel** page: each object as a card with a portrait and a description that echoes the story ("Its needle trembles, but it only ever points one way."). This is where players work out which object is which line of the riddle. The objects stay in the satchel after the chapter, ready for later chapters.
+
+**At the clam.** Swim within about 5 m of the clam and slow down, and a **placing tray** slides up from the bottom of the screen:
+- The top row shows four numbered **socket slots** (1 to 4), matching the four sockets around the clam, which light in turn from the hinge.
+- The bottom row shows your four **object tiles** (big, at least 56 px, easy to tap with a thumb).
+- Tap an object and it floats out of the satchel in 3D, along the water, into the next empty socket. Its slot in the tray fills.
+- Tap a placed object to take it back, until the fourth is in.
+- The fourth object checks the answer at once: right and the clam opens; wrong and it snaps shut and scatters them to the pups (step 3).
+
+While the tray is open, the penguin holds still in a gentle hover, so you don't drift away mid-choice. Swimming away or tapping X closes it, and anything placed stays in its socket until you come back. An air pocket under the ledge beside the clam keeps it fair for snorkelers, so they can take their time.
+
 ### 4. The key (card, end of chapter 2)
 > The key is cold, heavy and old, with the Shardbearer's mark on the bow. It doesn't belong to anything under the sea. Somewhere back on shore, a door has been waiting for it.
 
