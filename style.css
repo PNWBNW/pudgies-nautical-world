@@ -138,6 +138,21 @@ h2 { margin: 0; font-size: 24px; font-weight: 700; }
 .outfit-card .name { font-weight: 700; font-size: 18px; }
 .outfit-card ul { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; line-height: 1.35; opacity: 0.9; }
 .outfit-card .tag { position: absolute; top: -9px; right: 10px; background: #a66bff; border-radius: 999px; font-size: 11px; font-weight: 700; padding: 1px 9px; letter-spacing: 0.08em; }
+/* the map picker: two small cards under the outfits; a locked map shakes its head */
+.maps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.map-card { position: relative; display: flex; align-items: center; gap: 7px; min-height: 48px; padding: 4px 10px 4px 6px; background: rgba(255, 255, 255, 0.06); border: 2px solid var(--line); border-radius: 16px; text-align: left; touch-action: manipulation; color: #fff; }
+.map-card.sel { background: rgba(255, 255, 255, 0.18); border-color: #fff; box-shadow: 0 4px 0 rgba(6, 34, 74, 0.4); }
+.map-card .mico { width: 32px; height: 32px; flex: none; }
+.map-card .mtxt { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.map-card .mname { font-weight: 700; font-size: 15px; white-space: nowrap; }
+.map-card .msub { font-size: 11.5px; opacity: 0.8; }
+.map-card .mlock { display: none; position: absolute; top: -8px; right: -6px; width: 22px; height: 22px; filter: drop-shadow(0 2px 0 rgba(6, 34, 74, 0.5)); }
+.map-card.locked { background: rgba(0, 10, 30, 0.25); border-style: dashed; }
+.map-card.locked .mico, .map-card.locked .mname { opacity: 0.55; }
+.map-card.locked .mlock { display: block; }
+.map-card.nope { animation: nope 0.36s; }
+@keyframes nope { 20% { transform: translateX(-5px); } 45% { transform: translateX(5px); } 70% { transform: translateX(-3px); } }
+body.map-rime #quest { display: none; }
 .go { margin-top: 16px; width: 100%; min-height: 58px; border-radius: 999px; background: linear-gradient(180deg, #ffc163, var(--orange)); border: 4px solid #fff; color: #fff;
   font-size: 24px; font-weight: 700; box-shadow: 0 6px 0 rgba(6, 34, 74, 0.45); text-shadow: 0 2px 0 rgba(120, 50, 0, 0.35); touch-action: manipulation; }
 .go:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(6, 34, 74, 0.45); }
@@ -152,7 +167,7 @@ h2 { margin: 0; font-size: 24px; font-weight: 700; }
   h1 { font-size: 36px; } .lede { margin-bottom: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .toast, #combo.bump, #cards .card.flip, .chip.pulse, #air.low, #lock .ring { animation-duration: 0.01s; animation-iteration-count: 1; }
+  .map-card.nope, .toast, #combo.bump, #cards .card.flip, .chip.pulse, #air.low, #lock .ring { animation-duration: 0.01s; animation-iteration-count: 1; }
 }
 
 /* ---------- story ---------- */
@@ -212,8 +227,9 @@ html, body { height: 100dvh; }
 /* a phone on its side, with or without the browser's bars: everything fits in a short, wide window */
 @media (max-height: 520px) and (orientation: landscape) {
   .overlay { padding: calc(8px + var(--sat)) calc(12px + var(--sar)) calc(8px + var(--sab)) calc(12px + var(--sal)); place-items: start center; }
-  #title .panel { width: min(760px, 100%); display: grid; grid-template-columns: 1fr 1.15fr; grid-template-areas: "k o" "h o" "l o" "w g"; column-gap: 18px; align-items: center; padding: 12px 16px; border-radius: 22px; margin: auto; }
+  #title .panel { width: min(760px, 100%); display: grid; grid-template-columns: 1fr 1.15fr; grid-template-areas: "k o" "h o" "l m" "w g"; column-gap: 18px; align-items: center; padding: 12px 16px; border-radius: 22px; margin: auto; }
   #title .kicker { grid-area: k; } #title h1 { grid-area: h; font-size: clamp(26px, 5.2vw, 38px); margin: 2px 0; } #title .lede { grid-area: l; margin: 4px auto 6px; font-size: 14px; }
+  #title .maps { grid-area: m; margin-top: 8px; gap: 8px; } .map-card { min-height: 44px; padding: 3px 8px 3px 5px; } .map-card .mico { width: 28px; height: 28px; } .map-card .mname { font-size: 14px; } .map-card .msub { font-size: 11px; }
   #title .outfits { grid-area: o; } #title .go { grid-area: g; margin-top: 10px; min-height: 48px; font-size: 21px; } #title .how { grid-area: w; margin: 4px 0 0; font-size: 12px; }
   .outfit-card { padding: 6px 6px 8px; border-radius: 16px; } .outfit-card .name { font-size: 16px; } .outfit-card ul { font-size: 12px; margin-top: 2px; line-height: 1.25; }
   .outfit-card .art { height: 38px; } .outfit-card .art svg { width: 38px; height: 38px; }
@@ -260,6 +276,11 @@ html, body { height: 100dvh; }
 .z-twilight { --zb: radial-gradient(circle at 50% 48%, rgba(170, 225, 255, 0.62), rgba(170, 225, 255, 0) 60%), linear-gradient(165deg, #2f96dc, #164f9f); }
 .z-dark { --zb: radial-gradient(circle at 50% 48%, rgba(120, 170, 245, 0.5), rgba(120, 170, 245, 0) 60%), linear-gradient(165deg, #1b4a9c, #0a1f5c); }
 .z-midnight { --zb: radial-gradient(circle at 50% 48%, rgba(120, 130, 235, 0.46), rgba(120, 130, 235, 0) 60%), linear-gradient(165deg, #1a2168, #070a2c); }
+/* the Rime Coast's sections: colder, greener-blue water, and ice */
+.z-flats { --zb: radial-gradient(circle at 50% 48%, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0) 60%), linear-gradient(165deg, #9fe6e8, #3fa7bf); }
+.z-ice { --zb: radial-gradient(circle at 50% 48%, rgba(240, 252, 255, 0.78), rgba(240, 252, 255, 0) 60%), linear-gradient(165deg, #d8f6ff 0 14%, #7cc9ea 15%, #2c7fb8); }
+.z-walls { --zb: radial-gradient(circle at 50% 48%, rgba(190, 225, 255, 0.6), rgba(190, 225, 255, 0) 60%), linear-gradient(165deg, #3a7fae, #1d4a78 70%, #3d4a62); }
+.z-deep { --zb: radial-gradient(circle at 50% 48%, rgba(125, 255, 214, 0.32), rgba(125, 255, 214, 0) 58%), linear-gradient(165deg, #183a6a, #06122e); }
 
 .jbook { position: relative; width: min(1100px, 100%); height: min(720px, 100%); padding: 0; overflow: hidden; text-align: left; border-radius: 24px;
   display: grid; grid-template-columns: 212px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
@@ -276,6 +297,24 @@ html, body { height: 100dvh; }
 .jbar { margin-top: 5px; height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
 .jbar i { display: block; height: 100%; min-width: 10px; border-radius: 999px; background: linear-gradient(90deg, #ffd23f, #ff9a2e); transition: width 0.4s ease; }
 .jbar.full i { background: linear-gradient(90deg, #8dffb0, #5fe6ff); }
+/* which map's creatures: the reef's or the Rime Coast's */
+#jmaps { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin-top: 8px; padding: 3px; border-radius: 14px; background: rgba(3, 14, 46, 0.45); }
+.jmap { position: relative; display: flex; align-items: center; gap: 4px; min-height: 40px; padding: 2px 5px 2px 3px; border-radius: 11px; border: 0; background: transparent; color: #fff; text-align: left; transition: background 0.15s, color 0.15s; }
+.jmap .mi { width: 22px; height: 22px; flex: none; }
+.jmap span { display: flex; flex-direction: column; min-width: 0; line-height: 1.1; }
+.jmap b { font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jmap small { font-size: 10.5px; font-weight: 600; opacity: 0.75; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.jmap.on { background: #fff; color: var(--ink); box-shadow: 0 2px 0 rgba(3, 14, 46, 0.5); }
+.jmap.on.m-rime { background: linear-gradient(180deg, #ffffff, #dff4ff); }
+.jmap.fresh::after { content: ""; position: absolute; top: -3px; right: -2px; width: 10px; height: 10px; border-radius: 50%; background: var(--pink); border: 2px solid #fff; }
+#jall { display: block; margin-top: 3px; font-size: 11.5px; font-weight: 600; opacity: 0.7; font-variant-numeric: tabular-nums; }
+.away { display: inline-flex; align-items: center; gap: 3px; font-weight: 700; }
+.away .ico { width: 15px; height: 15px; flex: none; }
+.jcard.unknown .away { align-self: flex-start; padding: 1px 9px 1px 5px; border-radius: 999px; background: rgba(255, 127, 176, 0.2); box-shadow: inset 0 0 0 1.5px rgba(255, 127, 176, 0.65); font-size: 12px; }
+.jcard.unknown.elsewhere .m { font-size: 12px; opacity: 0.8; }
+#jdetail .dhead .away { color: #ffc2dc; }
+.jnote.away { background: rgba(127, 196, 230, 0.14); box-shadow: inset 0 0 0 2px rgba(127, 196, 230, 0.5); }
+.jnote.away b { color: #bfe9ff; }
 #jtools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 #jtools #scorebox, #jtools #shellbox, #jtools #baitbox { flex-direction: column; justify-content: center; gap: 0; padding: 6px 2px 5px; min-height: 0; border: 0; border-radius: 14px;
   background: rgba(255, 255, 255, 0.1); backdrop-filter: none; -webkit-backdrop-filter: none; font-variant-numeric: tabular-nums; }
@@ -303,6 +342,7 @@ html, body { height: 100dvh; }
 .jtab.on i { border-color: rgba(6, 34, 74, 0.45); }
 .jtab.fresh::after { content: ""; position: absolute; top: -2px; right: -1px; width: 11px; height: 11px; border-radius: 50%; background: var(--pink); border: 2px solid #fff; }
 .t-all i { background: conic-gradient(#74e4f7 0 25%, #2f96dc 0 50%, #1b4a9c 0 75%, #1a2168 0); }
+.t-flats i { background: #9fe6e8; } .t-ice i { background: linear-gradient(#fff 0 35%, #7cc9ea 36%); } .t-walls i { background: #3a7fae; } .t-deep i { background: #06122e; box-shadow: inset 0 0 0 2px #2b6a6a; }
 .t-sunlit i { background: #74e4f7; } .t-twilight i { background: #2f96dc; } .t-dark i { background: #1b4a9c; } .t-midnight i { background: #1a2168; } .t-squid i { background: #ff8a5c; }
 #jscroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 2px 12px 12px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.3) transparent; }
 #jsection { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 2px 2px 8px; }

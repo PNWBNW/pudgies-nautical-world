@@ -558,7 +558,9 @@ const CORAL = {
   glass: { s: [0.8, 1.7], tints: ['#dff3ff', '#cfe0ff', '#f1e8ff'] },
 };
 
-export function createReef({ group, time, floorDepth, solids, colliders, vents, gradient }) {
+// `bare`: build only the machinery (the pools, the far copies, the sway), and let the caller put() what grows where
+// (the Rime Coast does); `forests` and `forestAt` then say where its kelp is thick.
+export function createReef({ group, time, floorDepth, solids, colliders, vents, gradient, bare = false, forests = FORESTS, forestAt: thickAt = forestAt }) {
   const push = { pts: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector4(0, 99, 0, 0)) }, rad: { value: [2.5, 2.5, 2.5, 2.5, 2.5, 4.2] } };
   const types = KINDS.map(([name, leafy, hasFar, R]) => ({ name, leafy: !!leafy, hasFar: !!hasFar, R: hasFar ? NEAR_R : R, near: SHAPES[name](1), far: hasFar ? SHAPES[name](0) : null, pos: [], mats: [], cols: [], n: 0 }));
   const T = Object.fromEntries(types.map((t) => [t.name, t]));
@@ -599,6 +601,7 @@ export function createReef({ group, time, floorDepth, solids, colliders, vents, 
     put(name, x, y - 0.06 * s, z, r() * 6.283, s * (0.9 + r() * 0.2), s * flat, s * (0.9 + r() * 0.2), tc, up);
   }
 
+  if (!bare) {
   // ---------- rocks and rubble ----------
   {
     const r = mulberry32(1201), deepRock = new THREE.Color('#2e3a58');
@@ -820,6 +823,8 @@ export function createReef({ group, time, floorDepth, solids, colliders, vents, 
     }
   }
 
+  }
+
   // ---------- the near pool and the far copies ----------
   const cells = new Map(), built = [];
   const ckey = (i, k) => (i + 64) * 128 + (k + 64);
@@ -972,7 +977,7 @@ export function createReef({ group, time, floorDepth, solids, colliders, vents, 
 
   // 0..1: how thick the kelp is around a point (inside a forest, below its canopy)
   function kelpAround(p) {
-    const k = forestAt(p.x, p.z);
+    const k = thickAt(p.x, p.z);
     if (k <= 0) return 0;
     const d = floorDepth(p.x, p.z);
     if (p.y + d < -1) return 0;   // in a cave under the forest
@@ -992,7 +997,7 @@ export function createReef({ group, time, floorDepth, solids, colliders, vents, 
   }
   return {
     crabs, keepClear,
-    put, coral, build, blocked, kelpSpots, habitats, seeps, bommies, forests: FORESTS, kelpAround, types, T,
+    put, coral, build, blocked, kelpSpots, habitats, seeps, bommies, forests, kelpAround, types, T,
     update(dt, camera, diver, ring) { if (diver) { updatePush(dt, diver, ring); crabs.update(dt, diver); } fillNear(camera); },
     get nearCount() { return nearCount; },
   };

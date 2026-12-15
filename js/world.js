@@ -5,14 +5,23 @@ import { clamp, lerp, damp, smoothstep, fbm2, noise2, mulberry32, mergeColored, 
 import { makeMass, meshMass, createSolids, gradient, noise3 } from './solid.js';
 import { buildCave, caveDefs, meshCave, castToWall } from './cave.js';
 import { createReef, createShells, forestAt, meadowAt, gardenAt, rubbleAt } from './reef.js';
+import { RIME_WORLD, RIME_ZONES, RIME_SHEET, rimeFloorDepth, rimeWaterColor, createRimeWorld } from './rime.js';
 
-export const WORLD = {
+// Which sea this page shows, decided once as it loads: ?map=reef|rime in the address first, else the one picked on the
+// title screen last time (saved under MAP_KEY), else the reef. Everything below is that map's: the reef's code is as it was.
+export const MAP_KEY = 'deep-breath-map';
+export const MAPS = ['reef', 'rime'];
+export const MAP_FROM_URL = (() => { try { const m = new URLSearchParams(location.search).get('map'); return MAPS.includes(m) ? m : null; } catch (_) { return null; } })();
+export const MAP_ID = MAP_FROM_URL || (() => { try { const m = localStorage.getItem(MAP_KEY); return MAPS.includes(m) ? m : 'reef'; } catch (_) { return 'reef'; } })();
+const RIME = MAP_ID === 'rime';
+
+export const WORLD = RIME ? RIME_WORLD : {
   radius: 240,        // soft edge: a current turns you back
   shallowDepth: 12,   // the snorkel zone ends here
   maxDepth: 100,      // the bottom of the trench
 };
 // The water in four layers. `at` is the depth (metres) where each begins.
-export const ZONES = [
+export const ZONES = RIME ? RIME_ZONES : [
   { id: 'sunlit', name: 'Sunlit shallows', at: 0 },
   { id: 'twilight', name: 'Twilight', at: 15 },
   { id: 'dark', name: 'The dark', at: 45 },
@@ -22,7 +31,7 @@ export const zoneAt = (depth) => (depth >= 75 ? 3 : depth >= 45 ? 2 : depth >= 1
 
 // Depth of the sea floor (metres, positive) at a point: a sunny shelf, the reef slope, a wall that
 // falls to a dark terrace, a second drop to the abyssal plain, and a trench cut through it all.
-export function floorDepth(x, z) {
+function reefFloorDepth(x, z) {
   const r = Math.hypot(x, z);
   const ang = Math.atan2(z, x);
   // wobble the rings so the reef isn't a perfect circle
@@ -43,9 +52,10 @@ export function floorDepth(x, z) {
   d += (noise2(x * 0.21, z * 0.21) - 0.5) * 0.9;
   return clamp(d, 3.5, WORLD.maxDepth);
 }
+export const floorDepth = RIME ? rimeFloorDepth : reefFloorDepth;
 export const floorY = (x, z) => -floorDepth(x, z);
 // The sea floor is drawn as one sheet of SEG x SEG cells over SIZE metres (fish.js lays the buried flatfish on it exactly).
-export const FLOOR_SHEET = { SIZE: 600, SEG: 272 };
+export const FLOOR_SHEET = RIME ? RIME_SHEET : { SIZE: 600, SEG: 272 };
 
 const WATER_STOPS = [
   [0, new THREE.Color('#3cc6e4')],
@@ -57,6 +67,7 @@ const WATER_STOPS = [
   [100, new THREE.Color('#00030b')],
 ];
 export function waterColor(depth, out) {
+  if (RIME) return rimeWaterColor(depth, out);
   for (let i = 1; i < WATER_STOPS.length; i++) {
     const [d1, c1] = WATER_STOPS[i];
     if (depth <= d1 || i === WATER_STOPS.length - 1) {
@@ -73,6 +84,7 @@ function ramp(depth, stops) {
 }
 
 export function createWorld(scene) {
+  if (RIME) return createRimeWorld(scene);
   const time = { value: 0 };
   const rand = mulberry32(20261213);
   const group = new THREE.Group();
@@ -1233,6 +1245,7 @@ export function createWorld(scene) {
   }
 
   return {
+    mapId: 'reef', landmarks: { spawn: { x: 0, y: -0.6, z: 16, yaw: 0 } },
     update, time, kelpSpots, colliders, vents, group, caves, solids, reef, systems,
     shells: shellSys.list, shellSystem: shellSys, forests: reef.forests, habitats: reef.habitats, seeps: reef.seeps,
     kelpAround: (p) => reef.kelpAround(p),

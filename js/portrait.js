@@ -2,16 +2,16 @@
 // The same little renderer turns one model slowly in the journal's detail view. If any of it fails (no second WebGL
 // context to be had, a lost context), everything here answers null and the journal falls back to its flat drawings.
 import * as THREE from '../vendor/three.module.min.js';
-import { SPECIES } from './fish.js';
+import { ALL_SPECIES, SPECIES } from './fish.js';
 
 const W = 440, H = 400;                       // a still: nearly square, like its frame on a page; see-through behind the creature
 const FOV = 24;
 // how each one is turned for its still: yaw (nose to the right and a little toward us), pitch (how far we look down on it)
-const POSE = { flapjack: [1.02, 0.86], ray: [0.92, 0.72], squib: [0.76, 0.36], jetter: [0.76, 0.36], zip: [0.7, 0.24], ribbon: [0.92, 0.24], dozer: [0.95, 0.3], comet: [0.82, 0.24], tuck: [0.92, 0.22] };
+const POSE = { krill: [1.0, 0.28], sculpin: [0.95, 0.5], smelt: [1.0, 0.18], lump: [1.12, 0.22], icefish: [0.92, 0.24], shiver: [0.76, 0.36], eel: [0.98, 0.3], wolf: [1.02, 0.18], flapjack: [1.02, 0.86], ray: [0.92, 0.72], squib: [0.76, 0.36], jetter: [0.76, 0.36], zip: [0.7, 0.24], ribbon: [0.92, 0.24], dozer: [0.95, 0.3], comet: [0.82, 0.24], tuck: [0.92, 0.22] };
 const DEFAULT_POSE = [1.06, 0.2];
-const ROOM = { squib: 1.2, jetter: 1.2, ray: 1.14, flapjack: 1.1 };   // squid arms and wings move outside the still shape
+const ROOM = { shiver: 1.2, eel: 1.12, lump: 1.32, squib: 1.2, jetter: 1.2, ray: 1.14, flapjack: 1.1 };   // squid arms and wings move outside the still shape
 
-// meshes: the fish module's list, one { mesh } per species in SPECIES order
+// meshes: the fish module's list, one { mesh } per species in ALL_SPECIES order (both maps)
 export function createPortraits(meshes) {
   let renderer = null, dead = false, canvas = null;
   let scene, camera, pivot;
@@ -61,7 +61,7 @@ export function createPortraits(meshes) {
     const mat = src.material.clone();
     mat.onBeforeCompile = src.material.onBeforeCompile;
     mat.customProgramCacheKey = src.material.customProgramCacheKey;
-    mat.transparent = false; mat.depthWrite = true; mat.fog = false;
+    mat.transparent = !!sp.clear; mat.depthWrite = true; mat.fog = false;   // (the see-through one stays see-through)
     const mesh = new THREE.InstancedMesh(geo, mat, 1);
     mesh.frustumCulled = false;
     mesh.setMatrixAt(0, m4.identity());
@@ -129,19 +129,19 @@ export function createPortraits(meshes) {
   const api = {
     get ok() { return !dead; },
     // the still for one species (made now if need be), or null
-    get(id) { const sp = SPECIES.find((s) => s.id === id); return sp ? still(sp) : null; },
+    get(id) { const sp = ALL_SPECIES.find((s) => s.id === id); return sp ? still(sp) : null; },
     has(id) { return !!stills[id]; },
     // make the next still that is missing; false when there is nothing left to make
     next() {
       if (dead) return false;
-      const sp = SPECIES.find((s) => !stills[s.id]);
+      const sp = SPECIES.find((s) => !stills[s.id]) || ALL_SPECIES.find((s) => !stills[s.id]);   // (this map's first)
       if (!sp) return false;
       return !!still(sp);
     },
     // Turn one model slowly on `target`, a 2D canvas in the page (its size in CSS pixels is read once). still: draw one frame only.
     spin(id, target, { still: once = false } = {}) {
       stopLive();
-      const sp = SPECIES.find((s) => s.id === id);
+      const sp = ALL_SPECIES.find((s) => s.id === id);
       if (!sp || !target || !init()) return false;
       try {
         const md = model(sp), [yaw0, pitch] = POSE[sp.id] || DEFAULT_POSE;

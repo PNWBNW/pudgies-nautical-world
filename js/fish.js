@@ -1,7 +1,7 @@
-// Fish and squid: fifteen made-up creatures, how they look, how they behave, where they live.
+// Fish and squid: made-up creatures (fifteen on the reef, eight on the Rime Coast), how they look, how they behave, where they live.
 import * as THREE from '../vendor/three.module.min.js';
 import { clamp, lerp, damp } from './util.js';
-import { floorDepth, waterColor, WORLD, FLOOR_SHEET } from './world.js';
+import { floorDepth, waterColor, WORLD, FLOOR_SHEET, MAP_ID } from './world.js';
 
 const TIER = {
   S: { aware: 6.5, sprintT: 1.3, tiredT: 2.4, stareT: 1.6, cruise: 1.7, catchR: 1.0 },
@@ -19,8 +19,8 @@ const NEAR_ABOVE_BELOW = 40;   // schools are only kept within this many metres 
 // group = fish per school, groups = schools kept near the diver. wMin..wMax = what one weighs, in grams.
 // place = where it is put ('sand', 'blue': open water, 'vent'; otherwise by the reef), hug = [lo, hi] metres it keeps above the sea floor,
 // rest = seconds before another turns up once one is caught. Anything written here wins over its tier's numbers.
-// Fifteen creatures in all: thirteen fish and two squid (bait: true).
-export const SPECIES = [
+// The reef's fifteen creatures: thirteen fish and two squid (bait: true). The Rime Coast's eight are further down.
+const REEF_SPECIES = [
   { id: 'pipkin', name: 'Pipkin', tier: 'S', band: [1, 6], size: 0.46, sprint: 7, tired: 4, pts: 10, rarity: 'Common', group: 10, groups: 2, quirk: 'split', main: '#9fd3ff', accent: '#ffd84d', wMin: 8, wMax: 30,
     blurb: 'Tiny and quick. A school splits in two when startled.', habitat: 'Sunlit shallows', tip: 'Dash into the thick of the school before it splits.' },
   { id: 'dabble', name: 'Sunny Dabble', tier: 'S', band: [2, 9], size: 0.52, sprint: 6.5, tired: 4, pts: 10, rarity: 'Common', group: 7, groups: 2, quirk: 'arc', main: '#ffb52e', accent: '#fff3c4', wMin: 40, wMax: 180,
@@ -60,7 +60,45 @@ export const SPECIES = [
   { id: 'comet', name: 'Trench Comet', tier: 'L', band: [78, 98], size: 2.5, sprint: 11, tired: 5, pts: 400, rarity: 'Legendary', group: 1, groups: 1, quirk: 'comet', main: '#3a3fa0', accent: '#ffb347', glow: 0.85, wMin: 18000, wMax: 62000, rest: 45,
     blurb: 'One at a time, down in the trench. Leaves a trail of sparks.', habitat: 'The trench', tip: 'Three good dashes, and it dives as it runs. Mind your air.' },
 ];
-SPECIES.forEach((s, i) => { Object.assign(s, { ...TIER[s.tier], ...s }, { index: i, needsScuba: s.band[0] >= 12 }); });
+// The Rime Coast's eight: cold-water creatures that live there and nowhere else (the reef keeps its fifteen).
+// place: 'kelpbed' (a swarm by the kelp beds and over the flats), 'gravel' (lying on open gravel), 'ice' (under the sea ice
+// and along iceberg keels), 'rock' (stuck to a boulder or a trench ledge), 'wall' (in the trench, near its walls),
+// 'burrow' (a hole in the floor by a deep vent, or in the sinkhole), 'den' (on the deep trench floor, by a wall).
+// sec: the journal's section for it (hud.js). clear: how see-through its body is (its eyes and spine stay solid).
+const RIME_SPECIES = [
+  { id: 'krill', name: 'Twinkle Krill', tier: 'S', band: [1, 14], size: 0.36, sprint: 7, tired: 3.5, pts: 10, rarity: 'Common', group: 14, groups: 2, quirk: 'ball', main: '#ff9a8b', accent: '#ffe9a8', glow: 0.3, wMin: 2, wMax: 12,
+    place: 'kelpbed', sprintT: 2.6, tiredT: 2.4, sec: 'flats',
+    blurb: 'Tiny pink shrimps with glowing tummies, in swarms that twinkle. Startle one and it balls up tight and spins away all together.', habitat: 'Kelp beds and icy shallows', tip: 'Never mind the stragglers: dash straight into the middle of the spinning ball, and take three at once.' },
+  { id: 'sculpin', name: 'Cobble Grumble', tier: 'S', band: [2, 22], size: 0.72, sprint: 8, tired: 4, pts: 20, rarity: 'Common', group: 1, groups: 3, quirk: 'hop', main: '#9c917f', accent: '#ff8a4c', wMin: 60, wMax: 520,
+    place: 'gravel', hug: [0, 0], aware: 3.6, sprintT: 1.6, tiredT: 2, wiggle: 0.04, sec: 'flats',
+    blurb: 'A lumpy, grumpy little fish in a coat of armour that looks just like the gravel. Bothered, it bounces off in three big hops, then sulks.', habitat: 'Gravel flats', tip: 'Look for two eyes on a stone. It stops dead between hops: dash as it lands.' },
+  { id: 'smelt', name: 'Flicker Smelt', tier: 'S', band: [3, 26], size: 0.6, sprint: 10, tired: 5.5, pts: 30, rarity: 'Uncommon', group: 6, groups: 2, quirk: 'wheel', main: '#e4eef5', accent: '#5cc8ff', wMin: 30, wMax: 190,
+    place: 'ice', aware: 8, cruise: 2.4, sprintT: 3.2, tiredT: 2.4, wiggle: 0.09, sec: 'ice',
+    blurb: 'Bright silver darts that live under the ice in a tight little gang. When one turns, they all turn.', habitat: 'Under the sea ice and round the bergs', tip: 'Chased, the gang wheels round in a big circle, always the same way. Stop, wait for them to come round, and dash across the circle.' },
+  { id: 'lump', name: 'Suckerplum', tier: 'M', band: [6, 34], size: 0.85, sprint: 3, tired: 2.4, pts: 45, rarity: 'Uncommon', group: 1, groups: 2, quirk: 'cling', main: '#9a62e0', accent: '#ffb0dc', wMin: 250, wMax: 2400,
+    place: 'rock', aware: 5, cruise: 0.9, wiggle: 0.05, sec: 'walls',
+    blurb: 'Round as a plum and just as friendly. It holds on to its rock with a sucker on its tummy and simply will not let go.', habitat: 'Boulders and trench ledges', tip: 'One dash knocks it off its rock. It bumbles straight back, slowly: catch it before it sticks on again.' },
+  { id: 'icefish', name: 'Frostglass', tier: 'M', band: [10, 40], size: 1.05, sprint: 7.5, tired: 4.5, pts: 85, rarity: 'Rare', group: 2, groups: 1, quirk: 'shy', main: '#dff3ff', accent: '#ffffff', clear: 0.5, glow: 0.18, wMin: 150, wMax: 1100,
+    place: 'ice', aware: 12, stareT: 3.4, cruise: 1.1, rest: 12, sec: 'ice',
+    blurb: 'A see-through fish with white blood and a long duck-bill nose, at home in water too cold for anything else. Shy: it keeps its distance and watches you.', habitat: 'Iceberg keels and under the sea ice', tip: 'Chasing only pushes it away. Blow a bubble ring and it drifts in close to look: then dash.' },
+  { id: 'shiver', name: 'Shiver Squid', tier: 'M', band: [18, 60], size: 1.2, sprint: 13, tired: 8.5, pts: 140, rarity: 'Rare', group: 1, groups: 2, quirk: 'squid', main: '#a9dcf2', accent: '#ff7fb0', wMin: 350, wMax: 2200,
+    bait: true, inks: 2, inkSize: 2.4, hug: [1.4, 4], aware: 8, cruise: 1.1, stareT: 2.2, rest: 20, place: 'wall', sec: 'walls',
+    blurb: 'A frosty squid that turns as white as ice or as grey as rock to match whatever is behind it. Squirts ink and jets off backwards. Squid is the best bait there is for rod fishing.',
+    habitat: 'Trench walls and ice', tip: 'Look for eyes on the ice. The headlamp or a bubble ring breaks its disguise; dash while it glides between jets, or once its two squirts of ink are spent.' },
+  { id: 'eel', name: 'Peekaboo Eel', tier: 'M', band: [40, 100], size: 1.7, sprint: 6.5, tired: 3, pts: 160, rarity: 'Epic', group: 1, groups: 2, quirk: 'peek', main: '#283a78', accent: '#7dffd6', glow: 0.42, wMin: 900, wMax: 5200,
+    place: 'burrow', wiggle: 0.24, aware: 24, rest: 20, catchR: 1.2, sec: 'deep',
+    blurb: 'A long, glowing eel that lives in a hole by the warm vents. It loves to watch you, but only while you are not looking.', habitat: 'Deep vents and the sinkhole floor', tip: 'Look away and it creeps out to peek at you. Turn and dash at once: when your light finds it, it ducks back into its hole.' },
+  { id: 'wolf', name: 'Grumbletooth', tier: 'L', band: [36, 82], size: 2.5, sprint: 9, tired: 4.5, pts: 380, rarity: 'Legendary', group: 1, groups: 1, quirk: 'grump', main: '#6f8090', accent: '#f4ead0', wMin: 8000, wMax: 26000,
+    place: 'den', hug: [1.6, 2.4], aware: 11, cruise: 1, rest: 45, sec: 'deep',
+    blurb: 'An old grump with a face full of crooked teeth and a patch of trench floor it thinks it owns. It does not run from you: it charges.', habitat: 'The deep trench floor', tip: 'Let it lunge, slip aside, then dash it as it turns back home. Three good dashes.' },
+];
+REEF_SPECIES.forEach((s) => { s.map = 'reef'; });
+RIME_SPECIES.forEach((s) => { s.map = 'rime'; });
+// Every creature on both maps (index: its place in this list, and in the fish module's meshes), and the ones on the map being played.
+export const ALL_SPECIES = [...REEF_SPECIES, ...RIME_SPECIES];
+ALL_SPECIES.forEach((s, i) => { Object.assign(s, { ...TIER[s.tier], ...s }, { index: i, needsScuba: s.band[0] >= 12 }); });
+export const SPECIES = ALL_SPECIES.filter((s) => s.map === MAP_ID);
+export const MAP_NAME = { reef: 'the Reef', rime: 'the Rime Coast' };
 // 12400 -> "12,400 g"
 export const fmtGrams = (g) => Math.round(g).toLocaleString('en-US') + ' g';
 
@@ -370,11 +408,132 @@ const SHAPES = {
     stud(p, B, 0.8, 0.5, () => S(8, 5), '#b8594c', [0.07, 0.02, 0.02], 1.0);       // eyes shut: two little slits
     stud(p, B, 0.7, -0.05, () => S(8, 5), '#ffb3a6', [0.075, 0.075, 0.02], 1.0);   // and rosy cheeks
   },
+  // ---- the Rime Coast's eight ----
+  // A krill: a curled pink shrimp, see-through pale underneath, a fan of a tail, stalked black eyes, long feelers and lights on its tummy.
+  krill(p, sp) {
+    const pale = '#fff1f3';
+    const B = body({ z0: -0.42, z1: 0.36, w: 0.095, h: 0.115, peak: 0.66, full: 0.62, nose: 0.85, n: 14, m: 10, arch: (t) => 0.07 * Math.sin(Math.PI * t) - 0.035,
+      color: (t, ny) => (ny < -0.2 ? tint(sp.main, pale, 0.55) : tint(sp.main, '#ff6b5e', sstep(0.25, 0.95, ny) * 0.55)) });
+    p.push({ geo: B.geo });
+    for (const t of [0.2, 0.33, 0.46]) p.push({ geo: band(B, t - 0.022, t + 0.022, '#ff7a6c') });
+    p.push({ geo: tail(sp.main, pale, -0.37, 0.14, 0.17, { fork: 0.12, sweep: 0.3, n: 6, m: 8, thick: 0.012 }), pos: [0, -0.02, 0], rot: [0, 0, Math.PI / 2] });
+    for (let i = 0; i < 5; i++) for (const s of [-1, 1]) p.push({ geo: S(6, 4), color: pale, pos: [s * 0.045, -0.115 + i * 0.004, 0.17 - i * 0.085], rot: [0.4, 0, s * 0.35], scale: [0.018, 0.1, 0.034] });
+    for (const t of [0.3, 0.48, 0.66]) p.push({ geo: S(8, 5), color: sp.accent, pos: [0, -0.1 + 0.07 * Math.sin(Math.PI * t) - 0.035 + 0.01, lerp(-0.42, 0.36, t)], scale: [0.05, 0.035, 0.05] });
+    const feeler = (len) => body({ z0: 0, z1: len, w: 0.008, h: 0.008, peak: 0.1, full: 0.9, n: 6, m: 4, arch: (t) => 0.1 * t * t, color: () => C('#ff8577') }).geo;
+    for (const s of [-1, 1]) { p.push({ geo: feeler(0.6), pos: [s * 0.03, 0.03, 0.33], rot: [-0.45, s * 0.32, 0] }); p.push({ geo: feeler(0.22), pos: [s * 0.04, 0.0, 0.34], rot: [-0.1, s * 0.6, 0] }); }
+    for (const s of [-1, 1]) {
+      p.push({ geo: S(6, 4), color: sp.main, pos: [s * 0.055, 0.05, 0.31], scale: [0.03, 0.03, 0.05], rot: [0, s * 0.6, 0] });
+      p.push({ geo: S(12, 8), color: '#1b1024', pos: [s * 0.078, 0.06, 0.325], scale: 0.078 });
+      p.push({ geo: S(6, 4), color: '#ffffff', pos: [s * 0.083, 0.084, 0.345], scale: 0.026 });
+    }
+  },
+  // A sculpin: a big armoured head, eyes on top under grumpy brows, huge fan fins with orange edges, mottled like the gravel.
+  sculpin(p, sp) {
+    const mottle = (t, th) => { const h = Math.sin(t * 71.3 + th * 29.1) * 43758.5; return h - Math.floor(h); };
+    const B = body({ z0: -0.44, z1: 0.4, w: 0.22, h: 0.14, peak: 0.78, full: 0.48, nose: 0.38, low: 0.55, n: 16, m: 14,
+      color: (t, ny, th) => (ny < -0.3 ? C('#efe4d2') : tint(sp.main, mottle(t, th) > 0.6 ? '#5f5850' : '#cfc5b2', 0.6 * sstep(0.35, 0.9, Math.abs(mottle(t, th) - 0.5) * 2))) });
+    p.push({ geo: B.geo });
+    // two big fans of fins spread out flat at its sides, striped, with orange edges
+    for (const s of [-1, 1]) {
+      const fan = fin({ y0: 0, y1: 0.21, n: 7, m: 12, thick: 0.014, color: '#a8977e', edge: sp.accent, lead: (u) => 0.06 + u * 0.06, trail: (u) => -0.05 - u * 0.1 });
+      p.push({ geo: fan, pos: [s * 0.17, -0.04, 0.12], rot: [0, 0, -s * (Math.PI / 2 - 0.25)] });
+      for (const k of [0.35, 0.7]) p.push({ geo: S(6, 4), color: '#6f6454', pos: [s * (0.17 + k * 0.2), -0.04 + k * 0.05, 0.12 - k * 0.04], rot: [0, s * (0.3 + k * 0.5), 0], scale: [0.025, 0.01, 0.07] });
+    }
+    p.push({ geo: fin({ y0: 0.08, y1: 0.2, n: 6, m: 14, thick: 0.014, color: '#8d8272', edge: sp.accent, lead: (u) => 0.16 - u * 0.04 + 0.025 * Math.sin(u * 16), trail: (u) => -0.3 + u * 0.08 }) });
+    p.push({ geo: tail('#8d8272', sp.accent, -0.4, 0.12, 0.18, { fork: 0.02, sweep: 0.25, n: 7, m: 8 }) });
+    for (const [t, ang, r] of [[0.74, 0.55, 0.035], [0.64, 0.75, 0.03], [0.82, 0.3, 0.026], [0.55, 0.95, 0.03], [0.44, 1.05, 0.028]]) stud(p, B, t, ang, () => new THREE.ConeGeometry(0.5, 1, 7).rotateX(Math.PI / 2), '#e6dcc8', [r * 2, r * 2, r * 2.6], 0.98);
+    for (const [t, ang, r] of [[0.32, 0.6, 0.05], [0.22, 0.2, 0.04], [0.5, 0.3, 0.045], [0.4, -0.2, 0.04]]) stud(p, B, t, ang, () => S(8, 5), '#6c645a', [r, r, 0.02], 1.0);
+    // a wide, turned-down mouth
+    p.push({ geo: new THREE.TorusGeometry(0.11, 0.016, 6, 16, Math.PI), color: '#8a4f42', pos: [0, -0.06, 0.37], rot: [-0.25, 0, 0], scale: [1, 0.45, 1] });
+    eyes(p, B, 0.8, 1.02, 0.068, { fine: true, lid: '#7f7566', look: 0.6 });
+  },
+  // A smelt: slim and silver, a dark blue back, a bright stripe down each side, a deep fork of a tail.
+  smelt(p, sp) {
+    const B = body({ z0: -0.38, z1: 0.48, w: 0.082, h: 0.13, peak: 0.55, full: 0.62, nose: 0.85, n: 14, m: 12,
+      color: (t, ny) => (Math.abs(ny - 0.15) < 0.11 ? tint(sp.accent, '#ffffff', 0.25) : ny > 0.15 ? tint('#3b78b8', '#244f8c', sstep(0.3, 0.95, ny)) : tint(sp.main, '#ffffff', sstep(-0.1, -0.8, ny))) });
+    p.push({ geo: B.geo });
+    p.push({ geo: tail('#9fc4e0', '#ffffff', -0.33, 0.16, 0.22, { fork: 0.55, n: 8, m: 8 }) });
+    p.push({ geo: fin({ y0: 0.1, y1: 0.24, color: '#6d9cc8', edge: '#e8f6ff', lead: (u) => 0.08 - u * 0.12, trail: (u) => -0.06 - u * 0.04 }) });
+    p.push({ geo: S(8, 5), color: '#6d9cc8', pos: [0, 0.09, -0.2], scale: [0.012, 0.05, 0.06] });
+    pectorals(p, B, 0.62, -0.45, 0.1, '#bcd8ec', '#ffffff', { n: 4, m: 6 });
+    eyes(p, B, 0.84, 0.28, 0.062, { fine: true });
+  },
+  // A lumpsucker: a ball of a fish, all soft bumps, a crest, big eyes, rosy cheeks, a smile, and a sucker disc underneath.
+  lump(p, sp) {
+    const B = body({ z0: -0.3, z1: 0.38, w: 0.32, h: 0.3, peak: 0.55, full: 0.42, nose: 0.34, low: 0.92, n: 16, m: 16, color: tone(sp.main, '#ffd6f0', '#6b3cb0') });
+    p.push({ geo: B.geo });
+    for (const [t, ang] of [[0.38, 0.55], [0.52, 0.62], [0.66, 0.68], [0.3, 1.05], [0.45, 1.15], [0.6, 1.2], [0.42, 0.15], [0.58, 0.2], [0.28, 0.25]]) stud(p, B, t, ang, () => S(8, 6), '#c49cff', [0.06, 0.06, 0.035], 0.99);
+    p.push({ geo: fin({ y0: 0.24, y1: 0.4, n: 6, m: 12, thick: 0.03, color: sp.main, edge: sp.accent, lead: (u) => 0.08 - u * 0.1, trail: (u) => -0.22 + u * 0.08 }) });
+    p.push({ geo: tail(sp.main, sp.accent, -0.27, 0.12, 0.13, { fork: 0.05, sweep: 0.25, n: 7, m: 8, thick: 0.022 }) });
+    pectorals(p, B, 0.6, -0.25, 0.14, sp.main, sp.accent, { back: 0.4, down: 0.2, chord: 0.9 });
+    p.push({ geo: new THREE.TorusGeometry(0.1, 0.035, 8, 20), color: sp.accent, pos: [0, -0.265, 0.06], rot: [Math.PI / 2, 0, 0] });
+    p.push({ geo: S(12, 6), color: '#ffe2f2', pos: [0, -0.275, 0.06], scale: [0.16, 0.03, 0.16] });
+    stud(p, B, 0.76, 0.0, () => S(8, 5), '#ff8fc8', [0.09, 0.07, 0.025], 1.0);
+    p.push({ geo: new THREE.TorusGeometry(0.045, 0.011, 6, 14, Math.PI), color: '#4a1f6e', pos: [0, -0.03, 0.372], rot: [0, 0, Math.PI] });
+    eyes(p, B, 0.8, 0.36, 0.1, { fine: true });
+  },
+  // An icefish: see-through and pale, a long flat duck-bill nose, a black first fin, long trailing fins, a white spine you can see.
+  icefish(p, sp) {
+    const B = body({ z0: -0.46, z1: 0.32, w: 0.07, h: 0.1, peak: 0.62, full: 0.6, nose: 0.9, n: 16, m: 12, color: tone(sp.main, '#ffffff', '#b6e1ff') });
+    p.push({ geo: B.geo });
+    p.push({ geo: body({ z0: 0.22, z1: 0.6, w: 0.07, h: 0.03, peak: 0.2, full: 0.55, nose: 0.8, n: 8, m: 10, arch: (t) => -0.012 * t, color: tone('#f2fbff', '#ffffff', '#cdeaff') }).geo });
+    const i0 = p.length;
+    p.push({ geo: body({ z0: -0.42, z1: 0.24, w: 0.011, h: 0.011, peak: 0.5, full: 0.9, n: 10, m: 5, color: () => C('#ffffff') }).geo });
+    for (let k = 0; k < 7; k++) p.push({ geo: S(5, 3), color: '#ffffff', pos: [0, 0, -0.32 + k * 0.08], scale: [0.006, 0.07 - Math.abs(k - 3) * 0.006, 0.006] });
+    p.push({ geo: fin({ y0: 0.08, y1: 0.24, n: 6, m: 8, thick: 0.012, color: '#22314f', edge: '#51658c', lead: (u) => 0.12 - u * 0.05, trail: (u) => 0.0 - u * 0.04 }) });
+    eyes(p, B, 0.82, 0.42, 0.072, { fine: true, pupil: '#0b1730', look: 0.4 });
+    for (let i = i0; i < p.length; i++) p[i].keep = 1;
+    p.push({ geo: fin({ y0: 0.07, y1: 0.16, n: 5, m: 16, thick: 0.01, color: '#e6f6ff', edge: '#ffffff', lead: (u) => -0.02 - u * 0.02, trail: (u) => -0.4 + u * 0.03 }) });
+    p.push({ geo: fin({ y0: -0.07, y1: -0.15, n: 5, m: 16, thick: 0.01, color: '#e6f6ff', edge: '#ffffff', lead: (u) => -0.04 - u * 0.02, trail: (u) => -0.4 + u * 0.03 }) });
+    p.push({ geo: tail('#e6f6ff', '#ffffff', -0.42, 0.11, 0.14, { fork: 0.08, n: 7, m: 8 }) });
+    pectorals(p, B, 0.62, -0.35, 0.16, '#e6f6ff', '#ffffff', { chord: 0.8, back: 0.7 });
+    for (const s of [-1, 1]) p.push({ geo: fin({ y0: 0, y1: 0.22, n: 5, m: 6, thick: 0.008, color: '#e6f6ff', edge: '#ffffff', lead: (u) => 0.03 - u * 0.02, trail: (u) => -0.03 - u * 0.04 }), pos: [s * 0.03, -0.08, 0.12], rot: [2.2, 0, s * 0.3] });
+  },
+  // An eel: long and dark, a fringe of fin all down its back, a row of glowing spots down each side, big round eyes.
+  eel(p, sp) {
+    const B = body({ z0: -0.5, z1: 0.5, w: 0.046, h: 0.058, peak: 0.82, full: 0.55, nose: 0.55, n: 28, m: 10, color: tone(sp.main, '#5a74c4', '#18234e') });
+    p.push({ geo: B.geo });
+    p.push({ geo: fin({ y0: 0.03, y1: 0.085, n: 4, m: 28, thick: 0.008, color: '#3a56a8', edge: sp.accent, lead: (u) => 0.28 - u * 0.02, trail: (u) => -0.5 + u * 0.01 }) });
+    p.push({ geo: fin({ y0: -0.03, y1: -0.07, n: 4, m: 22, thick: 0.008, color: '#3a56a8', edge: sp.accent, lead: (u) => 0.02, trail: (u) => -0.5 + u * 0.01 }) });
+    for (let k = 0; k < 8; k++) stud(p, B, 0.16 + k * 0.09, 0.15, () => S(8, 4), sp.accent, [0.024, 0.024, 0.01], 1.0);
+    p.push({ geo: S(10, 6), color: sp.accent, pos: [0, 0.052, 0.4], scale: [0.03, 0.012, 0.05] });
+    p.push({ geo: S(10, 6), color: '#0d0f24', pos: [0, -0.012, 0.5], scale: [0.03, 0.022, 0.02] });
+    eyes(p, B, 0.9, 0.5, 0.042, { fine: true, white: '#eafff8', pupil: '#0d0f24', look: 0.3 });
+  },
+  // A wolffish: a heavy blunt head, thick lips, crooked buck teeth, a grumpy brow, dark bands, and one long fin down its back.
+  wolf(p, sp) {
+    const bars = (t) => sstep(0.5, 0.85, 0.5 + 0.5 * Math.sin(t * 27 + 1.2)) * sstep(0.12, 0.7, t);
+    const B = body({ z0: -0.5, z1: 0.42, w: 0.15, h: 0.18, peak: 0.7, full: 0.62, nose: 0.4, low: 1.05, n: 20, m: 16,
+      color: (t, ny) => (ny < -0.25 ? tint('#e2e6e8', sp.main, 0.2) : tint(sp.main, '#3b4856', bars(t) * sstep(-0.3, 0.4, ny) * 0.85 + sstep(0.6, 1, ny) * 0.2)) });
+    p.push({ geo: B.geo });
+    // one long fin down its back, rooted in the body all the way (the body tapers, so the fin comes down with it)
+    const top = (z) => { const t = clamp((z + 0.5) / 0.92, 0, 1); return B.at(t, Math.PI / 2).y; };
+    p.push({ geo: skin(10, 6, (u) => {
+      const z = lerp(-0.44, 0.2, u), y0 = top(z) - 0.03, hgt = 0.07 + 0.03 * Math.sin(Math.PI * u);
+      return { c: [0, y0 + hgt * 0.5, z], a: [0.012, 0, 0], b: [0, hgt * 0.5 * Math.sin(Math.PI * Math.min(1, u * 1.15 + 0.05)), 0] };
+    }, (u, th) => tint('#5b6b7b', '#aebcc8', Math.max(0, Math.sin(th)) * 0.7), { ease: 'none' }) });
+    p.push({ geo: skin(8, 6, (u) => {
+      const z = lerp(-0.42, -0.02, u), t = clamp((z + 0.5) / 0.92, 0, 1), y0 = B.at(t, -Math.PI / 2).y + 0.03, hgt = 0.06;
+      return { c: [0, y0 - hgt * 0.5, z], a: [0.012, 0, 0], b: [0, hgt * 0.5 * Math.sin(Math.PI * Math.min(1, u * 1.15 + 0.05)), 0] };
+    }, (u, th) => tint('#5b6b7b', '#aebcc8', Math.max(0, -Math.sin(th)) * 0.7), { ease: 'none' }) });
+    p.push({ geo: tail('#5b6b7b', '#aebcc8', -0.46, 0.12, 0.15, { fork: 0, sweep: 0.2, thick: 0.024 }) });
+    pectorals(p, B, 0.66, -0.4, 0.17, '#5b6b7b', '#aebcc8', { chord: 0.95, down: 0.45, back: 0.7, n: 6, m: 10 });
+    // big soft lips, and crooked buck teeth poking out between them
+    p.push({ geo: S(14, 8), color: '#c9b09b', pos: [0, 0.0, 0.405], scale: [0.17, 0.075, 0.1] });
+    p.push({ geo: S(14, 8), color: '#b39883', pos: [0, -0.07, 0.39], scale: [0.15, 0.07, 0.09] });
+    for (const [x, tilt, len, tw] of [[-0.045, 0.35, 0.075, 0.25], [0.005, 0.5, 0.09, -0.1], [0.05, 0.28, 0.065, -0.3]]) {
+      p.push({ geo: new THREE.ConeGeometry(0.024, len, 8), color: sp.accent, pos: [x, -0.035, 0.445 + len * 0.3], rot: [Math.PI / 2 + tilt, 0, tw] });
+    }
+    for (const [t, ang, r] of [[0.7, 0.05, 0.05], [0.62, -0.25, 0.04], [0.78, -0.35, 0.035]]) stud(p, B, t, ang, () => S(8, 5), '#9aa9b6', [r, r, 0.015], 1.0);
+    eyes(p, B, 0.83, 0.5, 0.055, { fine: true, lid: '#4a5866', look: 0.6 });
+    for (const s of [-1, 1]) p.push({ geo: S(8, 5), color: '#3b4856', pos: [s * 0.07, 0.12, 0.34], rot: [0.2, 0, s * -0.45], scale: [0.085, 0.024, 0.05] });
+  },
+  shiver(p, sp) { squidShape(p, sp, { fins: 0.36, tent: 0.52, dots: false, frost: true }); },
   squib(p, sp) { squidShape(p, sp, { fins: 0.2, tent: 0.46, dots: false }); },
   jetter(p, sp) { squidShape(p, sp, { fins: 0.3, tent: 0.6, dots: true }); },
 };
 // A squid. The arms end is +Z (it looks that way); the tip of the mantle, which leads when it jets, is -Z.
-function squidShape(p, sp, { fins, tent, dots }) {
+function squidShape(p, sp, { fins, tent, dots, frost = false }) {
   const dark = tint(sp.main, '#1a0a3a', 0.45), pale = tint(sp.main, '#ffffff', 0.55);
   const mottle = (t, th) => { const h = Math.sin(t * 57.3 + th * 23.1) * 43758.5; return h - Math.floor(h); };
   const B = body({ z0: -0.5, z1: 0.1, w: 0.135, h: 0.12, peak: 0.7, full: 0.72, nose: 0.4, n: 14, m: 12,
@@ -397,6 +556,9 @@ function squidShape(p, sp, { fins, tent, dots }) {
   for (const s of [-1, 1]) {
     p.push({ geo: arm(tent, 0.014, sp.main), pos: [s * 0.03, 0.005, 0.2], rot: [0, s * 0.07, 0] });
     p.push({ geo: S(8, 6), color: dots ? sp.accent : pale, pos: [s * (0.03 + tent * 0.07), 0.005, 0.2 + tent * 0.93], scale: [0.04, 0.022, 0.1], keep: dots ? 0.6 : 0 });
+  }
+  if (frost) for (const [t, ang, r] of [[0.7, 0.45, 0.026], [0.52, 0.85, 0.022], [0.36, 0.3, 0.024], [0.62, 1.2, 0.018], [0.26, 0.9, 0.02], [0.44, 0.05, 0.02]]) {   // frost on the mantle of the cold one
+    stud(p, B, t, ang, () => S(8, 5), '#ffffff', [r * 2, r * 2, r], 1.0);
   }
   if (dots) for (const [t, ang] of [[0.75, 0.5], [0.56, 0.2], [0.38, 0.55], [0.6, -0.5], [0.24, 0.15]]) {   // lights along the mantle of the deep one
     const i1 = p.length;
@@ -421,6 +583,7 @@ function drawnFloorY(x, z) {
 const CAMO = { sand: C('#ead9a8'), stone: C('#7f8ea3'), deep: C('#3a4868'), ooze: C('#2a2f4c'), kelp: C('#4f9a4c'), coral: [C('#ff8f9a'), C('#ffb35c'), C('#c79bff')] };
 const INK_RECHARGE = 14;   // left alone this long, a squid has its ink back
 const ZIP_LEG = 6, ZIP_PAUSE = 1.6, ZIP_NOTICE = 0.4, BURY_NOTICE = 0.22;
+const HOP_T = 0.55;   // how long one of a Cobble Grumble's hops takes
 
 export function createFish(scene, world, fx) {
   const fish = [];       // every live fish
@@ -430,7 +593,8 @@ export function createFish(scene, world, fx) {
   let spawnTick = 0, spawnCursor = 0;
   let rng = Math.random;
 
-  for (const sp of SPECIES) {
+  // A mesh for every creature on both maps (the journal's portraits are drawn from them), but only this map's are in the sea.
+  for (const sp of ALL_SPECIES) {
     const parts = [];
     SHAPES[sp.id](parts, sp);
     const geo = merge(parts);
@@ -438,8 +602,8 @@ export function createFish(scene, world, fx) {
     const fxAttr = new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2);
     fxAttr.setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('aFx', fxAttr);
-    const squid = sp.quirk === 'squid', glass = sp.quirk === 'glass';
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: glass || squid, depthWrite: !glass });
+    const squid = sp.quirk === 'squid', glass = sp.quirk === 'glass', clear = !!sp.clear;
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: glass || squid || clear, depthWrite: !glass && !clear });
     const glow = sp.glow || 0, wiggle = sp.wiggle ?? (sp.id === 'ribbon' ? 0.2 : sp.tier === 'L' ? 0.07 : 0.11);
     let camAttr = null, sqAttr = null;
     if (squid) {
@@ -481,6 +645,27 @@ export function createFish(scene, world, fx) {
           .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (0.08 + vRim * 0.3 + (uGlow + vSq.x * 0.5) * (1.0 - vCam.a) + uGlow * vKeep * 0.6);');
       };
       mat.customProgramCacheKey = () => 'squid';
+    } else if (clear) {
+      // see-through (the icefish): the body lets the water through, its eyes and spine (aKeep) stay solid
+      mat.onBeforeCompile = (shader) => {
+        shader.uniforms.uGlow = { value: glow };
+        shader.uniforms.uWiggle = { value: wiggle };
+        shader.uniforms.uClear = { value: sp.clear };
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nattribute vec2 aFx;\nattribute float aKeep;\nuniform float uWiggle;\nvarying float vAlpha;\nvarying float vRim;\nvarying float vKeep;')
+          .replace('#include <begin_vertex>', `#include <begin_vertex>
+            float wz = 0.5 - position.z;
+            transformed.x += sin(aFx.x - position.z * 5.0) * wz * wz * uWiggle;
+            vAlpha = aFx.y; vKeep = aKeep;`)
+          .replace('#include <project_vertex>', `#include <project_vertex>
+            vRim = 1.0 - abs(dot(normalize(transformedNormal), normalize(-mvPosition.xyz)));
+            vRim = vRim * vRim;`);
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform float uGlow;\nuniform float uClear;\nvarying float vAlpha;\nvarying float vRim;\nvarying float vKeep;')
+          .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vAlpha * mix(uClear + vRim * 0.45, 1.0, vKeep);')
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (uGlow + 0.08 + vRim * 0.45);');
+      };
+      mat.customProgramCacheKey = () => 'fishc';
     } else {
       mat.onBeforeCompile = (shader) => {
         shader.uniforms.uGlow = { value: glow };
@@ -508,9 +693,10 @@ export function createFish(scene, world, fx) {
     mesh.count = 0;
     mesh.frustumCulled = false;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    if (glass || squid) mesh.renderOrder = 3;
-    scene.add(mesh);
-    meshes.push({ mesh, fxAttr, camAttr, sqAttr, cap, triangles: geo.index.count / 3 });
+    if (glass || squid || clear) mesh.renderOrder = 3;
+    const live = sp.map === MAP_ID;
+    if (live) scene.add(mesh);
+    meshes.push({ mesh, fxAttr, camAttr, sqAttr, cap, triangles: geo.index.count / 3, live });
   }
 
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
@@ -521,6 +707,7 @@ export function createFish(scene, world, fx) {
   const q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m4 = new THREE.Matrix4(), scl = new THREE.Vector3();
   const cTmp = new THREE.Color(), cTmp2 = new THREE.Color();
   const emit = (type, f) => { if (api.onEvent) api.onEvent(type, f); };
+  const vE = new THREE.Vector3(), tA = new THREE.Vector3(), tB = new THREE.Vector3();
 
   function countOf(sp) { let n = 0; for (const f of fish) if (f.sp === sp) n++; return n; }
 
@@ -561,6 +748,7 @@ export function createFish(scene, world, fx) {
 
   // The colour behind a squid: open water, the sea floor when it is close below, kelp, coral.
   function camoColour(f, out) {
+    if (world.mapId === 'rime') return camoRime(f, out);
     const depth = -f.pos.y, fd = floorDepth(f.pos.x, f.pos.z);
     waterColor(clamp(depth, 0, WORLD.maxDepth), out);
     const kF = 1 - sstep(1.5, 6, fd - depth);
@@ -580,12 +768,221 @@ export function createFish(scene, world, fx) {
     return out;
   }
 
+  // ---------- the Rime Coast's creatures: where they live, and the tricks they play ----------
+  // The colour behind a cold squid: water, gravel going to grey rock and dark ooze down the trench, rust-red kelp, and ice.
+  const RCAMO = { gravel: C('#a9a59a'), stone: C('#7d8794'), deep: C('#36425f'), ooze: C('#232b48'), kelp: C('#a8643a'), ice: C('#d4f0fb'), deepIce: C('#5e98c8') };
+  const hitM = { mass: null };
+  function camoRime(f, out) {
+    const depth = -f.pos.y, fd = floorDepth(f.pos.x, f.pos.z);
+    waterColor(clamp(depth, 0, WORLD.maxDepth), out);
+    const kF = 1 - sstep(1.5, 6, fd - depth);
+    if (kF > 0) {
+      cTmp.copy(RCAMO.gravel).lerp(RCAMO.stone, sstep(13, 30, fd) * 0.85).lerp(RCAMO.deep, sstep(32, 58, fd)).lerp(RCAMO.ooze, sstep(64, 94, fd) * 0.8);
+      out.lerp(cTmp, kF * 0.85);
+    }
+    if (solids) {
+      const d = solids.dist(f.pos.x, f.pos.y, f.pos.z, hitM);
+      if (d < 5 && hitM.mass) {
+        const k = 1 - sstep(1, 5, d);
+        if (hitM.mass.kind === 'ice') out.lerp(cTmp.copy(RCAMO.ice).lerp(RCAMO.deepIce, sstep(8, 40, depth)), k * 0.9);
+        else out.lerp(cTmp.copy(RCAMO.stone).lerp(RCAMO.deep, sstep(30, 60, depth)), k * 0.8);
+      }
+    }
+    const kK = world.kelpAround ? world.kelpAround(f.pos) : 0;
+    if (kK > 0) out.lerp(RCAMO.kelp, Math.min(1, kK * 1.5) * 0.8);
+    return out;
+  }
+
+  // The fixed places some of them keep to, found once: the tops of boulders and trench ledges (Suckerplums), holes in the
+  // floor by the deep vents and in the sinkhole (Peekaboo Eels), the bergs' keels and the underside of the sea ice.
+  let rimeSpots = null;
+  function spotsRime() {
+    if (rimeSpots) return rimeSpots;
+    const R = { rocks: [], burrows: [], ice: [] };
+    for (const c of world.colliders || []) {
+      if (c.kind === 'rock' && c.r > 1.1) R.rocks.push(new THREE.Vector3(c.x, c.y + c.r * 0.78 + 0.32, c.z));
+      if (c.kind === 'berg' && -c.bottom > 6) R.ice.push({ kind: 'berg', x: c.x, z: c.z, r: c.r, keel: -c.bottom });
+    }
+    if (solids) for (const m of solids.masses) {
+      if (m.name !== 'ledge' && m.name !== 'pit shelf') continue;
+      const x = (m.box.min.x + m.box.max.x) / 2, z = (m.box.min.z + m.box.max.z) / 2;
+      for (let y = m.box.max.y + 1; y > m.box.min.y; y -= 0.1) {
+        if (m.sdf(x, y, z) < 0.05) { if (solids.dist(x, y + 0.9, z) > 0.5) R.rocks.push(new THREE.Vector3(x, y + 0.34, z)); break; }
+      }
+    }
+    const burrow = (x, z) => {
+      const y = drawnFloorY(x, z);
+      if (Math.abs(y + floorDepth(x, z)) > 0.6 || (solids && solids.dist(x, y + 1, z) < 1.6)) return;
+      R.burrows.push(new THREE.Vector3(x, y, z));
+    };
+    for (const v of world.vents || []) if (-v.y > 38) for (const a of [0.7, 3.6]) burrow(v.x + Math.cos(a + v.x) * 4.5, v.z + Math.sin(a + v.x) * 4.5);
+    const pit = world.landmarks?.pupsPlayground?.pit;
+    if (pit) for (const a of [0.4, 2.5, 4.6]) burrow(pit.x + Math.cos(a) * 2.6, pit.z + Math.sin(a) * 2.6);
+    if (world.landmarks?.seaIce && world.trenchAt) {
+      for (let x = 104; x <= 186; x += 9) for (const o of [-26, -14, -2, 10, 22]) {
+        const z = world.trenchAt(x).z + o;
+        if (floorDepth(x, z) < 9 || world.surfaceAt(tA.set(x, -4, z)) !== null) continue;   // (only under the ice itself)
+        R.ice.push({ kind: 'sheet', x, z, r: 0, keel: 2.5 });
+      }
+    }
+    return (rimeSpots = R);
+  }
+
+  // Put one of the Rime Coast's creatures (or a swarm of them) somewhere around the diver, in its own kind of place.
+  function rimeSpawn(sp, px, pz, heading, minD, maxD, arc, nearDepth) {
+    const R = spotsRime();
+    const near = (x, z) => { const d = Math.hypot(x - px, z - pz); return d > minD * 0.5 && d < maxD + 25; };
+    const inside = (x, z, m) => !world.edge || world.edge(x, z) > m;
+    const clear = (x, y, z, r) => !solids || solids.dist(x, y, z) > r;
+    const taken = (spot, same) => groups.some((g) => g.spot0 === spot && (!same || g.sp === sp));
+    const choose = (list, same) => { const ok = list.filter((s) => near(s.x, s.z) && !taken(s, same)); return ok.length ? ok[(rng() * ok.length) | 0] : null; };
+    const n = sp.group > 2 ? Math.max(3, Math.round(sp.group * (0.75 + rng() * 0.35))) : sp.group;
+    const around = () => { const a = heading + (rng() - 0.5) * 2 * arc, d = lerp(minD, maxD, rng()); return [px + Math.sin(a) * d, pz + Math.cos(a) * d]; };
+    if (sp.place === 'rock') {
+      const s = choose(R.rocks.filter((c) => -c.y >= sp.band[0] && -c.y <= sp.band[1]));
+      if (!s) return null;
+      const g = makeGroup(sp, s.x, -s.y, s.z, 1), f = g.members[0];
+      g.spot0 = s; f.pos.copy(s); f.cling = s.clone(); f.state = 'cling'; f.band = [sp.band[0] - 3, sp.band[1] + 3];
+      return g;
+    }
+    if (sp.place === 'burrow') {
+      const s = choose(R.burrows.filter((b) => -b.y >= sp.band[0] - 2 && -b.y <= sp.band[1] + 2));
+      if (!s) return null;
+      const g = makeGroup(sp, s.x, -s.y, s.z, 1), f = g.members[0];
+      g.spot0 = s; g.burrow = s; f.state = 'burrow'; f.t = 0.5 + rng() * 2; f.camo = 1; f.pos.set(s.x, s.y - 0.45, s.z); f.heading.set(0, 1, 0);
+      f.band = [sp.band[0] - 6, WORLD.maxDepth];
+      return g;
+    }
+    for (let k = 0; k < 8; k++) {
+      if (sp.place === 'ice') {
+        const s = choose(R.ice, true);
+        if (!s) return null;
+        let x = s.x, z = s.z, lo = sp.band[0], hi;
+        if (s.kind === 'berg') {
+          const a = rng() * 6.283, q = s.r * 0.72 + 1.5 + rng() * 2.5; x += Math.cos(a) * q; z += Math.sin(a) * q;
+          hi = s.keel + (sp.quirk === 'shy' ? 7 : 2); lo = Math.max(lo, sp.quirk === 'shy' ? s.keel * 0.45 : 2.5);
+        } else { x += (rng() - 0.5) * 8; z += (rng() - 0.5) * 8; hi = sp.quirk === 'shy' ? 30 : 13; lo = Math.max(lo, 3.5); }
+        hi = Math.min(hi, sp.band[1], floorDepth(x, z) - 1.5 - sp.size);
+        if (hi < lo + 0.3 || !inside(x, z, 5)) continue;
+        const depth = lerp(lo, hi, rng());
+        if (!clear(x, -depth, z, 1.6 + sp.size)) continue;
+        const g = makeGroup(sp, x, depth, z, Math.min(n, sp.group));
+        g.spot0 = s; g.roam = 6;
+        return g;
+      }
+      let [x, z] = around();
+      if (sp.place === 'kelpbed' && rng() < 0.6) {   // by a kelp bed, when one is in reach
+        let best = null, bd = 80 * 80;
+        for (const fo of world.forests || []) { const q = (fo.x - x) ** 2 + (fo.z - z) ** 2; if (q < bd) { bd = q; best = fo; } }
+        if (best) { const a2 = rng() * 6.283, r2 = best.r * (0.6 + rng() * 0.6); x = best.x + Math.cos(a2) * r2; z = best.z + Math.sin(a2) * r2; }
+      }
+      if (!inside(x, z, 6) || !near(x, z)) continue;
+      const fd = floorDepth(x, z);
+      if (sp.place === 'kelpbed') {
+        let lo = sp.band[0], hi = Math.min(sp.band[1], fd - 1.2);
+        if (hi < lo + 0.5) continue;
+        if (nearDepth !== null) { const a0 = Math.max(lo, nearDepth - 22), a1 = Math.min(hi, nearDepth + 22); if (a1 > a0) { lo = a0; hi = a1; } }
+        const depth = lerp(lo, hi, rng());
+        if (!clear(x, -depth, z, 2 + sp.size)) continue;
+        return makeGroup(sp, x, depth, z, Math.min(n, sp.group));
+      }
+      if (sp.place === 'gravel') {   // lying on open gravel, on fairly level ground
+        if (fd < sp.band[0] || fd > sp.band[1] || !openSand(x, z, 2.5)) continue;
+        if (Math.abs(floorDepth(x + 1, z) - floorDepth(x - 1, z)) + Math.abs(floorDepth(x, z + 1) - floorDepth(x, z - 1)) > 1.1) continue;
+        if (!clear(x, -fd + 1, z, 1.5)) continue;
+        const g = makeGroup(sp, x, fd, z, 1), f = g.members[0];
+        g.hug = 0; f.pos.set(x, drawnFloorY(x, z) + 0.1, z); f.band = [sp.band[0] - 3, WORLD.maxDepth]; f.camo = 1;
+        return g;
+      }
+      if (sp.place === 'wall' || sp.place === 'den') {   // in the trench: a squid near its walls, an old grump on its floor by a wall
+        if (!world.trenchAt) return null;
+        if (sp.place === 'den') {
+          x = px + (rng() - 0.5) * 2 * maxD;
+          const T = world.trenchAt(x);
+          z = T.z + (rng() < 0.5 ? -1 : 1) * T.half * (0.35 + rng() * 0.3);
+          if (!near(x, z) || !inside(x, z, 8)) continue;
+        } else { const T = world.trenchAt(x); if (Math.abs(z - T.z) > T.half + 8) continue; }
+        const f0 = floorDepth(x, z), depth = f0 - lerp(sp.hug[0], sp.hug[1], rng());
+        if (depth < sp.band[0] || depth > sp.band[1] || !clear(x, -depth, z, 2.5 + sp.size * 0.5)) continue;
+        const g = makeGroup(sp, x, depth, z, 1), f = g.members[0];
+        g.hug = f0 - depth;
+        if (sp.place === 'den') { g.spot = new THREE.Vector3(x, -depth, z); f.lungeDir = new THREE.Vector3(); f.band = [sp.band[0] - 4, sp.band[1] + 4]; }
+        return g;
+      }
+    }
+    return null;
+  }
+
+  // A krill swarm startled: it balls up tight round its middle, and the ball runs. False: no room (it scatters as usual).
+  function ballUp(g, player) {
+    const live = g.members.filter((m) => !m.dead && (m.state === 'calm' || m.state === 'stare'));
+    if (!live.length) return false;
+    const c = tA.set(0, 0, 0);
+    for (const m of live) c.add(m.pos);
+    c.multiplyScalar(1 / live.length);
+    g.ball = c.clone(); g.ballT = g.sp.sprintT + g.sp.tiredT; g.ballJ = 0; g.ballDir = g.ballDir || new THREE.Vector3(); g.scattered = true;
+    for (const m of live) { m.state = 'ball'; m.t = 0; }
+    return true;
+  }
+  // A smelt gang startled: it wheels round a circle off to one side, setting off away from the diver.
+  function wheelUp(g, player) {
+    const live = g.members.filter((m) => !m.dead && (m.state === 'calm' || m.state === 'stare'));
+    if (!live.length) return false;
+    const c = tA.set(0, 0, 0);
+    for (const m of live) c.add(m.pos);
+    c.multiplyScalar(1 / live.length);
+    const away = tB.subVectors(c, player.pos).setY(0);
+    if (away.lengthSq() < 0.01) away.set(1, 0, 0);
+    away.normalize();
+    const first = rng() < 0.5 ? 1 : -1;
+    for (let k = 0; k < 4; k++) {
+      const side = k % 2 ? -first : first, R = k < 2 ? 6.5 : 4.5;
+      const cx = c.x - away.z * side * R, cz = c.z + away.x * side * R;
+      let ok = true;
+      for (let i = 0; i < 8 && ok; i++) {
+        const a = (i / 8) * Math.PI * 2, x = cx + Math.cos(a) * R, z = cz + Math.sin(a) * R;
+        if (floorDepth(x, z) < -c.y + 1.5 || (world.edge && world.edge(x, z) < 3) || (solids && solids.dist(x, c.y, z) < 1.8)) ok = false;
+      }
+      if (!ok) continue;
+      const a0 = Math.atan2(c.z - cz, c.x - cx);
+      const dir = -Math.sin(a0) * away.x + Math.cos(a0) * away.z > 0 ? 1 : -1;   // the way round that sets off away from the diver
+      g.wheel = { c: new THREE.Vector3(cx, 0, cz), a: a0, dir, R, y: clamp(c.y, -g.sp.band[1], -g.sp.band[0] - 0.5), t: g.sp.sprintT + g.sp.tiredT, spd: g.sp.sprint };
+      g.scattered = true;
+      live.sort((p, q) => p.slot - q.slot);
+      for (const m of live) m.state = 'wheel';
+      return true;
+    }
+    return false;
+  }
+  // A Cobble Grumble bounces off: one hop, away from the diver and a little to one side (the other side next time).
+  function hopOff(f, player) {
+    f.hops--; f.state = 'hop'; f.t = HOP_T; f.camo = 0;
+    f.hopDir = f.hopDir || new THREE.Vector3();
+    f.hopDir.set(f.pos.x - player.pos.x, 0, f.pos.z - player.pos.z);
+    if (f.hopDir.lengthSq() < 1e-4) f.hopDir.set(1, 0, 0);
+    f.hopDir.normalize().applyAxisAngle(Y_AXIS, f.jinkSign * 0.55);
+    f.jinkSign *= -1;
+    downhill(f, f.hopDir);
+    emit('burst', f);
+  }
+  // Where each of them goes once a bubble ring's stare or a daze wears off.
+  const RIME_AFTER = {
+    ball: (f, g) => { f.state = g.ball ? 'ball' : 'calm'; },
+    wheel: (f, g) => { f.state = g.wheel ? 'wheel' : 'calm'; },
+    hop: (f) => { f.state = 'calm'; f.alarmT = -0.6; },
+    cling: (f) => { f.state = 'home'; },
+    shy: (f) => { f.state = 'shy'; },
+    peek: (f) => { f.state = 'out'; f.alarmT = 0; },
+    grump: (f) => { f.state = 'back'; f.alarmT = -1.5; },
+  };
+
   // Try to place a school of `sp` somewhere around the diver.
   function trySpawn(sp, px, pz, heading, minD, maxD, arc = 2.5, nearDepth = null) {
     const cap = meshes[sp.index].cap - (RESIDENT_ROOM[sp.id] || 0);
     let free = 0;
     for (const f of fish) if (f.sp === sp && !f.group.cave) free++;
     if (free + sp.group > cap) return null;
+    if (sp.map === 'rime') return rimeSpawn(sp, px, pz, heading, minD, maxD, arc, nearDepth);
     if (sp.place === 'vent') return spawnAtVent(sp, px, -(nearDepth ?? 60), pz);
     for (let k = 0; k < 6; k++) {
       const a = heading + (rng() - 0.5) * 2 * arc, d = lerp(minD, maxD, rng());
@@ -682,6 +1079,8 @@ export function createFish(scene, world, fx) {
 
   function startle(f, player, hard) {
     const g = f.group;
+    if (g.sp.quirk === 'ball' && ballUp(g, player)) return;    // krill: the swarm balls up
+    if (g.sp.quirk === 'wheel' && wheelUp(g, player)) return;  // smelt: the gang wheels round
     for (const m of g.members) {
       if (m.dead || (m.state !== 'calm' && m !== f)) continue;
       if (m !== f && m.pos.distanceToSquared(f.pos) > 100) continue;
@@ -815,7 +1214,28 @@ export function createFish(scene, world, fx) {
       f.state = 'dizzy'; f.t = seconds; f.spin = 0;
     },
     // Can a dash catch this one right now? A squid slips away while it is squaring up to jet, and while it jets.
-    catchable(f) { return !(f.sp.quirk === 'squid' && (f.state === 'alarm' || f.state === 'jet')); },
+    catchable(f) {
+      if (f.sp.quirk === 'peek' && f.state === 'burrow') return false;                   // (down its hole)
+      if (f.sp.quirk === 'cling' && f.state === 'tumble' && f.immune > 0) return false;  // (just knocked loose by this same dash)
+      return !(f.sp.quirk === 'squid' && (f.state === 'alarm' || f.state === 'jet'));
+    },
+    // A dash hit a Suckerplum stuck to its rock: it comes off, tumbling the way the dash went.
+    knock(f, dir) {
+      f.state = 'tumble'; f.t = 1.1; f.knockV = 7.5; f.spin = 0; f.immune = 0.5;
+      f.vel.copy(dir).multiplyScalar(7.5);
+      fx.spark(f.pos, 12, 0xffb0dc, 3.5);
+      emit('knock', f);
+    },
+    // What the aim ring says over one of the Rime Coast's creatures doing its trick (null: its name, as usual).
+    label(f) {
+      const q = f.sp.quirk, s = f.state;
+      if (q === 'cling') return s === 'cling' ? 'Stuck fast: dash it loose' : s === 'tumble' || s === 'home' ? 'Loose: now!' : null;
+      if (q === 'shy') return s === 'curious' ? 'Curious: now!' : s === 'shy' ? 'Shy: try a bubble' : null;
+      if (q === 'peek') return s === 'out' ? 'Peeking: now!' : s === 'duck' ? 'Ducking!' : null;
+      if (q === 'grump') return s === 'lunge' ? 'Charging!' : s === 'turn' ? 'Turning: now!' : null;
+      if (q === 'hop') return s === 'land' ? 'Landed: now!' : null;
+      return null;
+    },
 
     // A bubble ring passed: fish near it stop and stare. Returns how many.
     stareAt(point, radius) {
@@ -824,7 +1244,7 @@ export function createFish(scene, world, fx) {
         if (f.dead || f.state === 'stare') continue;
         if (f.pos.distanceToSquared(point) > radius * radius) continue;
         if (f.sp.quirk === 'squid') { if (f.state === 'jet') continue; f.reveal = 1; f.quietT = 0; }   // it forgets to hide
-        if (f.state === 'dart') continue;
+        if (f.state === 'dart' || f.state === 'burrow') continue;
         f.state = 'stare'; f.t = f.sp.stareT; f.hideSpot = null; f.noHide = 6; f.alarmT = 0; n++;
       }
       return n;
@@ -886,6 +1306,42 @@ export function createFish(scene, world, fx) {
           g.members.length = 0; groups.splice(i, 1); continue;
         }
         if (sp.quirk === 'bury') continue;                 // it lies where it lies
+        if (sp.quirk === 'hop' || sp.quirk === 'cling' || sp.quirk === 'peek' || sp.quirk === 'grump') continue;   // (each keeps to its own spot)
+        if (g.ball) {
+          // a krill swarm balled up: the ball itself runs, jinking every second or so, and slows as it tires
+          g.ballT -= dt; g.ballJ -= dt;
+          if (g.ballJ <= 0) {
+            g.ballJ = 1 + rng() * 0.5;
+            g.ballDir.subVectors(g.ball, player.pos).setY(0);
+            if (g.ballDir.lengthSq() < 0.01) g.ballDir.set(1, 0, 0);
+            g.ballDir.normalize().applyAxisAngle(Y_AXIS, (rng() - 0.5) * 1.8);
+            g.ballDir.y = (rng() - 0.5) * 0.3;
+          }
+          const v = g.ballT > sp.tiredT ? sp.sprint * 0.48 : sp.tired * 0.45, b = g.ball;
+          const nx = b.x + g.ballDir.x * v * dt, nz = b.z + g.ballDir.z * v * dt;
+          if (floorDepth(nx, nz) < sp.band[0] + 1.2 || (world.edge && world.edge(nx, nz) < 4)) g.ballDir.multiplyScalar(-1);
+          else { b.x = nx; b.z = nz; }
+          b.y = clamp(b.y + g.ballDir.y * v * dt, Math.max(-floorDepth(b.x, b.z) + 1.4, -sp.band[1]), -sp.band[0] - 0.4);
+          if (solids) solids.push(b, 1.6, null);
+          if (g.ballT <= 0) {
+            for (const m of g.members) if (m.state === 'ball') m.state = 'calm';
+            g.home.copy(b); g.anchor.copy(b); g.ball = null; g.scattered = false;
+          }
+          continue;
+        }
+        if (g.wheel) {
+          // a smelt gang wheeling: round and round the same circle, fast, then slower as it tires
+          const w = g.wheel;
+          w.t -= dt; w.spd = w.t > sp.tiredT ? sp.sprint : sp.tired;
+          w.a += (w.dir * w.spd / w.R) * dt;
+          if (w.t <= 0) {
+            g.wheel = null; g.scattered = false;
+            const lead = g.members.find((m) => m.state === 'wheel') || g.members[0];
+            for (const m of g.members) if (m.state === 'wheel') m.state = 'calm';
+            if (lead) { g.home.copy(lead.pos); g.anchor.copy(lead.pos); }
+          }
+          continue;
+        }
         if (sp.quirk === 'zip') {
           // straight legs, up and down the same line: a hover at each end, then back the way they came
           const darting = g.members.some((m) => m.state === 'dart');
@@ -1006,6 +1462,166 @@ export function createFish(scene, world, fx) {
               if (f.alarmT > ZIP_NOTICE) for (const m of g.members) { if (m.state !== 'calm') continue; m.state = 'dart'; m.t = 1.0; m.alarmT = 0; m.dartDir.set(cx, 0, cz); }
             } else f.alarmT = Math.max(0, f.alarmT - dt * 0.5);
           }
+        } else if (quirk === 'ball' && f.state === 'ball') {
+          // ---- krill in a ball: each spins round the middle on a circle of its own ----
+          if (!g.ball) f.state = 'calm';
+          else {
+            const a = time * 3.4 + f.phase * 2.3, R = 0.45 + 0.3 * ((f.slot % 3) / 2);
+            v3.set(Math.cos(a) * R, Math.sin(a * 0.8 + f.slot) * R * 0.55, Math.sin(a) * R).applyAxisAngle(Y_AXIS, f.phase).add(g.ball);
+            want.subVectors(v3, f.pos);
+            const d = want.length();
+            speed = clamp(d * 6, 1.2, sp.sprint * 1.5); rate = 12;
+            if (d > 0.001) want.multiplyScalar(1 / d);
+          }
+        } else if (quirk === 'wheel' && f.state === 'wheel') {
+          // ---- smelt wheeling: nose to tail round the gang's circle ----
+          const w = g.wheel;
+          if (!w) f.state = 'calm';
+          else {
+            const a = w.a - w.dir * f.slot * 0.34;
+            v3.set(w.c.x + Math.cos(a) * w.R, w.y + Math.sin(time * 2 + f.slot) * 0.25 + ((f.slot % 3) - 1) * 0.3, w.c.z + Math.sin(a) * w.R);
+            want.subVectors(v3, f.pos);
+            const d = want.length();
+            speed = clamp(d * 4, 1.5, w.spd * 1.6); rate = 9;
+            if (d > 0.001) want.multiplyScalar(1 / d);
+          }
+        } else if (quirk === 'hop' && (f.state === 'calm' || f.state === 'hop' || f.state === 'land')) {
+          // ---- a Cobble Grumble: still as a stone until the diver is close, then three big hops, then it sulks ----
+          if (f.state === 'calm') {
+            speed = 0; rate = 10;
+            f.camo = dist > 6 ? 1 : 0;      // (it looks like one more stone until you are nearly on it)
+            if (!player.ghost && (dist < sp.aware || (player.dashing && dist < sp.aware * 1.7))) { f.alarmT += dt; if (f.alarmT > 0.22) { f.hops = 3; hopOff(f, player); } }
+            else f.alarmT = f.alarmT < 0 ? Math.min(0, f.alarmT + dt) : Math.max(0, f.alarmT - dt);
+          } else if (f.state === 'hop') {
+            f.t -= dt; want.copy(f.hopDir); speed = sp.sprint; rate = 14;
+            if (f.t <= 0) { f.state = 'land'; f.t = 0.65; fx.spark(f.pos, 6, 0xcfc6b4, 1.4); }
+          } else {
+            f.t -= dt; speed = 0; rate = 12;
+            if (f.t <= 0) { if (f.hops > 0) hopOff(f, player); else { f.state = 'calm'; f.alarmT = -1.5; settle(f); } }
+          }
+        } else if (quirk === 'cling' && (f.state === 'calm' || f.state === 'cling' || f.state === 'tumble' || f.state === 'home')) {
+          // ---- a Suckerplum: stuck to its rock; knocked off, it tumbles, then bumbles straight back and sticks on again ----
+          if (f.state === 'calm') f.state = 'home';
+          const c = f.cling;
+          if (f.state === 'cling') {
+            speed = 0; rate = 10;
+            f.pos.lerp(c, damp(5, dt));
+            if (dist < 10 && dist > 0.01) { face = v3.set(-v1.x, 0, -v1.z); if (face.lengthSq() > 1e-4) face.normalize(); else face = null; }   // (it turns to watch you: friendly)
+          } else if (f.state === 'tumble') {
+            f.t -= dt; f.spin += dt * 12; f.knockV *= 1 - damp(2.2, dt);
+            want.copy(f.vel).normalize(); speed = f.knockV; rate = 20;
+            if (f.t <= 0) f.state = 'home';
+          } else {
+            want.subVectors(c, f.pos);
+            const d = want.length();
+            speed = clamp(d * 1.5, 0.3, sp.sprint); rate = 4;
+            if (d > 0.001) want.multiplyScalar(1 / d);
+            if (d < 0.3) { f.state = 'cling'; fx.puff(f.pos, 2, sp.size); }
+          }
+        } else if (quirk === 'shy' && (f.state === 'calm' || f.state === 'shy' || f.state === 'curious' || f.state === 'stare')) {
+          // ---- a Frostglass: keeps its distance and watches you; a bubble ring makes it come and look ----
+          if (f.state === 'stare') f.state = 'curious';
+          const toMe = dist > 0.01 ? v3.copy(v1).multiplyScalar(-1 / dist) : v3.set(0, 0, 1);
+          if (f.state === 'curious') {
+            f.t -= dt; rate = 4; face = toMe;
+            speed = clamp((dist - 2.3) * 0.9, -1.5, 2.2);
+            want.copy(toMe); if (speed < 0) { want.negate(); speed = -speed; }
+            if (f.t <= 0) f.state = 'shy';
+          } else if (f.state === 'calm') {
+            const a = time * 0.3 + f.phase, c = Math.cos(a * 0.6), s = Math.sin(a * 0.6);
+            v4.set(g.home.x + f.off.x * c - f.off.z * s, g.home.y + f.off.y + Math.sin(a) * 0.25, g.home.z + f.off.x * s + f.off.z * c);
+            want.subVectors(v4, f.pos);
+            const d = want.length();
+            speed = clamp(d * 1.1, 0.3, sp.cruise * 2); rate = 3;
+            if (d > 0.001) want.multiplyScalar(1 / d);
+            if (!player.ghost && dist < sp.aware * (player.dashing ? 1.25 : 1)) f.state = 'shy';
+          } else {
+            const keep = 8.5;
+            if (player.ghost || dist > sp.aware * 1.6) { f.state = 'calm'; settle(f); }
+            if (dist < keep || (player.dashing && dist < 13)) {
+              want.copy(v1).multiplyScalar(1 / (dist || 1)); want.y *= 0.4;
+              const wx = want.x; want.x -= want.z * 0.35 * f.jinkSign; want.z += wx * 0.35 * f.jinkSign;   // (and off to one side: it slides along the ice rather than into it)
+              want.normalize();
+              speed = player.dashing ? sp.sprint * 1.1 : clamp((keep - dist) * 2.4, 0.3, sp.sprint);
+              rate = player.dashing ? 9 : 5;
+              downhill(f, want);
+            } else {
+              want.subVectors(g.anchor, f.pos);
+              const d = want.length();
+              speed = clamp(d * 0.3, 0, 0.8); rate = 2;
+              if (d > 0.001) want.multiplyScalar(1 / d);
+            }
+            face = speed > 3 ? null : toMe;
+          }
+        } else if (quirk === 'peek' && (f.state === 'calm' || f.state === 'burrow' || f.state === 'out' || f.state === 'duck')) {
+          // ---- a Peekaboo Eel: out of its hole only while you look away; looked at too long, it ducks back in ----
+          const b = g.burrow;
+          const looked = !player.ghost && dist < sp.aware && dist > 0.01 && v1.dot(player.fwd) / dist > 0.9;
+          if (f.state === 'calm') { f.state = 'out'; f.alarmT = 0; }
+          if (f.state === 'burrow') {
+            f.camo = 1; speed = 0; rate = 10;
+            f.pos.lerp(v4.set(b.x, b.y - 0.45, b.z), damp(6, dt));
+            face = v3.set(-v1.x * 0.3 / (dist || 1), 1, -v1.z * 0.3 / (dist || 1)).normalize();
+            f.t -= dt;
+            if (looked) f.t = Math.max(f.t, 0.9);
+            if (f.t <= 0 && dist < 34) { f.state = 'out'; f.alarmT = 0; }
+          } else if (f.state === 'out') {
+            f.camo = 0;
+            v4.set(player.pos.x - b.x, 0, player.pos.z - b.z);
+            const h = v4.length(), reach = Math.min(4.5, Math.max(0, h - 2.5));
+            v4.multiplyScalar(h > 0.01 ? reach / h : 0).add(b);
+            v4.y = b.y + 1.1 + Math.sin(time * 1.3 + f.phase) * 0.35 + clamp(player.pos.y - b.y, 0, 4) * 0.4;
+            want.subVectors(v4, f.pos);
+            const d = want.length();
+            speed = clamp(d * 1.2, 0, 1.8); rate = 3;
+            if (d > 0.001) want.multiplyScalar(1 / d);
+            face = dist > 0.01 ? v3.copy(v1).multiplyScalar(-1 / dist) : null;
+            if (looked) { f.alarmT += dt; if (f.alarmT > 0.7) { f.state = 'duck'; emit('duck', f); } }
+            else f.alarmT = Math.max(0, f.alarmT - dt * 0.5);
+          } else {
+            f.camo = 0;
+            want.set(b.x - f.pos.x, b.y - 0.45 - f.pos.y, b.z - f.pos.z);
+            const d = want.length();
+            speed = sp.sprint; rate = 12;
+            if (d > 0.001) want.multiplyScalar(1 / d);
+            face = d > 0.6 ? v3.copy(want).multiplyScalar(-1) : null;   // (tail first into its hole)
+            if (d < 0.5) { f.state = 'burrow'; f.t = 2.5; fx.puff(f.pos, 3, 0.8); }
+          }
+        } else if (quirk === 'grump' && (f.state === 'calm' || f.state === 'lunge' || f.state === 'turn' || f.state === 'back')) {
+          // ---- Grumbletooth: glares, charges, turns back home (the moment to tag it), glares again ----
+          const toMe = dist > 0.01 ? v3.copy(v1).multiplyScalar(-1 / dist) : v3.set(0, 0, 1);
+          if (f.state === 'calm') {
+            v4.set(g.home.x + Math.sin(time * 0.3 + f.phase) * 1.2, g.home.y + Math.sin(time * 0.5) * 0.2, g.home.z + Math.cos(time * 0.25 + f.phase) * 1.2);
+            want.subVectors(v4, f.pos);
+            const d = want.length();
+            speed = clamp(d * 0.8, 0.15, sp.cruise); rate = 3;
+            if (d > 0.001) want.multiplyScalar(1 / d);
+            if (!player.ghost && dist < sp.aware * 1.4) face = toMe;   // (it glares)
+            if (!player.ghost && dist < sp.aware) {
+              f.alarmT += dt;
+              if (f.alarmT > 0.9) {
+                f.state = 'lunge'; f.t = 0.7; f.bumped = false;
+                const hz = Math.hypot(toMe.x, toMe.z) || 1;
+                f.lungeDir.set(toMe.x, clamp(toMe.y, -0.35 * hz, 0.35 * hz), toMe.z).normalize();
+                emit('growl', f);
+              }
+            } else f.alarmT = Math.min(f.alarmT + dt, 0);
+          } else if (f.state === 'lunge') {
+            f.t -= dt; want.copy(f.lungeDir); speed = sp.sprint; rate = 12; face = f.lungeDir;
+            if (!f.bumped && !player.ghost && dist < 1.4 + sp.size * 0.45) { f.bumped = true; emit('bump', f); f.t = Math.min(f.t, 0.15); }
+            if (f.t <= 0) { f.state = 'turn'; f.t = 1.7; fx.puff(f.pos, 3, sp.size); }
+          } else if (f.state === 'turn') {
+            f.t -= dt; speed = 0.4; rate = 2;
+            want.subVectors(g.home, f.pos).setY(0);
+            if (want.lengthSq() > 1e-4) { want.normalize(); face = v4.copy(want); }
+            if (f.t <= 0) f.state = 'back';
+          } else {
+            want.subVectors(g.home, f.pos);
+            const d = want.length();
+            speed = clamp(d * 0.8, 0.3, 2.4); rate = 3;
+            if (d > 0.001) want.multiplyScalar(1 / d);
+            if (d < 1.2) { f.state = 'calm'; f.alarmT = -1.5; }
+          }
         } else if (f.state === 'calm') {
           const a = time * 0.35 + f.phase, c = Math.cos(a * 0.6), s = Math.sin(a * 0.6);
           v3.set(g.home.x + f.off.x * c - f.off.z * s, g.home.y + f.off.y + Math.sin(a) * 0.25, g.home.z + f.off.x * s + f.off.z * c);
@@ -1046,9 +1662,9 @@ export function createFish(scene, world, fx) {
             v3.subVectors(f.origin, f.pos); v3.y *= 0.3;
             if (v3.lengthSq() > 1) want.lerp(v3.normalize(), k * k * 0.9).normalize();
           }
-          if (quirk === 'home' || quirk === 'blind') {   // a grouper loops back to its rock, a dozer to its vent
+          if (quirk === 'home' || quirk === 'blind' || quirk === 'grump') {   // a grouper loops back to its rock, a dozer to its vent
             v3.subVectors(g.anchor, f.pos);
-            const reach = quirk === 'home' ? 14 : 6, far = clamp((v3.length() - reach) / reach, 0, 0.75);
+            const reach = quirk === 'blind' ? 6 : 14, far = clamp((v3.length() - reach) / reach, 0, 0.75);
             if (far > 0) want.lerp(v3.normalize(), far).normalize();
           }
           if (quirk === 'glide') {          // a ray runs round its patch of sand, always the same way round
@@ -1062,6 +1678,7 @@ export function createFish(scene, world, fx) {
           rate = 7;
           if (f.t <= 0) {
             if (f.state === 'flee' || f.state === 'bolt') { f.state = f.state === 'bolt' ? 'flee' : 'tired'; f.t = f.state === 'flee' ? sp.sprintT : sp.tiredT; if (f.state === 'tired') fx.puff(f.pos, 3, sp.size); }
+            else if (quirk === 'grump') { f.state = 'back'; f.alarmT = -1.5; }   // (an old grump goes home, and glares)
             else if (dist < sp.aware) { f.state = 'flee'; f.t = sp.sprintT; f.fleeT = 0; f.origin.copy(f.pos); }
             else {
               f.state = 'calm';
@@ -1091,6 +1708,7 @@ export function createFish(scene, world, fx) {
           if (f.t <= 0) {
             if (squid) { if (dist < sp.aware * 1.2 && !player.ghost) { f.state = 'alarm'; f.t = 0.3; } else { f.state = 'calm'; settle(f); } }
             else if (quirk === 'zip') { f.state = 'calm'; f.alarmT = 0; }
+            else if (RIME_AFTER[quirk]) RIME_AFTER[quirk](f, g);
             else if (dist < sp.aware * 1.3) { f.state = 'flee'; f.t = sp.sprintT; f.fleeT = 0; f.origin.copy(f.pos); f.spread = (rng() - 0.5); }
             else { f.state = 'calm'; if (g.scattered || quirk === 'bury') settle(f); }
           }
@@ -1099,6 +1717,7 @@ export function createFish(scene, world, fx) {
         // steer: stay inside the reef, the depth band and above the floor
         const r = Math.hypot(f.pos.x, f.pos.z);
         if (r > WORLD.radius - 6 && speed > 0) { want.x -= (f.pos.x / r) * 1.5; want.z -= (f.pos.z / r) * 1.5; want.normalize(); }
+        if (world.edge && speed > 0 && world.edge(f.pos.x, f.pos.z, vE) < 6) { want.x += vE.x * 1.5; want.z += vE.z * 1.5; want.normalize(); }   // (a map with walls)
         if (quirk === 'glide' && speed > 0) want.y = clamp((-floorDepth(f.pos.x, f.pos.z) + g.hug - f.pos.y) * 0.5, -0.6, 0.6);   // a ray follows the bottom
         f.vel.lerp(want.multiplyScalar(speed), damp(rate, dt));
         f.pos.addScaledVector(f.vel, dt);
@@ -1107,8 +1726,15 @@ export function createFish(scene, world, fx) {
           const lying = f.state === 'calm' || f.state === 'stare' || f.state === 'dizzy';
           f.pos.y = lerp(f.pos.y, drawnFloorY(f.pos.x, f.pos.z) + (lying ? 0.035 : 0.5), damp(lying ? 5 : 9, dt));
           if (solids) solids.push(f.pos, 0.3, f.vel);
+        } else if (quirk === 'hop') {
+          // on the gravel, or high in the air (well, water) in the middle of a hop
+          const arc = f.state === 'hop' ? Math.sin(Math.PI * clamp(1 - f.t / HOP_T, 0, 1)) : 0;
+          f.pos.y = lerp(f.pos.y, drawnFloorY(f.pos.x, f.pos.z) + 0.1 + arc * 1.3, damp(f.state === 'hop' ? 16 : 8, dt));
+          if (solids) solids.push(f.pos, 0.3, f.vel);
+        } else if (quirk === 'cling' && f.state === 'cling') {
+          // stuck to its rock: it stays exactly where it holds on
         } else {
-          const floorTop = g.under ? -1e9 : -floorDepth(f.pos.x, f.pos.z) + 0.35 + sp.size * 0.35;   // (cave fish live under the sea floor)
+          const floorTop = g.under ? -1e9 : quirk === 'peek' && f.state !== 'out' ? -1e9 : -floorDepth(f.pos.x, f.pos.z) + 0.35 + sp.size * 0.35;   // (cave fish live under the sea floor; an eel's tail is down its hole)
           const top = -f.band[0], bottom = Math.max(-f.band[1], floorTop);
           if (f.pos.y > top) { f.pos.y = lerp(f.pos.y, top, damp(6, dt)); if (f.vel.y > 0) f.vel.y = 0; }
           if (f.pos.y < bottom) { f.pos.y = lerp(f.pos.y, bottom, damp(10, dt)); if (f.vel.y < 0) f.vel.y = 0; }
@@ -1171,12 +1797,12 @@ export function createFish(scene, world, fx) {
         }
         if (inView && md.n < md.cap) {
           q.setFromEuler(eul.set(-Math.asin(clamp(f.heading.y, -1, 1)), Math.atan2(f.heading.x, f.heading.z), 0));
-          if (quirk === 'bury' && f.vel.lengthSq() < 4) {   // lying on the sand, it lies the way the sand slopes
+          if ((quirk === 'bury' || (quirk === 'hop' && f.state !== 'hop')) && f.vel.lengthSq() < 4) {   // lying on the sand, it lies the way the sand slopes
             const x = f.pos.x, z = f.pos.z;
             v3.set((drawnFloorY(x - 0.4, z) - drawnFloorY(x + 0.4, z)) / 0.8, 1, (drawnFloorY(x, z - 0.4) - drawnFloorY(x, z + 0.4)) / 0.8).normalize();
             q.premultiply(q2.setFromUnitVectors(Y_AXIS, v3));
           }
-          if (f.state === 'dizzy') q.multiply(q2.setFromAxisAngle(Y_AXIS, f.spin));
+          if (f.state === 'dizzy' || f.state === 'tumble') q.multiply(q2.setFromAxisAngle(Y_AXIS, f.spin));
           const s = sp.size * f.scl * f.puff * (0.2 + 0.8 * f.grow) * (f.state === 'hide' ? 0.8 : 1);
           m4.compose(f.pos, q, scl.set(s, s, s));
           md.mesh.setMatrixAt(md.n, m4);

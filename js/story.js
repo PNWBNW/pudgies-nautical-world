@@ -691,3 +691,27 @@ export function createStory(scene, world, fish, fx, audio, hud, hooks) {
     },
   };
 }
+
+// For a sea with no chapter of its own yet (the Rime Coast): jellyfish drawn exactly as the reef's are.
+// make(colour, size) returns a group; update() keeps their tentacles drifting (call it once a frame).
+export function jellyKit() {
+  const bellGeo = mergeColored(bellParts());
+  const tParts = [];
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.28, l = 2.2 + (i % 3) * 0.9, r = i % 2 ? 0.58 : 0.8; tParts.push({ geo: strand(Math.cos(a) * r, Math.sin(a) * r, l, 0.045, 0.16, i * 1.9) }); }
+  for (let i = 0; i < 4; i++) { const a = (i / 4) * 6.28 + 0.4; tParts.push({ geo: strand(Math.cos(a) * 0.17, Math.sin(a) * 0.17, 1.7 + (i % 2) * 0.5, 0.1, 0.1, i * 2.3, 0.28, 15) }); }
+  const tentGeo = mergeColored(tParts);
+  const sway = { uSway: { value: 0 } };
+  return {
+    tints: [0x7df9ff, 0xff9df0, 0xb9a2ff, 0x9dffc4, 0xffe48a],
+    make(col) {
+      const g = new THREE.Group();
+      const bell = new THREE.Mesh(bellGeo, facing(new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5, depthWrite: false, fog: false, side: THREE.DoubleSide }), 'bell', BELL_GLASS));
+      const tentMat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.45, fog: false, depthWrite: false });
+      tentMat.userData.uniforms = sway;
+      const tent = new THREE.Mesh(tentGeo, facing(tentMat, 'tent', TENT_FADE, TENT_SWAY));
+      bell.renderOrder = 5; g.add(bell, tent);
+      return g;
+    },
+    update() { sway.uSway.value = (performance.now() / 1000) % 3600; },
+  };
+}

@@ -1,15 +1,16 @@
 // Deep Breath: the game loop. Rules and tuning numbers live in the block below.
 import * as THREE from '../vendor/three.module.min.js';
 import { clamp, lerp, damp, smoothstep } from './util.js';
-import { createWorld, floorY, WORLD, ZONES, zoneAt } from './world.js';
+import { createWorld, floorY, WORLD, ZONES, zoneAt, MAP_ID, MAP_KEY, MAP_FROM_URL, MAPS } from './world.js';
 import { createPenguin } from './penguin.js';
-import { createFish, SPECIES, fmtGrams } from './fish.js';
+import { createFish, SPECIES, ALL_SPECIES, fmtGrams } from './fish.js';
 import { createFx } from './fx.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { createPortraits } from './portrait.js';
 import { createHud } from './hud.js';
 import { createStory } from './story.js';
+import { createChapter2 } from './chapter2.js';
 
 const DEG = Math.PI / 180;
 export const TUNE = {
@@ -43,6 +44,10 @@ export const TUNE = {
   BANK_STEP: 0.15,
 };
 const SAVE_KEY = 'deep-breath-v1';
+// Each map keeps its own picked-up shells (their ids are counted per map); points, fish, records and bait are shared.
+const SHELL_FIELD = MAP_ID === 'rime' ? 'rimeShellIds' : 'shellIds';
+// Chapter one is finished (the reef's story saved as done): the Rime Coast is open.
+const chapterOneDone = (st) => !!st && typeof st === 'object' && (st.done === true || (Number.isInteger(st.step) && st.step >= 5));
 
 // ---------- renderer ----------
 const canvas = document.getElementById('game');
@@ -62,6 +67,7 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.15, 260);
 scene.add(camera);
 
 const world = createWorld(scene);
+const SPAWN = world.landmarks.spawn;   // where a dive starts: on the reef (0, -0.6, 16) facing +z, as ever
 const fx = createFx(scene);
 const fish = createFish(scene, world, fx);
 const penguin = createPenguin();
@@ -73,7 +79,7 @@ const input = createInput({ surface: canvas, stickEl: document.getElementById('s
 let story = null;
 // ---------- state ----------
 const P = {
-  pos: new THREE.Vector3(0, -0.6, 16), vel: new THREE.Vector3(), yaw: 0, pitch: 0,
+  pos: new THREE.Vector3(SPAWN.x, SPAWN.y, SPAWN.z), vel: new THREE.Vector3(), yaw: 0, pitch: 0,
   fwd: new THREE.Vector3(0, 0, 1),       // where the view points
   head: new THREE.Vector3(0, 0, 1),      // where the penguin points (smoothed)
   outfit: 'snorkel', air: 20,
@@ -96,26 +102,32 @@ const euler = new THREE.Euler(0, 0, 0, 'YXZ');
 const vPrev = new THREE.Vector3();
 const lamp = { pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, 1), k: 0 };
 
+let saved = {};   // the save as it was read: what this map does not use (the other map's shells, ...) is written back unchanged
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
     if (s && typeof s === 'object') {
+      saved = s;
       const num = (v) => { v = Math.floor(Number(v)); return Number.isFinite(v) && v > 0 ? v : 0; };
       G.score = num(s.score);
       G.shells = num(s.shells);
-      if (Array.isArray(s.shellIds)) world.shellSystem.load(s.shellIds.map(num));
+      if (Array.isArray(s[SHELL_FIELD])) world.shellSystem.load(s[SHELL_FIELD].map(num));
+      G.chapterOne = chapterOneDone(s.story);
       // a save from before the journal kept these: no first depths, and every page already found counts as looked at
-      for (const sp of SPECIES) { G.counts[sp.id] = num(s.counts?.[sp.id]); G.records[sp.id] = num(s.records?.[sp.id]); G.firstDepth[sp.id] = num(s.firstDepth?.[sp.id]); G.seen[sp.id] = s.seen && typeof s.seen === 'object' ? !!s.seen[sp.id] : G.counts[sp.id] > 0; }
+      for (const sp of ALL_SPECIES) { G.counts[sp.id] = num(s.counts?.[sp.id]); G.records[sp.id] = num(s.records?.[sp.id]); G.firstDepth[sp.id] = num(s.firstDepth?.[sp.id]); G.seen[sp.id] = s.seen && typeof s.seen === 'object' ? !!s.seen[sp.id] : G.counts[sp.id] > 0; }
       G.bait = num(s.bait);
       if (s.outfit === 'scuba' || s.outfit === 'snorkel') G.chosen = s.outfit;
       if (s.muted) audio.setMuted(true);
       story.load(s.story);
     }
   } catch (_) { /* no saved journal: start fresh */ }
-  for (const sp of SPECIES) { G.counts[sp.id] = G.counts[sp.id] || 0; G.records[sp.id] = G.records[sp.id] || 0; }
+  for (const sp of ALL_SPECIES) { G.counts[sp.id] = G.counts[sp.id] || 0; G.records[sp.id] = G.records[sp.id] || 0; }
 }
 function save() {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ score: G.score, shells: G.shells, shellIds: world.shellSystem.takenIds(), counts: G.counts, records: G.records, firstDepth: G.firstDepth, seen: G.seen, bait: G.bait, outfit: P.outfit, muted: audio.muted, story: story.saveState() })); } catch (_) { /* storage unavailable: play on without saving */ }
+  const s = { ...saved, score: G.score, shells: G.shells, counts: G.counts, records: G.records, firstDepth: G.firstDepth, seen: G.seen, bait: G.bait, outfit: P.outfit, muted: audio.muted, story: story.saveState() };
+  s[SHELL_FIELD] = world.shellSystem.takenIds();
+  saved = s;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (_) { /* storage unavailable: play on without saving */ }
 }
 
 function setFwd() {
@@ -145,7 +157,7 @@ function setOutfit(name, announce = true) {
 function startDive() {
   audio.start();
   goLandscape();
-  P.pos.set(0, -0.6, 16); P.vel.set(0, 0, 0); P.yaw = 0; P.pitch = -0.12; setFwd(); P.head.copy(P.fwd); P.ghost = false;
+  P.pos.set(SPAWN.x, SPAWN.y, SPAWN.z); P.vel.set(0, 0, 0); P.yaw = SPAWN.yaw; P.pitch = -0.12; setFwd(); P.head.copy(P.fwd); P.ghost = false;
   P.charging = false; P.dashT = 0; P.cool = 0; P.bubbleCd = 0; P.floatUp = false; P.stunT = 0; P.inkT = 0; fx.inkClear(); P.roofT = 0; P.phase = false; P.cave = null; P.surf = 0; P.caveLeft = Infinity;
   G.zone = 0; G.deepest = 0;
   G.camPick = 0; penguin.root.visible = true;
@@ -231,6 +243,16 @@ function tagIt(f) {
   P.dashHits++;
 }
 
+// A dash knocked a Suckerplum off its rock: now it can be caught, until it gets back.
+function knockIt(f) {
+  fish.knock(f, P.dashDir);
+  G.score += TUNE.TAG_POINTS;
+  audio.tag(); vibrate(25);
+  G.hitStop = 0.04; G.fovKick = 4;
+  hud.toast(`+${TUNE.TAG_POINTS} <small>Knocked loose! Catch it</small>`);
+  P.dashHits++;
+}
+
 function checkCatches() {
   beak.copy(P.pos).addScaledVector(P.head, 0.95);
   for (const f of fish.fish) {
@@ -241,6 +263,7 @@ function checkCatches() {
       if (f === P.dashTarget) P.dashMin = Math.min(P.dashMin, d);
       if (d < sp.catchR + sp.size * 0.2 * f.puff) {
         if (sp.tier === 'L') { if (f.immune <= 0) tagIt(f); }
+        else if (sp.quirk === 'cling' && f.state === 'cling') { if (P.dashHits < TUNE.DASH_MAX) knockIt(f); }   // (a Suckerplum has to be knocked off its rock first)
         else if (P.dashHits < TUNE.DASH_MAX) catchIt(f, sp.bait && sp.rarity === 'Epic');
       }
     } else if (TUNE.NUDGE_R > 0 && sp.tier !== 'L' && !P.floatUp && d < TUNE.NUDGE_R + sp.size * 0.25 * f.puff) catchIt(f, false);
@@ -261,6 +284,11 @@ function wayOut() {
     }
   }
   P.caveLeft = Infinity;
+  // the map's own way out, where it has one (under the Rime Coast's sea ice: to the nearest breathing hole)
+  if (world.wayOut && world.wayOut(P.pos, wayDir)) {
+    if (wayDir.y > 0.99) P.roofT = 0;   // (straight up an open shaft into an air pocket: a long rise from deep is not being stuck)
+    return wayDir;
+  }
   const m = world.solids.roofOver(P.pos);
   if (!m) return null;
   // a marked way out, if the diver is in the hollow it leads from
@@ -484,6 +512,16 @@ function updatePlayer(dt) {
   }
   // wedged where an overhang meets the floor: no way on, so stay where there was room
   if (!P.phase) { const dNow = world.solids.dist(P.pos.x, P.pos.y, P.pos.z); if (dNow < 0.2 && world.solids.dist(vPrev.x, vPrev.y, vPrev.z) > dNow + 0.05) { P.pos.copy(vPrev); P.vel.multiplyScalar(0.3); } }
+  if (world.edge) {
+    // a map with walls: the current turns you back before them
+    const e = world.edge(P.pos.x, P.pos.z, v1);
+    if (e < 0) {
+      const k = -e * 2.5 * dt + Math.max(0, -e - 6);
+      P.pos.x += v1.x * k; P.pos.z += v1.z * k;
+      P.vel.x += v1.x * 14 * dt; P.vel.z += v1.z * 14 * dt;
+      if (G.time - G.edgeToast > 5) { G.edgeToast = G.time; hud.toast(world.edgeToast || 'Open ocean <small>The current turns you back</small>'); }
+    }
+  } else {
   const r = Math.hypot(P.pos.x, P.pos.z);
   if (r > WORLD.radius) {
     const k = (r - WORLD.radius) * 2.5 * dt;
@@ -491,6 +529,7 @@ function updatePlayer(dt) {
     P.pos.z -= (P.pos.z / r) * (k + Math.max(0, r - WORLD.radius - 6));
     P.vel.x -= (P.pos.x / r) * 14 * dt; P.vel.z -= (P.pos.z / r) * 14 * dt;
     if (G.time - G.edgeToast > 5) { G.edgeToast = G.time; hud.toast('Open ocean <small>The current turns you back</small>'); }
+  }
   }
 
   // a squid's ink: in the cloud the diver is blind, and stays so for a few seconds after swimming clear
@@ -535,9 +574,20 @@ function inked() {
 fish.onEvent = (type, f) => {
   if (G.mode !== 'play') return;
   const d = f.pos.distanceTo(P.pos), near = clamp(1.25 - d / 26, 0, 1);
-  if (type === 'ink') { audio.inkPuff(near); if (d < TUNE.SQUIRT_R && !P.ghost) inked(); }
+  if (type === 'ink' && d < TUNE.SQUIRT_R && !P.ghost) inked();
+  if (type === 'bump' && !P.ghost && P.stunT <= 0) {
+    // Grumbletooth charged into the diver: shoved back, nothing worse
+    v1.subVectors(P.pos, f.pos); if (v1.lengthSq() < 1e-4) v1.set(0, 1, 0);
+    P.vel.addScaledVector(v1.normalize(), 10); P.charging = false; P.charge = 0;
+    G.fovKick = 7; G.combo = 0; hud.setCombo(0); vibrate(80);
+    hud.toast(`Chomp! <small>${f.sp.name} wants its patch back</small>`, 'warn');
+  }
+  if (near < 0.01) return;   // (too far off to hear; and a gain ramp to 0 would throw)
+  if (type === 'ink') audio.inkPuff(near);
   else if (type === 'jet') audio.squidJet(near);
   else if (type === 'burst') audio.sandPuff(near);
+  else if (type === 'bump' || type === 'knock') audio.tag();
+  else if (type === 'growl' || type === 'duck') audio.miss();
 };
 
 function placePenguin(dt) {
@@ -610,6 +660,7 @@ function updateCamera(dt) {
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = lerp(camera.fov, fov, damp(12, dt)); camera.updateProjectionMatrix(); }
 }
 
+const RIME_WINDOW = new Set(['turn', 'land', 'curious', 'tumble', 'home', 'out']);   // (the Rime Coast's creatures, when a dash will take them)
 function updateHud(dt) {
   const depth = Math.max(0, -P.pos.y - 0.35);
   const airMax = TUNE.AIR[P.outfit];
@@ -648,10 +699,10 @@ function updateHud(dt) {
   }
   const rpx = clamp(((f.sp.size * 0.75 * f.puff + 0.25) / -v1.z) * focal, 15, 110);
   const squid = f.sp.quirk === 'squid';
-  const st = f.state === 'hide' ? 'hide' : f.state === 'stare' || f.state === 'dizzy' ? 'stare' : f.state === 'tired' || f.state === 'glide' ? 'tired' : '';
-  const label = f.state === 'hide' ? 'Hiding: try a bubble' : f.state === 'dizzy' ? 'Dizzy!'
+  const st = f.state === 'hide' ? 'hide' : f.state === 'stare' || f.state === 'dizzy' ? 'stare' : f.state === 'tired' || f.state === 'glide' || RIME_WINDOW.has(f.state) ? 'tired' : '';
+  const label = fish.label(f) ?? (f.state === 'hide' ? 'Hiding: try a bubble' : f.state === 'dizzy' ? 'Dizzy!'
     : squid && (f.state === 'alarm' || f.state === 'jet') ? 'Jetting: wait for the glide' : squid && f.state === 'glide' ? (f.inks > 0 ? 'Gliding: now!' : 'Out of ink: now!')
-    : G.counts[f.sp.id] ? f.sp.name : '???';
+    : G.counts[f.sp.id] ? f.sp.name : '???');
   hud.setLock({ x: sx, y: sy, r: rpx, state: st, name: label, pips: f.sp.tier === 'L' ? f.tags : -1 });
 }
 
@@ -659,7 +710,7 @@ function updateHud(dt) {
 function titleCamera(dt) {
   const a = G.time * 0.12 + 0.6;
   P.ghost = true;
-  P.pos.set(0, -1.6 + Math.sin(G.time * 0.8) * 0.12, 16);
+  P.pos.set(SPAWN.x, -1.6 + Math.sin(G.time * 0.8) * 0.12, SPAWN.z);
   P.fwd.set(Math.sin(a + 2.4), -0.05, Math.cos(a + 2.4)).normalize();
   P.head.copy(P.fwd);
   penguin.root.position.copy(P.pos);
@@ -752,6 +803,36 @@ function step(real) {
   world.update(real, camera, renderer.domElement.height, lamp, G.mode === 'play' ? P : null, fx.ring);
 }
 
+// ---------- the map picker ----------
+// The map is chosen once, as the page loads (world.js): picking another saves the choice and loads the page again.
+function switchMap(id) {
+  try { localStorage.setItem(MAP_KEY, id); } catch (_) { /* not saved: only this load changes */ }
+  const url = new URL(location.href);
+  if (id === 'rime' && !G.chapterOne) url.searchParams.set('map', 'rime');   // (a preview through ?map=rime stays one)
+  else url.searchParams.delete('map');
+  location.replace(url.toString());
+}
+function setupMaps() {
+  const open = G.chapterOne || MAP_FROM_URL === 'rime';
+  document.body.classList.add('map-' + MAP_ID);
+  for (const c of document.querySelectorAll('.map-card')) {
+    const id = c.dataset.map, locked = id === 'rime' && !open;
+    c.classList.toggle('sel', id === MAP_ID); c.classList.toggle('locked', locked);
+    c.setAttribute('aria-pressed', String(id === MAP_ID));
+    const sub = c.querySelector('.msub');
+    if (sub) sub.textContent = id === 'reef' ? 'Chapter one' : locked ? 'Finish chapter one to unlock' : 'Chapter two: coming soon';
+    c.addEventListener('click', () => {
+      if (locked) { c.classList.remove('nope'); void c.offsetWidth; c.classList.add('nope'); audio.start(); audio.miss?.(); return; }
+      if (id !== MAP_ID) switchMap(id);
+    });
+  }
+  if (MAP_ID === 'rime') document.querySelector('#title .lede').innerHTML = '<b>The Rime Coast.</b> A cold shore, a deep trench, and some pups who should know better.';
+  // the Rime Coast was picked, then the journal was started over: it is locked again, so back to the reef
+  if (MAP_ID === 'rime' && !MAP_FROM_URL && !G.chapterOne) {
+    try { localStorage.setItem(MAP_KEY, 'reef'); if (localStorage.getItem(MAP_KEY) === 'reef') location.reload(); } catch (_) { /* stay */ }
+  }
+}
+
 // ---------- menus ----------
 function pickOutfit(name) {
   G.chosen = name;
@@ -766,13 +847,13 @@ function openJournal(open) {
   G.paused = open; G.journal = open;
   if (open) audio.kelp(0, 0, 0);
   input.state.enabled = !open;
-  if (open) { input.reset(); P.charging = false; P.charge = 0; renderJournal(); armReset(false); }
+  if (open) { input.reset(); P.charging = false; P.charge = 0; renderJournal(true); armReset(false); }
   else if (freshPages().length) { for (const id of freshPages()) G.seen[id] = true; save(); }   // the NEW ribbons have been seen
   hud.setMenuNew(false);
   hud.showJournal(open);
 }
-const freshPages = () => SPECIES.filter((sp) => G.counts[sp.id] > 0 && !G.seen[sp.id]).map((sp) => sp.id);
-function renderJournal() { hud.renderJournal(G.counts, G.records, { firstDepth: G.firstDepth, fresh: freshPages(), bait: G.bait }); }
+const freshPages = () => ALL_SPECIES.filter((sp) => G.counts[sp.id] > 0 && !G.seen[sp.id]).map((sp) => sp.id);
+function renderJournal(opening = false) { hud.renderJournal(G.counts, G.records, { firstDepth: G.firstDepth, fresh: freshPages(), bait: G.bait, opening }); }
 document.getElementById('menu').addEventListener('click', () => openJournal(true));
 // a clear view while swimming: the score, outfit swap and sound live in the menu, the depth sits by the air
 {
@@ -791,8 +872,10 @@ function armReset(on) {
 document.getElementById('jreset').addEventListener('click', () => {
   if (!resetArmed || performance.now() - resetArmed > 4000) { armReset(true); return; }
   armReset(false);
-  for (const sp of SPECIES) { G.counts[sp.id] = 0; G.records[sp.id] = 0; G.firstDepth[sp.id] = 0; G.seen[sp.id] = false; }
-  G.score = 0; hud.setScore(0); G.shells = 0; G.bait = 0; world.shellSystem.reset(); hud.setShells(0); hud.setBait(0); story.restart(); save();
+  for (const sp of ALL_SPECIES) { G.counts[sp.id] = 0; G.records[sp.id] = 0; G.firstDepth[sp.id] = 0; G.seen[sp.id] = false; }
+  G.score = 0; hud.setScore(0); G.shells = 0; G.bait = 0; world.shellSystem.reset(); hud.setShells(0); hud.setBait(0); story.restart();
+  for (const m of MAPS) delete saved[m === 'rime' ? 'rimeShellIds' : 'shellIds'];   // (the other map's shells come back too)
+  save();
   renderJournal(); hud.renderCards(G.counts, P.outfit);
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { input.reset(); audio.suspend(); } else audio.resume(); lastT = performance.now(); });
@@ -802,7 +885,7 @@ document.getElementById('how').textContent = touch
   ? 'Left thumb swims forward and back. Right thumb steers: side to side, up and down. Tap DASH, or hold it to charge.'
   : 'W swims, A and D turn, drag the mouse (or arrow keys) to look. Space dashes: tap, or hold to charge. Shift blows a bubble ring.';
 
-story = createStory(scene, world, fish, fx, audio, hud, {
+story = (MAP_ID === 'rime' ? createChapter2 : createStory)(scene, world, fish, fx, audio, hud, {
   addScore(n) { G.score += n; }, save, player: P, shells: () => G.shells,
   sting(from) {
     if (P.stunT > 0 || G.time - (G.stungAt || -99) < TUNE.STUN_TIME + TUNE.STUN_GRACE) return;
@@ -831,8 +914,9 @@ hud.setPortraits(portraits);
 }
 resize();
 // some fish to look at behind the title
-fish.populate(0, 16, 0);
+fish.populate(SPAWN.x, SPAWN.z, SPAWN.yaw);
+setupMaps();
 requestAnimationFrame(frame);
 
 // For tests and tuning from the console.
-window.__dive = { story, P, G, TUNE, fish, fx, hud, portraits, audio, input, world, camera, renderer, scene, step, startDive, setOutfit, SPECIES, fmtGrams, save };
+window.__dive = { story, P, G, TUNE, fish, fx, hud, portraits, audio, input, world, camera, renderer, scene, step, startDive, setOutfit, SPECIES, ALL_SPECIES, fmtGrams, save, mapId: MAP_ID };
