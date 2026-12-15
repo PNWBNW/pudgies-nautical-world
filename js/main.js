@@ -1026,7 +1026,7 @@ function refreshMaps() {
     c.classList.toggle('sel', id === MAP_ID); c.classList.toggle('locked', locked);
     c.setAttribute('aria-pressed', String(id === MAP_ID));
     const sub = c.querySelector('.msub');
-    if (sub) sub.textContent = id === 'reef' ? 'Chapter one' : locked ? 'Finish chapter one to unlock' : 'Chapter two';
+    if (sub) sub.textContent = id === 'reef' ? 'Chapter one' : locked ? 'Finish chapter one to unlock' : 'Chapter two · early look, pups coming soon';
   }
 }
 function setupMaps() {

@@ -39,7 +39,7 @@ export function createChapter2(scene, world, fish, fx, audio, hud, hooks) {
     restart() { reefState = null; },
     begin() {
       active = true;
-      if (!told) { told = true; say('The Rime Coast', 'Cold water, a deep trench and somebody\'s chewed-up rope. Chapter two: coming soon. For now, explore, and mind the jellyfish.', 9); }
+      if (!told) { told = true; say('The Rime Coast: an early look', 'Sawyer\'s Seal Pups are still on their way: they are not in the water yet. For now, explore the cold coast, catch its eight creatures, and mind the jellyfish. Chapter two\'s story is coming soon.'); }
     },
     onCatch() {}, onRing() {},
     update(dt, P) {
