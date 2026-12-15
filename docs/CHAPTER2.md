@@ -43,11 +43,11 @@ Three hidden **clue carvings** narrow it down. Like the echoes, they have no way
 Each clue is added to the riddle card ("?"). Clues are optional: a player who reads Brinewick's riddle well can go straight to the crowned berg. The golden ghost does not appear in this chapter; the clues do that job.
 
 ### 2. Sawyer's Seal Pups
-Under the crowned berg lives a pod of four seal pups, **Sawyer's Seal Pups**. Each pup has a name of its own too (see the table). Each has one of the Shardbearer's objects. The first time you get close, a card:
+Under the crowned berg lives a pod of seven seal pups, **Sawyer's Seal Pups**. Four start out holding one of the Shardbearer's objects each, and three start empty-mouthed, ready to catch a throw. With more pups than objects, there is always someone open to pass to. Each pup has a name of its own too (see the table). Each has one of the Shardbearer's objects. The first time you get close, a card:
 
 > The pups circle you, chirping. Scoot holds up a little brass compass and wiggles it. *Catch us and you can keep it!*
 
-**The four objects** (kept after the chapter; they come back later in the game):
+**The seven pups and the four objects** (the objects are kept after the chapter and come back later in the game):
 
 | Pup | Object | Symbol | Style |
 |---|---|---|---|
@@ -55,18 +55,21 @@ Under the crowned berg lives a pod of four seal pups, **Sawyer's Seal Pups**. Ea
 | **Nook** | Whale-tooth carving | a wave | Hides behind ice and in under-ice caves. |
 | **Tootles** | Shell horn | a spiral | Shows off: loops and barrel rolls, easy to see, hard to cut off. |
 | **Glimmer** | Lantern lens | a sun | Goes deep, where the headlamp matters. |
+| **Puddle** | nothing at first | | The clumsy catcher. Fumbles about one throw in three, and the object tumbles free for a moment: your chance. |
+| **Fizz** | nothing at first | | The trickster. Blows bubble clouds that hide a pass, and fakes holding an object with an empty mouth. |
+| **Pebble** | nothing at first | | The smallest, and the goalkeeper. Stays near the clam and snaps up passes that drift that way. |
 
-**How the game plays.** The pups play keep-away. Each holds its object in its mouth and swims faster and smarter than fish: it doubles back, uses the ice as cover, and pops up to the surface to breathe (and to tease). When you get close, the pup **throws** its object to another pup. The object arcs through the water, slows and starts to sink, and the other pup swims to catch it. You win an object two ways:
+**How the game plays.** The pups play keep-away. A pup holding an object carries it in its mouth and swims faster and smarter than fish: it doubles back, uses the ice as cover, and pops up to the surface to breathe (and to tease). When you get close, the pup **throws** its object to an open pup, usually one of the empty-mouthed ones farther from you. The object arcs through the water, slows and starts to sink, and the other pup swims to catch it. You win an object two ways:
 - **Catch the pup**: dash into a pup holding an object (two hits, kept between chases like the big fish). It lets go, and the object drifts down; swim through it to grab it.
 - **Catch the object**: intercept a thrown object mid-water with a dash or by swimming through its path. This is the skill shot and should feel great.
 
-A pup that loses its object doesn't sulk: it chirps, flips, and follows you around for a bit. Pups can trade objects, so the compass might end up with the deep pup; the symbol is what matters, not who had it. When you get an object, a short card names it and shows its symbol.
+Dashing into an empty-mouthed pup wins nothing; it just giggles and swims off, so the skill is watching who has what. Once an object is yours, the pups have one fewer to pass, and the game gets harder as you go: the last object is passed between seven pups. A pup that loses its object doesn't sulk: it chirps, flips, and follows you around for a bit. Objects move around, so the compass might end up with Glimmer down deep; the symbol is what matters, not who had it. Each pup keeps its own swimming style whatever it is holding. When you get an object, a short card names it and shows its symbol.
 
 ### 3. The giant clam
 On the sea floor under the berg, about 25 m down, sits a giant clam ringed by four empty stone sockets. Its shell is carved with the Shardbearer's mark. With all four objects, swim close and a small tray of the four objects appears; tap them in the order you think is right, and each one floats into the next socket.
 
 - **Right order** (the order of the story: compass, tooth, horn, lens): the sockets light up one by one, the clam groans open, and a heavy key glows inside. Swim in and take it.
-- **Wrong order**: the clam snaps shut, a burst of bubbles and sand throws the objects out, and the pups dart in to grab them, chirping happily. Back to step 2. It's quicker the second time because they stay close to the clam, but they still play.
+- **Wrong order**: the clam snaps shut, a burst of bubbles and sand throws the objects out, and the pups dart in to grab them, chirping happily, so the objects may come back with different pups. Back to step 2. It's quicker the second time because they stay close to the clam, but they still play.
 
 The order is the order of Brinewick's story. If a player is stuck, after two wrong tries the riddle card adds Brinewick's nudge: "Tell it the way the Shardbearer lived it, start to finish." After four, it highlights the four object lines of the story in gold, still without naming the objects.
 
