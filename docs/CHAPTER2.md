@@ -65,6 +65,13 @@ Under the crowned berg lives a pod of seven seal pups, **Sawyer's Seal Pups**. F
 
 Dashing into an empty-mouthed pup wins nothing; it just giggles and swims off, so the skill is watching who has what. Once an object is yours, the pups have one fewer to pass, and the game gets harder as you go: the last object is passed between seven pups. A pup that loses its object doesn't sulk: it chirps, flips, and follows you around for a bit. Objects move around, so the compass might end up with Glimmer down deep; the symbol is what matters, not who had it. Each pup keeps its own swimming style whatever it is holding. When you get an object, a short card names it and shows its symbol.
 
+**How the pups move and throw (must look real).** The pups are cartoon in look but real in motion. Every throw and catch is animated through the body, and an object never just jumps from one pup to another.
+- **Swimming:** real seal movement. The rear flippers drive in side-to-side sweeps, the body flexes and rolls, the fore-flippers tuck in for speed and steer in turns. They glide between strokes, porpoise at the surface to breathe, corkscrew, and bank into turns with inertia (no instant direction changes).
+- **Throwing:** a visible wind-up. The pup turns its head and shoulders toward the catcher, curls its neck back, then whips its head and front body forward and lets go from its mouth at the end of the whip. The object leaves with that speed, then slows in the water, tumbles, and sinks a little along a curved path.
+- **Catching:** the catcher sees it coming. It turns its head to track the object, lines up its body, opens its mouth and lunges the last bit to snap it out of the water, with a small recoil. A miss (Puddle's fumble) is a real bobble: a nose bump that knocks it loose and sends it tumbling.
+- **Carrying:** the object sits in the mouth and moves with the head; pups toss it up and re-catch it when showing off (Tootles), and Fizz's fake holds have a convincing mouth pose.
+- **Character:** naughty and playful, never mean. Chirps and barks, head tilts, a look back at you before a throw, a little victory roll after a catch.
+
 ### 3. The giant clam
 On the sea floor under the berg, about 25 m down, sits a giant clam ringed by four empty stone sockets. Its shell is carved with the Shardbearer's mark. With all four objects, swim close and a small tray of the four objects appears; tap them in the order you think is right, and each one floats into the next socket.
 
