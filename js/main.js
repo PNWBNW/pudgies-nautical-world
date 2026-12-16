@@ -1,7 +1,7 @@
 // Deep Breath: the game loop. Rules and tuning numbers live in the block below.
 import * as THREE from '../vendor/three.module.min.js';
 import { clamp, lerp, damp, smoothstep } from './util.js';
-import { createWorld, floorY, WORLD, ZONES, zoneAt, MAP_ID, MAP_KEY, MAPS, SAVE_KEY, chapterOneDone } from './world.js';
+import { createWorld, floorY, WORLD, ZONES, zoneAt, MAP_ID, MAP_KEY, MAPS, SAVE_KEY, chapterOneDone, chapterOneOpen } from './world.js';   // replay: chapterOneOpen
 import { createPenguin } from './penguin.js';
 import { createFish, SPECIES, ALL_SPECIES, fmtGrams } from './fish.js';
 import { createFx } from './fx.js';
@@ -10,7 +10,7 @@ import { createAudio } from './audio.js';
 import { createPortraits } from './portrait.js';
 import { createHud } from './hud.js';
 import { createStory } from './story.js';
-import { createChapter2 } from './chapter2.js';
+import { createChapter2, ch2Subtitle } from './chapter2.js';   // ch2: (+ the Rime card's subtitle)
 import { createAirStops } from './airstops.js';
 import { createTopside } from './surface.js';
 
@@ -120,25 +120,42 @@ function load() {
       G.score = num(s.score);
       G.shells = num(s.shells);
       if (Array.isArray(s[SHELL_FIELD])) world.shellSystem.load(s[SHELL_FIELD].map(num));
-      G.chapterOne = chapterOneDone(s.story);
+      G.chapterOne = chapterOneOpen(s);   // replay: (was chapterOneDone(s.story)): a chapter one being replayed keeps the Rime Coast open
+      markCompleted(saved);   // replay: an older save with chapter one (or two) finished gets its badge
       // a save from before the journal kept these: no first depths, and every page already found counts as looked at
       for (const sp of ALL_SPECIES) { G.counts[sp.id] = num(s.counts?.[sp.id]); G.records[sp.id] = num(s.records?.[sp.id]); G.firstDepth[sp.id] = num(s.firstDepth?.[sp.id]); G.seen[sp.id] = s.seen && typeof s.seen === 'object' ? !!s.seen[sp.id] : G.counts[sp.id] > 0; }
       G.bait = num(s.bait);
       if (s.outfit === 'scuba' || s.outfit === 'snorkel') G.chosen = s.outfit;
       if (s.muted) audio.setMuted(true);
       story.load(s.story);
+      story.loadSave?.(s);   // ch2: chapter two's progress and the relics (saved.ch2, saved.relics, saved.ch2clam); a no-op on the reef
     }
   } catch (_) { /* no saved journal: start fresh */ }
   for (const sp of ALL_SPECIES) { G.counts[sp.id] = G.counts[sp.id] || 0; G.records[sp.id] = G.records[sp.id] || 0; }
 }
-function save() {
+function snapshot() {   // replay: the save as save() writes it (save() and Replay chapter build on it)
   const s = { ...saved, score: G.score, shells: G.shells, counts: G.counts, records: G.records, firstDepth: G.firstDepth, seen: G.seen, bait: G.bait, outfit: P.outfit, muted: audio.muted, story: story.saveState() };
   s[SHELL_FIELD] = world.shellSystem.takenIds();
+  story.writeSave?.(s);   // ch2: chapter two writes saved.ch2, saved.relics, saved.ch2clam; on the reef they pass through in ...saved
+  markCompleted(s);   // replay
+  return s;
+}
+function save() {
+  if (G.replayed) return;   // replay: the replayed save is written and the page is reloading; nothing may write over it
+  const s = snapshot();
   saved = s;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (_) { /* storage unavailable: play on without saving */ }
   // finishing chapter one opens the Rime Coast there and then (and starting the journal over closes it again)
-  const one = chapterOneDone(s.story);
+  const one = chapterOneOpen(s);   // replay: (was chapterOneDone(s.story))
   if (one !== !!G.chapterOne) { G.chapterOne = one; refreshMaps(); }
+}
+// replay: the chapters finished, kept apart from the progress Replay chapter resets: saved.completed = { ch1, ch2 }
+function markCompleted(s) {
+  if (!s || typeof s !== 'object') return;
+  const c = s.completed && typeof s.completed === 'object' ? { ...s.completed } : {};
+  if (chapterOneDone(s.story)) c.ch1 = true;
+  if (s.ch2 && typeof s.ch2 === 'object' && s.ch2.done) c.ch2 = true;
+  if (c.ch1 || c.ch2) s.completed = c;
 }
 
 function setFwd() {
@@ -389,6 +406,7 @@ function updatePlayer(dt) {
       audio.dash(c); G.fovKick = Math.max(G.fovKick, 4 + c * 4);
       fx.bubbles(P.pos, 6, 0.1, 0.6);
       P.charge = 0;
+      story.onDash?.(P);   // ch2: a dash has just started (the pups may react); a no-op on the reef
     }
   }
 
@@ -511,6 +529,7 @@ function updatePlayer(dt) {
       v1.y = clamp((-0.35 - P.pos.y) * 3, -1, 2.5);
     } else v1.copy(P.fwd).multiplyScalar(cruise * thr);
     P.vel.lerp(v1, damp(3.2, dt));
+    if (story.hold?.() && !inp.moving) P.vel.multiplyScalar(1 - damp(3, dt));   // ch2: the clam's placing tray: a still hover
   }
   P.dashing = P.dashT > 0;
 
@@ -1026,8 +1045,10 @@ function refreshMaps() {
     c.classList.toggle('sel', id === MAP_ID); c.classList.toggle('locked', locked);
     c.setAttribute('aria-pressed', String(id === MAP_ID));
     const sub = c.querySelector('.msub');
-    if (sub) sub.textContent = id === 'reef' ? 'Chapter one' : locked ? 'Finish chapter one to unlock' : 'Chapter two · early look, pups coming soon';
+    if (sub) sub.textContent = id === 'reef' ? 'Chapter one' : locked ? 'Finish chapter one to unlock' : ch2Subtitle(saved, refreshMaps);   // ch2: 'Chapter two complete' / 'Chapter two', by the save
+    c.classList.toggle('done', !locked && !!saved.completed?.[id === 'reef' ? 'ch1' : 'ch2']);   // replay: a finished chapter keeps its check
   }
+  refreshReplays();   // replay
 }
 function setupMaps() {
   document.body.classList.add('map-' + MAP_ID);
@@ -1046,7 +1067,7 @@ function setupMaps() {
   addEventListener('storage', (e) => {
     if (e.key !== SAVE_KEY) return;
     let one = false;
-    try { const s = JSON.parse(e.newValue || 'null'); one = !!s && typeof s === 'object' && chapterOneDone(s.story); } catch (_) { /* unreadable: leave it */ return; }
+    try { const s = JSON.parse(e.newValue || 'null'); one = chapterOneOpen(s); } catch (_) { /* unreadable: leave it */ return; }   // replay: (was chapterOneDone(s.story))
     if (one !== !!G.chapterOne) { G.chapterOne = one; refreshMaps(); }
   });
 }
@@ -1092,7 +1113,7 @@ function openJournal(open) {
   G.paused = open; G.journal = open;
   if (open) audio.kelp(0, 0, 0);
   input.state.enabled = !open;
-  if (open) { input.reset(); P.charging = false; P.charge = 0; renderJournal(true); armReset(false); }
+  if (open) { input.reset(); P.charging = false; P.charge = 0; renderJournal(true); armReset(false); refreshReplays(); }   // replay: refreshReplays
   else if (freshPages().length) { for (const id of freshPages()) G.seen[id] = true; save(); }   // the NEW ribbons have been seen
   hud.setMenuNew(false);
   hud.showJournal(open);
@@ -1115,7 +1136,12 @@ function goHome() {
   G.leaving = true;
   for (const id of freshPages()) G.seen[id] = true;
   save();
-  try { localStorage.setItem(MAP_KEY, MAP_ID); } catch (_) { /* the map is decided from the save anyway */ }
+  leave(MAP_ID);   // replay: (the reload, shared with Replay chapter)
+}
+function leave(map) {
+  G.leaving = true;
+  story.end?.();   // ch2: chapter two puts its '?', pips and cards away; a no-op on the reef
+  try { localStorage.setItem(MAP_KEY, map); } catch (_) { /* the map is decided from the save anyway */ }
   G.paused = true; input.state.enabled = false;
   const url = new URL(location.href);
   url.searchParams.delete('map');
@@ -1123,20 +1149,84 @@ function goHome() {
 }
 document.getElementById('jhome').addEventListener('click', goHome);
 document.getElementById('ending-home')?.addEventListener('click', goHome);   // the end of chapter one offers it too
+
+// ---------- replay: Replay chapter one / two ----------
+// Offered on the title screen (under the map picker: every chapter finished or started) and in the journal (this map's
+// chapter), confirmed by a second tap within 4 s. Chapter one: the story back to echo 1 with three ghost hints for
+// every echo, Old Brinewick's card to come again, and the reef's fish unknown again. Chapter two: ch2.reset() and the
+// Rime Coast's fish unknown again; the relics stay, as keepsakes. Shells, bait, points, the other map's fish, the
+// outfit and the finished-chapter checks (saved.completed) are kept, and the Rime Coast stays open. The new save is
+// written at once and the page loads afresh on the title screen of that chapter's map, so everything is rebuilt.
+const CHAPTERS = {
+  1: { map: 'reef', key: 'ch1', label: 'Replay chapter one', confirm: 'Tap again to replay chapter one: its story and the reef\'s fish start over' },
+  2: { map: 'rime', key: 'ch2', label: 'Replay chapter two', confirm: 'Tap again to replay chapter two: its story and the Rime Coast\'s fish start over (relics stay, as keepsakes)' },
+};
+function chapterStates() {
+  const s = snapshot(), c = s.completed || {}, st = s.story && typeof s.story === 'object' ? s.story : null, c2 = s.ch2 && typeof s.ch2 === 'object' ? s.ch2 : null;
+  return {
+    1: { done: !!c.ch1, started: !!c.ch1 || !!(st && ((st.step | 0) > 0 || st.done || (st.hints | 0) > 0)) },
+    2: { done: !!c.ch2, started: chapterOneOpen(s) && (!!c.ch2 || !!(c2 && (c2.done || c2.met || c2.key || (c2.step && c2.step !== 'intro') || c2.clues?.length || c2.held?.length || c2.wrong > 0))) },
+  };
+}
+const replayBtns = [...document.querySelectorAll('.replay')];
+const replayArm = { btn: null, t: 0 };
+function armReplay(btn) {
+  clearTimeout(replayArm.timer); if (btn) replayArm.timer = setTimeout(() => armReplay(null), 4000);   // the question stands for 4 s
+  for (const b of replayBtns) { const on = b === btn; b.classList.toggle('armed', on); b.querySelector('.rtxt').textContent = on ? CHAPTERS[b.dataset.ch].confirm : CHAPTERS[b.dataset.ch].label; }
+  replayArm.btn = btn; replayArm.t = btn ? performance.now() : 0;
+}
+function refreshReplays() {
+  const st = chapterStates(), here = MAP_ID === 'reef' ? '1' : '2';
+  for (const b of replayBtns) {
+    if (b.closest('#journal')) b.dataset.ch = here;   // the journal offers this map's chapter
+    b.classList.toggle('hidden', !st[b.dataset.ch].started);
+  }
+  document.getElementById('replays')?.classList.toggle('hidden', !(st[1].started || st[2].started));
+  armReplay(null);
+}
+function replayChapter(n) {
+  if (G.leaving || G.replayed) return;
+  const ch = CHAPTERS[n];
+  if (n === 2) story.ch2?.reset?.();   // the contract's reset: the pups get their objects back, the clam shuts, the story reads its state again
+  const s = snapshot();
+  s.counts = { ...G.counts }; s.records = { ...G.records }; s.firstDepth = { ...G.firstDepth }; s.seen = { ...G.seen };
+  for (const sp of ALL_SPECIES) if (sp.map === ch.map) { s.counts[sp.id] = 0; s.records[sp.id] = 0; s.firstDepth[sp.id] = 0; s.seen[sp.id] = false; }
+  if (n === 1) { s.story = { step: 0, done: false, hints: 0 }; delete s.brinewick; }   // echo 1, three hints; Brinewick comes again once it is done
+  else { delete s.ch2; delete s.ch2clam; }   // chapter two from its start (its key card and ending to come again); s.relics stays
+  G.replayed = true; saved = s;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (_) { /* storage unavailable: nothing to replay from */ }
+  audio.swap?.();
+  leave(ch.map);
+}
+for (const b of replayBtns) b.addEventListener('click', (e) => {
+  e.preventDefault(); e.stopPropagation(); audio.start();
+  const since = performance.now() - replayArm.t;
+  if (replayArm.btn !== b || since > 4000) { armReplay(b); return; }
+  if (since < 450) return;   // review: a quick double tap is one tap; the question has to be on screen a moment before it counts
+  replayChapter(+b.dataset.ch);
+});
 let resetArmed = 0;
 function armReset(on) {
   const b = document.getElementById('jreset');
   resetArmed = on ? performance.now() : 0;
-  b.textContent = on ? 'Tap again to clear every fish and all points' : 'Start the journal over';
+  b.textContent = on ? 'Tap again to clear every fish, all points and both chapters' : 'Start the journal over';
   b.classList.toggle('armed', on);
 }
 document.getElementById('jreset').addEventListener('click', () => {
   if (!resetArmed || performance.now() - resetArmed > 4000) { armReset(true); return; }
+  if (performance.now() - resetArmed < 450) return;   // merge: as Replay: a quick double tap is one tap
   armReset(false);
   for (const sp of ALL_SPECIES) { G.counts[sp.id] = 0; G.records[sp.id] = 0; G.firstDepth[sp.id] = 0; G.seen[sp.id] = false; }
   G.score = 0; hud.setScore(0); G.shells = 0; G.bait = 0; world.shellSystem.reset(); hud.setShells(0); hud.setBait(0); story.restart();
   for (const m of MAPS) delete saved[m === 'rime' ? 'rimeShellIds' : 'shellIds'];   // (the other map's shells come back too)
+  delete saved.completed;   // replay: the finished-chapter checks go too, so the Rime Coast closes again as before
+  // merge: a full fresh start: chapter two's progress, the clam's and the relics go too (on the Rime its live state is
+  // emptied as well, so save() below writes a fresh chapter two and no relics; on the reef they are simply gone)
+  delete saved.ch2; delete saved.relics; delete saved.ch2clam;
+  story.loadSave?.({});
   save();
+  if (MAP_ID === 'rime') { leave('reef'); return; }   // the Rime Coast is locked again: back to the title, on the reef
+  refreshReplays();   // replay
   renderJournal(); hud.renderCards(G.counts, P.outfit);
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { input.reset(); audio.suspend(); } else audio.resume(); lastT = performance.now(); });
@@ -1156,6 +1246,7 @@ story = (MAP_ID === 'rime' ? createChapter2 : createStory)(scene, world, fish, f
     hud.toast(`Stung! <small>Stunned for ${TUNE.STUN_TIME} seconds</small>`, 'warn');
   },
   pause(on) { G.paused = on; input.state.enabled = !on; if (on) { input.reset(); P.charging = false; } },
+  slowMo(t) { G.slowT = Math.max(G.slowT, t); },   // ch2: pups (an intercepted pass: a moment of slow motion)
 });
 load();
 pickOutfit(G.chosen);

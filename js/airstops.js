@@ -29,6 +29,8 @@ export const AIR_STOPS = {
   rime: [
     // on the playground's floor at the sinkhole's rim, clear of the crowned berg: a breath from the vent at the sinkhole's floor
     { name: 'Rim spring', x: 37, z: 33, h: 16 },
+    // ch2: on the clam's ledge, behind the old clam (26 m): a snorkeller can take their time at the placing tray
+    { name: 'Clam spring', x: 53.9, z: 0.8, h: 14 },
   ],
 };
 export const STOP_R = 2.6;      // how close to the column's middle you have to be

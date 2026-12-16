@@ -16,7 +16,9 @@ export const SAVE_KEY = 'deep-breath-v1';
 export const MAPS = ['reef', 'rime'];
 // Chapter one is finished (the reef's story saved as done): the Rime Coast is open.
 export const chapterOneDone = (st) => !!st && typeof st === 'object' && (st.done === true || (Number.isInteger(st.step) && st.step >= 5));
-export const savedChapterOne = () => { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return !!s && typeof s === 'object' && chapterOneDone(s.story); } catch (_) { return false; } };
+// replay: the Rime Coast stays open once chapter one has been finished, even while it is being played again (saved.completed.ch1)
+export const chapterOneOpen = (s) => !!s && typeof s === 'object' && (chapterOneDone(s.story) || !!(s.completed && typeof s.completed === 'object' && s.completed.ch1));
+export const savedChapterOne = () => { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return chapterOneOpen(s); } catch (_) { return false; } };   // replay: (was chapterOneDone(s.story))
 export const MAP_ID = (() => {
   try { const m = localStorage.getItem(MAP_KEY); return m === 'rime' ? (savedChapterOne() ? 'rime' : 'reef') : 'reef'; } catch (_) { return 'reef'; }
 })();

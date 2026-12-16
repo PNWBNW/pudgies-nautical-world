@@ -1,6 +1,6 @@
 # Chapter 2: Sawyer's Seal Pups
 
-Status: design draft, not built. Brainstormed by Joshua and Sawyer, 2026-12-14.
+Status: built (merged 2026-12-16; the whole chapter plays on the snorkel). Brainstormed by Joshua and Sawyer, 2026-12-14.
 
 Chapter 1 ends with the shard and a note that Old Brinewick, back at the Berg, might read it. Chapter 2 starts from there. It moves to a new cold map, the **Rime Coast** (working name), and is mostly story, with fishing still possible throughout. The game is in beta, so only the swimming parts get built; anything on shore is a card.
 
@@ -19,7 +19,7 @@ Shown once chapter 1 is finished, on the title screen or at the start of the nex
 >
 > *Past the warm water, where the ice runs to the edge of the world, I left what I could not carry with the pups who never stop playing. Find the crowned ice. Tell my story under it, and the old shell will give you my key.*
 >
-> "The Rime Coast," says Brinewick. "Cold enough to crack a beak. Bring the scuba suit."
+> "The Rime Coast," says Brinewick. "Cold enough to crack a beak. The scuba suit makes it easier, but a brave snorkeller can do the whole thing. Mind the pups. They never give anything back without a game."
 
 **The order is hidden in the story.** No line names an object or gives a number. Each object is told as a riddle, and the order comes from what happens: you find your way, you make the long swim, you call when you're close, and they light your way home.
 

@@ -474,12 +474,14 @@ function rimeShapes(scene) {
     const solid = [['e', x, 1.2, z, R, 4.2, R * 0.92], ['e', x + R * 0.1, -D * 0.45, z, R * 0.72, D * 0.52, R * 0.68], ['e', x - R * 0.12, -D * 0.78, z + R * 0.1, R * 0.42, D * 0.25, R * 0.45]];
     const r = mulberry32(Math.round(x * 13 + z * 7)), air = [], routes = [];
     for (let k = 0; k < 3; k++) { const a = r() * 6.28; solid.push(['s', x + Math.cos(a) * R * 0.6, 2 + r() * 2.5, z + Math.sin(a) * R * 0.6, R * (0.35 + r() * 0.2)]); }
+    // ch2: the big bergs have peaks too (two or three, lopsided), so from afar, in the fog, any of them could be the crowned one
+    for (const [a, f, tall, lean] of opts.peaks || []) solid.push(['c', x + Math.cos(a) * R * f, 1, z + Math.sin(a) * R * f, x + Math.cos(a) * R * (f + lean), tall, z + Math.sin(a) * R * (f + lean), 3.1, 0.35]);
     if (opts.notch === 'hole') {
       const h = opts.heading || 0, cs = Math.cos(h), sn = Math.sin(h), y = -D * 0.36, a = [x - sn * (R + 1.5), y, z - cs * (R + 1.5)], b = [x + sn * (R + 1.5), y, z + cs * (R + 1.5)];
       air.push(['c', ...a, ...b, 2.6, 2.6]);
       routes.push([new THREE.Vector3(x, y, z), new THREE.Vector3(x + sn * (R + 3), y, z + cs * (R + 3))]);
     }
-    const m = ice({ name: 'iceberg', solid, air, routes, x, z, R, D, top: 6 }, { berg: true });
+    const m = ice({ name: 'iceberg', solid, air, routes, x, z, R, D, top: opts.peaks ? 18 : 6 }, { berg: true });   // ch2: (taller with peaks)
     colliders.push({ kind: 'berg', x, z, r: R, bottom: -D, notch: opts.notch || null, mass: m });
     bergs.push({ x, z, r: R, keel: D, mass: m });
     return m;
@@ -501,11 +503,11 @@ function rimeShapes(scene) {
     bergs.push({ x, z, r: R, keel: D, mass: m, crown: true });
     return { x, z, r: R, keel: D, top: 14.5, points, mass: m };
   })();
-  { const a = across(-150, 3); berg(a.x, a.z, 9, 26); }
-  { const a = across(-56, -2); berg(a.x, a.z, 10, 30, { notch: 'hole', heading: 1.2 }); }
-  { const a = across(-104, 4); berg(a.x, a.z, 9, 28); }
+  { const a = across(-150, 3); berg(a.x, a.z, 9, 26, { peaks: [[0.4, 0.45, 15.5, 0.1], [2.6, 0.5, 12, -0.15]] }); }   // ch2: peaks
+  { const a = across(-56, -2); berg(a.x, a.z, 10, 30, { notch: 'hole', heading: 1.2, peaks: [[1.1, 0.5, 16.5, 0.05], [3.3, 0.55, 14.5, 0.1], [5.0, 0.3, 11, 0.2]] }); }   // ch2: peaks
+  { const a = across(-104, 4); berg(a.x, a.z, 9, 28, { peaks: [[2.0, 0.35, 17, -0.1], [4.4, 0.5, 13.5, 0.12]] }); }   // ch2: peaks
   berg(-98, -124, 7, 6); berg(84, -142, 6, 5); berg(152, -58, 8, 8);
-  berg(-172, 112, 9, 15); berg(46, 132, 10, 17, { notch: 'hole', heading: 0.3 }); berg(176, 124, 8, 15);
+  berg(-172, 112, 9, 15, { peaks: [[0.9, 0.45, 14.5, 0.1], [3.9, 0.4, 13, 0]] }); berg(46, 132, 10, 17, { notch: 'hole', heading: 0.3, peaks: [[0.2, 0.5, 16, 0.08], [2.3, 0.5, 15, 0.05], [4.4, 0.5, 12.5, -0.1]] }); berg(176, 124, 8, 15, { peaks: [[1.6, 0.4, 15, 0.1], [4.6, 0.45, 16, 0.05]] });   // ch2: peaks
 
   // the sea-ice ceiling: a stretch of the trench frozen over, with breathing holes, pressure ridges and pockets of trapped air
   const ceiling = (() => {

@@ -78,6 +78,7 @@ export function createAudio() {
 
   return {
     start,
+    synth: { tone: (o) => tone(o), noise: (o) => noise(o) },   // ch2: pups (their chirps, barks and splashes are made from these)
     suspend() { ctx?.suspend().catch(() => {}); },
     resume() { if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); },
     setMuted(m) { muted = m; if (master) master.gain.value = m ? 0 : 0.7; },
@@ -152,5 +153,11 @@ export function createAudio() {
     record() { [2, 4, 7].forEach((s, i) => tone({ freq: note(s), dur: 0.26, type: 'triangle', vol: 0.13, attack: 0.02, delay: 0.2 + i * 0.09 })); },
     // a flatfish breaks out of the sand
     sandPuff(near = 1) { noise({ dur: 0.25, vol: 0.09 * near, from: 1400, to: 400, attack: 0.02 }); },
+    // ch2: the old clam (js/clam.js). A socket lighting: a round bell, higher for each socket (i 0..3, 4 = the key)
+    socketChime(i = 0, k = 1) { const f = note(4 + i * 2); tone({ freq: f, dur: 1.1, type: 'sine', vol: 0.16 * k, attack: 0.01 }); tone({ freq: f * 2.76, dur: 0.5, type: 'sine', vol: 0.04 * k, attack: 0.01 }); tone({ freq: f * 0.5, dur: 0.8, type: 'triangle', vol: 0.05 * k, attack: 0.02 }); },
+    // ch2: the clam groans open: a low creaking slide with a rumble under it
+    clamGroan() { tone({ freq: 74, to: 52, dur: 2.4, type: 'sawtooth', vol: 0.07, attack: 0.3 }); tone({ freq: 111, to: 70, dur: 2.0, type: 'triangle', vol: 0.06, attack: 0.4, delay: 0.2 }); noise({ dur: 2.2, vol: 0.06, from: 300, to: 120, attack: 0.4 }); for (let i = 0; i < 9; i++) tone({ freq: 95 + Math.random() * 60, dur: 0.07, type: 'square', vol: 0.025, delay: 0.3 + i * 0.19 + Math.random() * 0.06 }); },
+    // ch2: the clam snaps shut: a hard clack, a thud, and the sand thrown up
+    clamSnap() { noise({ dur: 0.09, vol: 0.4, from: 2600, to: 900 }); tone({ freq: 150, to: 46, dur: 0.35, type: 'sine', vol: 0.3 }); noise({ dur: 0.7, vol: 0.14, from: 900, to: 200, delay: 0.05, attack: 0.03 }); tone({ freq: 220, to: 720, dur: 0.24, type: 'sine', vol: 0.1, delay: 0.12 }); },
   };
 }

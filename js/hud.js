@@ -216,7 +216,9 @@ export function createHud() {
   const calm = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   // the journal has a part for each map; the part open is J.map (the map being played, each time the journal opens)
   const SECS = { reef: ZONES, rime: RIME_SECTIONS };
-  const TABS = (map) => [{ id: 'all', name: 'All' }, ...SECS[map], { id: 'squid', name: 'Squid' }];
+  const extraTabs = [];   // ch2: pages other modules add (the Satchel): { id, name, map, count(), head(), render() }
+  const xTab = (id) => extraTabs.find((t) => t.id === id && t.map === J.map);   // ch2:
+  const TABS = (map) => [{ id: 'all', name: 'All' }, ...SECS[map], { id: 'squid', name: 'Squid' }, ...extraTabs.filter((t) => t.map === map)];   // ch2: (+ extraTabs)
   const SORTS = { depth: 'Shallowest first', rarity: 'Rarest first', found: 'Found first' };
   const onMap = (map) => ALL_SPECIES.filter((sp) => sp.map === map);
   const secById = (id) => SECS[J.map].find((z) => z.id === id);
@@ -265,6 +267,7 @@ export function createHud() {
   }
   function renderTabs() {
     el.jtabs.innerHTML = TABS(J.map).map((t) => {
+      if (xTab(t.id)) return `<button type="button" class="jtab t-${t.id}${t.id === J.tab ? ' on' : ''}" data-tab="${t.id}" aria-pressed="${t.id === J.tab}"><i></i>${t.name}<small>${t.count()}</small></button>`;   // ch2:
       const all = ALL_SPECIES.filter((sp) => inTab(sp, t.id)), got = all.filter(found).length;
       const fresh = all.some((sp) => J.fresh.has(sp.id));
       return `<button type="button" class="jtab t-${t.id}${t.id === J.tab ? ' on' : ''}${fresh ? ' fresh' : ''}" data-tab="${t.id}" aria-pressed="${t.id === J.tab}"><i></i>${t.name}${t.id === 'all' ? '' : `<small>${got}/${all.length}</small>`}</button>`;
@@ -275,6 +278,7 @@ export function createHud() {
   function moreTabs() { el.jtabs.classList.toggle('more', el.jtabs.scrollWidth - el.jtabs.clientWidth - el.jtabs.scrollLeft > 6); }
   el.jtabs.addEventListener('scroll', moreTabs, { passive: true });
   function renderList() {
+    { const x = xTab(J.tab); if (x) { J.list = []; el.jsection.innerHTML = `<div class="jsec">${x.head()}</div>`; el.jgrid.innerHTML = x.render(); return; } }   // ch2:
     const all = ALL_SPECIES.filter((sp) => inTab(sp, J.tab));
     const list = all.slice();
     if (J.sort === 'rarity') list.sort((a, b) => RARITY_RANK[b.rarity] - RARITY_RANK[a.rarity] || a.index - b.index);
@@ -504,6 +508,11 @@ export function createHud() {
       J.closeT = setTimeout(() => { j.classList.add('hidden'); j.classList.remove('closing'); }, 190);
     },
     openEntry(id) { openDetail(id); },
+    addTab(t) { extraTabs.push(t); },   // ch2: a page of the journal another module draws
+    // ch2: a small box at the end of the air bar for another module's HUD bits (chapter two's satchel pips); made once,
+    // hidden until the module shows it (ch2story makes its own #ch2-pips there: asking for that id returns the same box)
+    airSlot(id) { let b = document.getElementById(id); if (!b) { b = document.createElement('span'); b.id = id; b.className = 'hidden'; el.air.appendChild(b); } return b; },   // ch2:
+    refreshTab(id) { if (J.tab === id && !el.journal.classList.contains('hidden')) { renderTabs(); renderList(); } },   // ch2:
     setPortraits(p) { portraits = p; },
     // a dot on the menu button: there is a new page to look at
     setMenuNew(on) { el.menu.classList.toggle('new', !!on); },
