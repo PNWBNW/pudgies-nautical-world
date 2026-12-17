@@ -299,7 +299,7 @@ function ownRandom(fn) {
 // as never inked. A mesh with several materials goes after only if all of them would.
 const AFTER_LAYER = 31;
 const after1 = (m) => !!m && (m.userData.inkKind === 0 || (m.transparent && !m.depthWrite));
-const isAfter = (m) => (Array.isArray(m) ? m.length > 0 && m.every(after1) : after1(m));
+export const isAfter = (m) => (Array.isArray(m) ? m.length > 0 && m.every(after1) : after1(m));
 
 export function createInk(renderer, scene, camera) {
   if (!INK_ON) return null;

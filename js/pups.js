@@ -348,7 +348,8 @@ export function createPups(scene, world, fx, audio, ch2, opts = {}) {
   const tmp = V(), tmp2 = V(), tmp3 = V(), tq = new THREE.Quaternion(), tq2 = new THREE.Quaternion(), tm = new THREE.Matrix4();
   const UP = new THREE.Vector3(0, 1, 0), ZAX = new THREE.Vector3(0, 0, 1), XAX = new THREE.Vector3(1, 0, 0);
   const floorY = (x, z) => (world.groundTop ? world.groundTop(x, z, 0.6) : -60);
-  const solidDist = (p) => world.solids.dist(p.x, p.y, p.z);
+  const SOL = world.solids.withRocks || world.solids;   // rock and ice, the big boulders too (js/solid.js)
+  const solidDist = (p) => SOL.dist(p.x, p.y, p.z);
   const HOME = new THREE.Vector3(crown.x - 1, 0, crown.z + 1);   // the pod's middle: under the crowned berg
   const home = HOME.clone();
   const RAD = 23;
@@ -496,6 +497,11 @@ export function createPups(scene, world, fx, audio, ch2, opts = {}) {
 
   // the best of a ring of candidate points round the pup, by a score
   const cands = []; for (let k = 0; k < 14; k++) cands.push(V());
+  // hfix: the walls (and Nook's long look from the diver) are only checked for a candidate that could still come out best:
+  // they only ever take points off, so one already beaten is skipped. The same point is chosen, with far fewer marches.
+  const tmpD = V();
+  let planBest = 0, planDir = 0;
+  const planLoses = (v) => v + planDir <= planBest;   // (a score this low, before the walls, cannot win)
   function plan(p, dist, score) {
     let best = -1e9, bi = 0;
     for (let k = 0; k < 14; k++) {
@@ -504,16 +510,18 @@ export function createPups(scene, world, fx, audio, ch2, opts = {}) {
       const [b0, b1] = band(p);
       c.y = clamp(c.y, -b1, -b0);
       const f = floorY(c.x, c.z); if (c.y < f + 1.5) c.y = f + 1.5;
-      let s = score(c, k);
+      planBest = best; planDir = tmpD.subVectors(c, p.pos).normalize().dot(p.fwd) * 2.5;   // hfix: (the heading term below, worked out first)
+      let s = score(c, k, planLoses);
       if (!inRegion(c.x, c.z)) s -= 30;
+      if (s + planDir <= best) { tmp.subVectors(c, p.pos).normalize(); continue; }   // hfix: beaten already, walls or not
       if (solidDist(c) < 1.6) s -= 25;
-      else if (world.solids.clearTo(p.pos, c, 0.45) < 0.9) s -= 12;
+      else if (SOL.clearTo(p.pos, c, 0.45) < 0.9) s -= 12;
       s += tmp.subVectors(c, p.pos).normalize().dot(p.fwd) * 2.5;   // (a body in motion: carry on rather than reverse)
       if (s > best) { best = s; bi = k; }
     }
     return cands[bi];
   }
-  function hiddenFrom(eye, c) { return world.solids.clearTo(eye, c, 0.3) < 0.85; }
+  function hiddenFrom(eye, c) { return SOL.clearTo(eye, c, 0.3) < 0.85; }
 
   // ---------- the throw: who to, and how hard ----------
   function pickReceiver(p) {
@@ -523,7 +531,7 @@ export function createPups(scene, world, fx, audio, ch2, opts = {}) {
       const d = q.pos.distanceTo(p.pos);
       if (d < 4.5 || d > 13) continue;
       mouthWorld(p, tmp);
-      if (world.solids.clearTo(tmp, q.pos, 0.3) < 0.97) continue;
+      if (SOL.clearTo(tmp, q.pos, 0.3) < 0.97) continue;
       let s = -Math.abs(d - 8.5) * 0.5 + rand() * 2;
       if (P0) {
         s += Math.min(q.pos.distanceTo(P0.pos), 20) * 0.6;
@@ -707,9 +715,9 @@ export function createPups(scene, world, fx, audio, ch2, opts = {}) {
     const sd = solidDist(look);
     if (sd < 2.2) {
       const e = 0.3;
-      ax.set(world.solids.dist(look.x + e, look.y, look.z) - world.solids.dist(look.x - e, look.y, look.z),
-        world.solids.dist(look.x, look.y + e, look.z) - world.solids.dist(look.x, look.y - e, look.z),
-        world.solids.dist(look.x, look.y, look.z + e) - world.solids.dist(look.x, look.y, look.z - e)).normalize();
+      ax.set(SOL.dist(look.x + e, look.y, look.z) - SOL.dist(look.x - e, look.y, look.z),
+        SOL.dist(look.x, look.y + e, look.z) - SOL.dist(look.x, look.y - e, look.z),
+        SOL.dist(look.x, look.y, look.z + e) - SOL.dist(look.x, look.y, look.z - e)).normalize();
       avoid.addScaledVector(ax, (2.2 - sd) * 1.4);
     }
     const fy = floorY(p.pos.x, p.pos.z), fyA = floorY(look.x, look.z);
@@ -728,7 +736,7 @@ export function createPups(scene, world, fx, audio, ch2, opts = {}) {
     if (out > 0) {
       tmp.set(tmp2.x - p.pos.x, 0, tmp2.z - p.pos.z).normalize();
       // (ice or rock in the way home, near the top: down and under it first, not pressed against it)
-      if (p.pos.y > -6 && world.solids.clearTo(p.pos, tmp3.copy(p.pos).addScaledVector(tmp, 3), 0.45) < 0.9) tmp.y = -1.2;
+      if (p.pos.y > -6 && SOL.clearTo(p.pos, tmp3.copy(p.pos).addScaledVector(tmp, 3), 0.45) < 0.9) tmp.y = -1.2;
       avoid.add(tmp.multiplyScalar(Math.min(3, out * 0.4)));
     }
     desire.add(avoid).normalize();
@@ -795,7 +803,7 @@ export function createPups(scene, world, fx, audio, ch2, opts = {}) {
     }
     // walls and the floor
     if (!p.breach) {
-      world.solids.push(p.pos, 0.42 * st.size * 1.18, p.vel);
+      SOL.push(p.pos, 0.42 * st.size * 1.18, p.vel);
       const f2 = floorY(p.pos.x, p.pos.z);
       if (p.pos.y < f2 + 0.6) { p.pos.y = f2 + 0.6; if (p.vel.y < 0) p.vel.y = 0; }
     }
@@ -1058,9 +1066,9 @@ export function createPups(scene, world, fx, audio, ch2, opts = {}) {
       p.lookAt = threat > 0.2 && rand() < 0.5 ? pl : null;
       if (p.planT <= 0 || p.tgt.distanceTo(p.pos) < 2) {
         p.planT = 0.35 + rand() * 0.25;
-        const c = plan(p, 6 + threat * 4, (c) => {
+        const c = plan(p, 6 + threat * 4, (c, k, loses) => {
           let s = pl ? Math.min(c.distanceTo(pl), 24) * (0.6 + threat) : 0;
-          if (p.id === 'nook' && pl && hiddenFrom(pl, c)) s += 9;                         // behind the ice
+          if (p.id === 'nook' && pl && !loses(s + 9 - Math.abs(Math.hypot(c.x - crown.x, c.z - crown.z) - crown.r - 3) * 0.6) && hiddenFrom(pl, c)) s += 9;   // behind the ice   // hfix: (looked for only where hiding could make it the best)
           if (p.id === 'nook') s -= Math.abs(Math.hypot(c.x - crown.x, c.z - crown.z) - crown.r - 3) * 0.6;   // close round the berg
           if (p.id === 'glimmer') s += -c.y * 0.35;                                       // deep
           if (p.id === 'tootles') s += c.y * 0.3;                                          // high and showy
@@ -1177,9 +1185,9 @@ export function createPups(scene, world, fx, audio, ch2, opts = {}) {
       const d = solidDist(o.pos);
       if (d < 0.14) {
         const e = 0.2;
-        on.set(world.solids.dist(o.pos.x + e, o.pos.y, o.pos.z) - world.solids.dist(o.pos.x - e, o.pos.y, o.pos.z),
-          world.solids.dist(o.pos.x, o.pos.y + e, o.pos.z) - world.solids.dist(o.pos.x, o.pos.y - e, o.pos.z),
-          world.solids.dist(o.pos.x, o.pos.y, o.pos.z + e) - world.solids.dist(o.pos.x, o.pos.y, o.pos.z - e)).normalize();
+        on.set(SOL.dist(o.pos.x + e, o.pos.y, o.pos.z) - SOL.dist(o.pos.x - e, o.pos.y, o.pos.z),
+          SOL.dist(o.pos.x, o.pos.y + e, o.pos.z) - SOL.dist(o.pos.x, o.pos.y - e, o.pos.z),
+          SOL.dist(o.pos.x, o.pos.y, o.pos.z + e) - SOL.dist(o.pos.x, o.pos.y, o.pos.z - e)).normalize();
         o.pos.addScaledVector(on, 0.14 - d);
         const into = o.vel.dot(on); if (into < 0) o.vel.addScaledVector(on, -into * 1.4);
         o.vel.multiplyScalar(0.6);

@@ -5,6 +5,7 @@
 // Plants bend in the vertex shader: with the swell, and away from the diver and its wake.
 import * as THREE from '../vendor/three.module.min.js';
 import { clamp, lerp, smoothstep, fbm2, noise2, mulberry32, CAUSTIC_GLSL } from './util.js';
+import { rockShape, makeBoulder } from './solid.js';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const V2 = (x, y) => new THREE.Vector2(x, y);
@@ -695,6 +696,15 @@ export function createReef({ group, time, floorDepth, solids, colliders, vents, 
   const T = Object.fromEntries(types.map((t) => [t.name, t]));
   for (const t of types) { t.near.computeBoundingSphere(); t.bound = t.near.boundingSphere.radius + t.near.boundingSphere.center.length(); }
   const kelpSpots = [], habitats = [], seeps = [], bommies = [];
+  // big boulders made solid in the shape they are drawn (js/solid.js): their places in T.rockL.mats
+  const bigRocks = [];
+  let rockL = null;
+  function solidRocks(list) {
+    if (!list.length || !solids.addBoulders) return;
+    if (!rockL) rockL = rockShape(T.rockL.near);
+    const m = T.rockL.mats;
+    solids.addBoulders(list.filter((i) => i >= 0).map((i) => makeBoulder(m.slice(i * 16, i * 16 + 16), rockL)));
+  }
   const tn = V3(0, 1, 0);
   const terrainUp = (x, z, k = 1) => tn.set((floorDepth(x + 1, z) - floorDepth(x - 1, z)) * 0.5 * k, 1, (floorDepth(x, z + 1) - floorDepth(x, z - 1)) * 0.5 * k).normalize();
   // true where rock, ice or a cave mouth is in the way
@@ -719,6 +729,7 @@ export function createReef({ group, time, floorDepth, solids, colliders, vents, 
     for (let i = 0; i < 16; i++) t.mats.push(_m.elements[i]);
     _c.set(color);
     t.cols.push(_c.r, _c.g, _c.b); t.pos.push(x, y, z, t.bound * Math.max(sx, sy, sz)); t.n++;
+    return t.n - 1;   // (its place in t.mats: a big boulder is made solid from its matrix)
   }
   const tc = new THREE.Color();
   const tint = (list, r, wander = 1) => tc.set(list[(r() * list.length) | 0]).offsetHSL((r() - 0.5) * 0.05 * wander, (r() - 0.5) * 0.1, (r() - 0.5) * 0.12);
@@ -739,8 +750,8 @@ export function createReef({ group, time, floorDepth, solids, colliders, vents, 
       const a = r() * 6.283, rad = Math.sqrt(r()) * 252, x = Math.cos(a) * rad, z = Math.sin(a) * rad, d = floorDepth(x, z);
       if (rad < 12 || Math.hypot(x, z - 16) < 9 || r() > 0.22 + rubbleAt(x, z, d) * 0.78 || blocked(x, -d + 0.5, z)) continue;
       const big = r() < 0.2, s = big ? 2.2 + r() * 3.2 : 0.5 + r() * 1.3;
-      put(big ? 'rockL' : 'rockS', x, -d + s * 0.25, z, r() * 6.283, s * (0.8 + r() * 0.6), s * (0.55 + r() * 0.6), s * (0.8 + r() * 0.6), rockTint(d), V3(r() - 0.5, 1.2, r() - 0.5).normalize());
-      if (big) colliders.push({ kind: 'rock', x, y: -d + s * 0.25, z, r: s * 0.82 });
+      const at = put(big ? 'rockL' : 'rockS', x, -d + s * 0.25, z, r() * 6.283, s * (0.8 + r() * 0.6), s * (0.55 + r() * 0.6), s * (0.8 + r() * 0.6), rockTint(d), V3(r() - 0.5, 1.2, r() - 0.5).normalize());
+      if (big) { colliders.push({ kind: 'rock', x, y: -d + s * 0.25, z, r: s * 0.82, boulder: true }); bigRocks.push(at); }
       n++;
     }
     for (let i = 0, n = 0; n < 330 && i < 20000; i++) {
@@ -1113,6 +1124,7 @@ export function createReef({ group, time, floorDepth, solids, colliders, vents, 
     return k * (1 - smoothstep(Math.min(d - 3, 13), Math.min(d - 1, 17), p.y + d));
   }
 
+  solidRocks(bigRocks);
   const crabs = createCrabs(group, floorDepth, blocked, floraMaterial(time, push, { leafy: false, far: false }));
   // A shell lies here: no loose stone may sit on top of it. (Before build().)
   function keepClear(x, y, z) {
@@ -1126,7 +1138,7 @@ export function createReef({ group, time, floorDepth, solids, colliders, vents, 
   }
   return {
     crabs, keepClear,
-    put, coral, build, blocked, kelpSpots, habitats, seeps, bommies, forests, kelpAround, types, T,
+    put, coral, build, blocked, solidRocks, kelpSpots, habitats, seeps, bommies, forests, kelpAround, types, T,
     update(dt, camera, diver, ring) { if (diver) { updatePush(dt, diver, ring); crabs.update(dt, diver); } fillNear(camera); },
     get nearCount() { return nearCount; },
   };

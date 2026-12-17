@@ -136,13 +136,101 @@ export function meshMass(mass, cell, color, keep) {
   return geo;
 }
 
+// ---------- big boulders ----------
+// A boulder is an instanced rock mesh (js/reef.js 'rockL') put with a scale and a lean. Its unit mesh is star-shaped round
+// its middle, so the rock is described exactly enough by how far its surface lies in each direction: a table over
+// directions (`rockShape`, cast once from the mesh itself), stretched and turned by each instance's own matrix.
+// field(q) = |q| - R(q/|q|) in the rock's own unit space; in the world d = field / |grad field| (close to a true
+// distance near the surface, which is all that matters for pushing out and for sight lines).
+const RW = 64, RH = 32;
+export function rockShape(geo) {
+  const p = geo.attributes.position, idx = geo.index ? geo.index.array : null, nt = idx ? idx.length / 3 : p.count / 3;
+  const tri = new Float32Array(nt * 9);
+  for (let t = 0; t < nt; t++) for (let k = 0; k < 3; k++) { const i = idx ? idx[t * 3 + k] : t * 3 + k; tri[t * 9 + k * 3] = p.getX(i); tri[t * 9 + k * 3 + 1] = p.getY(i); tri[t * 9 + k * 3 + 2] = p.getZ(i); }
+  const R = new Float32Array(RW * (RH + 1));
+  let rMax = 0;
+  for (let i = 0; i <= RH; i++) {
+    const ph = (i / RH) * Math.PI, sp = Math.sin(ph), dy = Math.cos(ph);
+    for (let j = 0; j < RW; j++) {
+      const th = (j / RW) * Math.PI * 2, dx = sp * Math.cos(th), dz = sp * Math.sin(th);
+      let best = 0;
+      for (let t = 0; t < nt; t++) {   // a ray from the middle against every facet (Moller-Trumbore); the farthest hit
+        const o = t * 9, ax = tri[o], ay = tri[o + 1], az = tri[o + 2];
+        const e1x = tri[o + 3] - ax, e1y = tri[o + 4] - ay, e1z = tri[o + 5] - az, e2x = tri[o + 6] - ax, e2y = tri[o + 7] - ay, e2z = tri[o + 8] - az;
+        const px = dy * e2z - dz * e2y, py = dz * e2x - dx * e2z, pz = dx * e2y - dy * e2x, det = e1x * px + e1y * py + e1z * pz;
+        if (Math.abs(det) < 1e-12) continue;
+        const inv = 1 / det, tx = -ax, ty = -ay, tz = -az, u = (tx * px + ty * py + tz * pz) * inv;
+        if (u < -1e-6 || u > 1 + 1e-6) continue;
+        const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x, v = (dx * qx + dy * qy + dz * qz) * inv;
+        if (v < -1e-6 || u + v > 1 + 1e-6) continue;
+        const d = (e2x * qx + e2y * qy + e2z * qz) * inv;
+        if (d > best) best = d;
+      }
+      R[i * RW + j] = best;
+      rMax = Math.max(rMax, best);
+    }
+  }
+  return { R, rMax };
+}
+function shapeR(R, x, y, z, l) {   // the table's radius in the direction (x, y, z) / l
+  const fi = (Math.acos(Math.max(-1, Math.min(1, y / l))) / Math.PI) * RH, i0 = Math.min(RH - 1, fi | 0), a = fi - i0;
+  let fj = (Math.atan2(z, x) / (Math.PI * 2)) * RW; if (fj < 0) fj += RW;
+  const j0 = (fj | 0) % RW, j1 = (j0 + 1) % RW, b = fj - (fj | 0);
+  const r0 = R[i0 * RW + j0] * (1 - b) + R[i0 * RW + j1] * b, r1 = R[(i0 + 1) * RW + j0] * (1 - b) + R[(i0 + 1) * RW + j1] * b;
+  return r0 * (1 - a) + r1 * a;
+}
+// One boulder from its instance matrix (16 numbers, column-major, as THREE.Matrix4.elements) and its shape.
+export function makeBoulder(e, shape) {
+  const m = new THREE.Matrix3().set(e[0], e[4], e[8], e[1], e[5], e[9], e[2], e[6], e[10]), inv = m.clone().invert().elements;
+  const sx = Math.hypot(e[0], e[1], e[2]), sy = Math.hypot(e[4], e[5], e[6]), sz = Math.hypot(e[8], e[9], e[10]);
+  return { x: e[12], y: e[13], z: e[14], inv: Float64Array.from(inv), R: shape.R, bound: shape.rMax * Math.max(sx, sy, sz) };
+}
+function field(R, ax, ay, az) { const l = Math.hypot(ax, ay, az); return l < 1e-6 ? -shapeR(R, 0, 1, 0, 1) : l - shapeR(R, ax, ay, az, l); }
+// distance from (x, y, z) to a boulder's surface (< 0 inside); `n`, if given, gets the outward normal
+export function boulderDist(b, x, y, z, n) {
+  const px = x - b.x, py = y - b.y, pz = z - b.z, M = b.inv, R = b.R;
+  const qx = M[0] * px + M[3] * py + M[6] * pz, qy = M[1] * px + M[4] * py + M[7] * pz, qz = M[2] * px + M[5] * py + M[8] * pz;
+  const f = field(R, qx, qy, qz), e = 0.015;
+  const gx = (field(R, qx + e, qy, qz) - field(R, qx - e, qy, qz)) / (2 * e), gy = (field(R, qx, qy + e, qz) - field(R, qx, qy - e, qz)) / (2 * e), gz = (field(R, qx, qy, qz + e) - field(R, qx, qy, qz - e)) / (2 * e);
+  // the gradient in the world: inverse-transpose of the instance's linear part
+  const wx = M[0] * gx + M[1] * gy + M[2] * gz, wy = M[3] * gx + M[4] * gy + M[5] * gz, wz = M[6] * gx + M[7] * gy + M[8] * gz, wl = Math.hypot(wx, wy, wz);
+  if (wl < 1e-9) { if (n) n.set(0, 1, 0); return f; }
+  if (n) n.set(wx / wl, wy / wl, wz / wl);
+  return f / wl;
+}
+
 // Everything solid in one place, for the diver, the fish and the camera.
+// `withRocks` is the same, with the big boulders solid too (addBoulders); the diver, the camera and the seal pups use it.
+// (The plain one leaves them out, so what is placed by it while the world is built, and the fish, are as they were.)
 export function createSolids() {
-  const masses = [];
+  const masses = [], boulders = [], grid = new Map(), CELL = 16, NONE = [];
+  const key = (ix, iz) => ix * 65536 + iz;
+  const near = (x, z) => grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || NONE;
   const g = new THREE.Vector3();
+  // the nearest boulder's distance, if it is under `best` (else `best`); `hit.boulder` names it
+  function rockDist(x, y, z, best, hit) {
+    const list = near(x, z);
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i], far = Math.hypot(x - b.x, y - b.y, z - b.z) - b.bound;
+      if (far > 3 || far >= best) continue;
+      const d = boulderDist(b, x, y, z);
+      if (d < best) { best = d; if (hit) { hit.mass = null; hit.boulder = b; } }
+    }
+    return best;
+  }
   const api = {
-    masses,
+    masses, boulders,
     add(mass) { masses.push(mass); return mass; },
+    // big boulders (makeBoulder): each goes in every cell of the grid its reach (and a margin) overlaps
+    addBoulders(list) {
+      for (const b of list) {
+        boulders.push(b);
+        const r = b.bound + 3.5;
+        for (let ix = Math.floor((b.x - r) / CELL); ix <= Math.floor((b.x + r) / CELL); ix++) for (let iz = Math.floor((b.z - r) / CELL); iz <= Math.floor((b.z + r) / CELL); iz++) {
+          const k = key(ix, iz); let c = grid.get(k); if (!c) grid.set(k, (c = [])); c.push(b);
+        }
+      }
+    },
     // Distance to the nearest wall (negative inside one). `hit.mass` is the mass it belongs to.
     dist(x, y, z, hit) {
       let best = 1e9, bm = null;
@@ -195,5 +283,48 @@ export function createSolids() {
       return 1;
     },
   };
+  // the same, with the boulders
+  const full = {
+    masses, boulders,
+    dist(x, y, z, hit) {
+      if (hit) hit.boulder = null;
+      const d = api.dist(x, y, z, hit);
+      return boulders.length ? rockDist(x, y, z, d, hit) : d;
+    },
+    isSolid(p, margin = 0) { return full.dist(p.x, p.y, p.z) < margin; },
+    gradientAt(mass, p, out) { return gradient(mass, p.x, p.y, p.z, out); },
+    // the walls first, exactly as the plain push (so nothing changes away from the boulders); then the boulders,
+    // and the walls once more only after a boulder has moved it
+    push(pos, rad, vel) {
+      let pushed = api.push(pos, rad, vel);
+      const list = near(pos.x, pos.z);
+      for (let pass = 0; pass < 3 && list.length; pass++) {
+        let any = false;
+        for (let i = 0; i < list.length; i++) {
+          const b = list[i];
+          if (Math.hypot(pos.x - b.x, pos.y - b.y, pos.z - b.z) - b.bound > rad + 0.5) continue;
+          const d = boulderDist(b, pos.x, pos.y, pos.z, g);
+          if (d >= rad) continue;
+          pos.addScaledVector(g, Math.min(rad - d, 2.5));
+          if (vel) { const into = vel.dot(g); if (into < 0) vel.addScaledVector(g, -into); }
+          any = true;
+        }
+        if (!any) break;
+        pushed = true;
+        api.push(pos, rad, vel);
+      }
+      return pushed;
+    },
+    roofOver: (pos) => api.roofOver(pos),
+    clearTo(a, b, rad) {
+      const len = a.distanceTo(b), steps = Math.max(1, Math.ceil(len / 0.4));
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        if (full.dist(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t) < rad) return (i - 1) / steps;
+      }
+      return 1;
+    },
+  };
+  api.withRocks = full;
   return api;
 }

@@ -14,6 +14,7 @@ import { createChapter2, ch2Subtitle } from './chapter2.js';   // ch2: (+ the Ri
 import { createAirStops } from './airstops.js';
 import { createTopside } from './surface.js';
 import { createInk, INK_ON } from './inkstyle.js';   // ink: the hand-inked style (js/inkstyle.js; localStorage 'ink'='0' turns it off)
+import { warmShaders } from './warm.js';   // hfix: every shader built ahead (js/warm.js)
 
 const DEG = Math.PI / 180;
 export const TUNE = {
@@ -72,6 +73,7 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.15, 260);
 scene.add(camera);
 
 const world = createWorld(scene);
+const SOL = world.solids.withRocks || world.solids;   // rock and ice, the big boulders too: for the diver and the camera
 const SPAWN = world.landmarks.spawn;   // where a dive starts: on the reef (0, -0.6, 16) facing +z, as ever
 const fx = createFx(scene);
 const fish = createFish(scene, world, fx);
@@ -206,6 +208,7 @@ function startDive() {
   input.reset(); input.state.enabled = true;
   audio.splash();
   story.begin();
+  warmShaders(renderer, scene, camera, inkStyle, penguin.root);   // hfix: what the dive brought in, built now
   brine.armed = !atBerg(P.pos, 12);   // a dive that starts at the Berg waits for the next time back
   save();
 }
@@ -548,6 +551,7 @@ function updatePlayer(dt) {
   if (!cave && P.pos.y < fy) { P.pos.y = fy; if (P.vel.y < 0) P.vel.y = 0; }
   for (const c of world.colliders) {
     if (c.kind === 'rock') {
+      if (c.boulder && world.solids.withRocks) continue;   // (a big boulder is solid in its own shape: below)
       v1.set(P.pos.x - c.x, P.pos.y - c.y, P.pos.z - c.z);
       const d = v1.length(), min = c.r + 0.5;
       if (d < min && d > 0.001) P.pos.addScaledVector(v1, (min - d) / d);
@@ -559,15 +563,15 @@ function updatePlayer(dt) {
       }
     }
   }
-  // caves, arches and icebergs
+  // caves, arches, icebergs and the big boulders
   // (where rock overhangs the sea floor the two can disagree: go round again until both are satisfied)
-  for (let pass = 0; pass < 4 && !P.phase && world.solids.push(P.pos, TUNE.BODY_R, P.vel); pass++) {
+  for (let pass = 0; pass < 4 && !P.phase && SOL.push(P.pos, TUNE.BODY_R, P.vel); pass++) {
     if (P.pos.y > -0.35) P.pos.y = -0.35;
     const fy2 = floorY(P.pos.x, P.pos.z) + 0.6;
     if (P.pos.y < fy2 && !world.inCave(P.pos, 0.7)) P.pos.y = fy2; else break;
   }
   // wedged where an overhang meets the floor: no way on, so stay where there was room
-  if (!P.phase) { const dNow = world.solids.dist(P.pos.x, P.pos.y, P.pos.z); if (dNow < 0.2 && world.solids.dist(vPrev.x, vPrev.y, vPrev.z) > dNow + 0.05) { P.pos.copy(vPrev); P.vel.multiplyScalar(0.3); } }
+  if (!P.phase) { const dNow = SOL.dist(P.pos.x, P.pos.y, P.pos.z); if (dNow < 0.2 && SOL.dist(vPrev.x, vPrev.y, vPrev.z) > dNow + 0.05) { P.pos.copy(vPrev); P.vel.multiplyScalar(0.3); } }
   if (world.edge) {
     // a map with walls: the current turns you back before them
     const e = world.edge(P.pos.x, P.pos.z, v1);
@@ -659,10 +663,10 @@ function leapClear(x0, y0, z0, vx, vy, vz) {
     if (y > 0) out = true;
     if (out && wy < 0 && y < -0.35) {   // back in: deep enough, open water, inside the map
       v3.set(x, -0.8, z);
-      return floorY(x, z) < -1.8 && world.surfaceAt(v3) === 0 && !world.inCave(v3, 0.5) && world.solids.dist(x, -0.8, z) > 0.8;
+      return floorY(x, z) < -1.8 && world.surfaceAt(v3) === 0 && !world.inCave(v3, 0.5) && SOL.dist(x, -0.8, z) > 0.8;
     }
     if (y > -0.6) {
-      if (world.solids.dist(x, Math.max(y, -0.4), z) < 0.65 || floorY(x, z) > Math.min(y, -0.35) - 1) return false;
+      if (SOL.dist(x, Math.max(y, -0.4), z) < 0.65 || floorY(x, z) > Math.min(y, -0.35) - 1) return false;
       for (const c of world.colliders) {
         if (c.kind === 'rock') { if (Math.hypot(x - c.x, y - c.y, z - c.z) < c.r + 0.6) return false; }
         else if (Math.hypot(x - c.x, z - c.z) < c.r + 0.9) return false;   // floes, flats, bergs: never come down on the ice
@@ -789,7 +793,7 @@ function viewClear(a, b, rad) {
   const ax = a.x, ay = a.y, az = a.z, bx = b.x, by = b.y, bz = b.z;
   for (let i = 1; i <= steps; i++) {
     const k = i / steps, x = ax + (bx - ax) * k, y = ay + (by - ay) * k, z = az + (bz - az) * k;
-    if (world.solids.dist(x, y, z) < rad || underGround(x, y, z, rad * 0.7)) return (i - 1) / steps;
+    if (SOL.dist(x, y, z) < rad || underGround(x, y, z, rad * 0.7)) return (i - 1) / steps;
   }
   return 1;
 }
@@ -811,7 +815,7 @@ const vTop = new THREE.Vector3(), vLook = new THREE.Vector3(), vHead = new THREE
 // hole in the sea ice the ice can be right overhead: then it is lower, at worst the diver itself)
 function eyeOver(top) {
   vHead.set(P.pos.x, P.pos.y, P.pos.z);
-  for (let y = P.pos.y + 0.2; y <= top + 1e-6; y += 0.15) { if (world.solids.dist(P.pos.x, y, P.pos.z) < 0.3) break; vHead.y = y; }
+  for (let y = P.pos.y + 0.2; y <= top + 1e-6; y += 0.15) { if (SOL.dist(P.pos.x, y, P.pos.z) < 0.3) break; vHead.y = y; }
   return vHead;
 }
 function topCamera(dt, portrait, out, look) {
@@ -877,7 +881,7 @@ function updateCamera(dt) {
   if (G.topK > 0) { topCamera(dt, portrait, vTop, vLook); v1.lerp(vTop, G.topK); v2.lerp(vLook, G.topK); }
   camPos.lerp(v1, damp(t < 1 || P.leap ? 14 : 9, dt));
   const pivot = G.topK > 0 ? vHead : P.pos;   // (coming up, the camera is kept out of ice and rock from over the diver's head)
-  if (world.solids.dist(camPos.x, camPos.y, camPos.z) < 0.3 || underGround(camPos.x, camPos.y, camPos.z, 0.3)) camPos.lerpVectors(pivot, camPos, Math.max(0.16, viewClear(pivot, camPos, 0.36) - 0.03));
+  if (SOL.dist(camPos.x, camPos.y, camPos.z) < 0.3 || underGround(camPos.x, camPos.y, camPos.z, 0.3)) camPos.lerpVectors(pivot, camPos, Math.max(0.16, viewClear(pivot, camPos, 0.36) - 0.03));
   camera.position.copy(camPos);
   camera.lookAt(v2);
   // squeezed right up against the diver, the view is through the diver's eyes: a screen full of the back of a head helps nobody
@@ -1272,6 +1276,7 @@ resize();
 fish.populate(SPAWN.x, SPAWN.z, SPAWN.yaw);
 setupMaps();
 requestAnimationFrame(frame);
+setTimeout(() => warmShaders(renderer, scene, camera, inkStyle, penguin.root, () => G.mode === 'title'), 300);   // hfix: behind the title, once it has drawn
 
 // For tests and tuning from the console.
 window.__dive = { story, P, G, TUNE, fish, fx, hud, portraits, audio, input, world, camera, renderer, scene, step, startDive, setOutfit, SPECIES, ALL_SPECIES, fmtGrams, save, mapId: MAP_ID, showBrinewick, BERG, airStops,

@@ -172,5 +172,6 @@
 <div id="fail" class="overlay hidden"><div class="panel"><h2>This needs WebGL</h2><p>Your browser couldn't start 3D graphics, so the dive can't load here. Try another browser or device.</p></div></div>
 
 <script type="module" src="js/main.js"></script>
+<script type="module">if (/[?&]prof=1\b/.test(location.search)) import('./js/prof.js');   // prof: the frame profiler, tests only (js/prof.js)</script>
 </body>
 </html>

@@ -145,7 +145,8 @@ function rawDepth(x, z) {
     d = lerp(d, (f + smoothstep(0.42, 0.88, t)) * H - 1.6 * Math.sin(x * 0.045 + z * 0.03), wallK * 0.85);
   }
   // the side gullies: narrow, falling toward the trench
-  for (const [gx, side, len, lean] of GULLIES) {
+  for (let gi = 0; gi < GULLIES.length; gi++) {   // hfix: (was for (const [gx, side, len, lean] of GULLIES): an iterator and its results each call, many calls a frame)
+    const gu = GULLIES[gi], gx = gu[0], side = gu[1], len = gu[2], lean = gu[3];
     const sx = gx, sz2 = trenchZ(gx) + side * (trenchHalf(gx) - 6), ex = gx + lean * len, ez = sz2 + side * len;
     const bx = ex - sx, bz = ez - sz2, t = clamp(((x - sx) * bx + (z - sz2) * bz) / (bx * bx + bz * bz), 0, 1);
     const q = Math.hypot(x - sx - bx * t, z - sz2 - bz * t), gw = 5 + 3 * (1 - t);
@@ -1031,17 +1032,18 @@ export function createRimeWorld(scene) {
   const onClamLedge = (x, z) => (x - RIME_INTERNAL.clamAt.x) ** 2 + (z - RIME_INTERNAL.clamAt.z) ** 2 < 100;
   // boulders, scree and gravel
   {
-    const r = mulberry32(1201), deepRock = new THREE.Color('#2e3a58');
+    const r = mulberry32(1201), deepRock = new THREE.Color('#2e3a58'), bigRocks = [];
     const rockTint = (d) => tc.set(pick(r, ['#8e98a3', '#9aa2a6', '#a49686', '#7f8c99'])).lerp(deepRock, smoothstep(16, 60, d)).offsetHSL(0, 0, (r() - 0.5) * 0.08);
     for (let i = 0, n = 0; n < 520 && i < 20000; i++) {
       const { x, z } = sample(r), d = floorDepth(x, z);
       if (d < 1.6 || !inside(x, z, 10) || r() > 0.18 + 0.8 * smoothstep(0.55, 0.68, fbm2(x * 0.026 - 31, z * 0.026 + 17, 2)) || blocked(x, -d + 0.5, z) || Math.hypot(x, z + 160) < 14) continue;
       const big = r() < 0.24 && d > 3.5, s = big ? 1.8 + r() * 3 : 0.5 + r() * 1.3;
       if ((big && (iceOver(x, z) > d - s - 2.5 || up(x, z).y < 0.82 || inPit(x, z, 4))) || onClamLedge(x, z)) continue;   // (big ones only on fairly level ground, never in the sinkhole)
-      put(big ? 'rockL' : 'rockS', x, -d + s * 0.25, z, r() * 6.283, s * (0.8 + r() * 0.6), s * (0.55 + r() * 0.6), s * (0.8 + r() * 0.6), rockTint(d), new THREE.Vector3(r() - 0.5, 1.2, r() - 0.5).normalize());
-      if (big) { colliders.push({ kind: 'rock', x, y: -d + s * 0.25, z, r: s * 0.82 }); if (r() < 0.25) habitats.push({ kind: 'reef', x, y: -d + s + 1, z, r: s + 3 }); }
+      const at = put(big ? 'rockL' : 'rockS', x, -d + s * 0.25, z, r() * 6.283, s * (0.8 + r() * 0.6), s * (0.55 + r() * 0.6), s * (0.8 + r() * 0.6), rockTint(d), new THREE.Vector3(r() - 0.5, 1.2, r() - 0.5).normalize());
+      if (big) { colliders.push({ kind: 'rock', x, y: -d + s * 0.25, z, r: s * 0.82, boulder: true }); bigRocks.push(at); if (r() < 0.25) habitats.push({ kind: 'reef', x, y: -d + s + 1, z, r: s + 3 }); }
       n++;
     }
+    reef.solidRocks(bigRocks);   // solid in the shape they are drawn (for the diver, the camera and the pups: js/solid.js)
     for (let i = 0, n = 0; n < 1100 && i < 30000; i++) {
       const { x, z } = sample(r), d = floorDepth(x, z);
       if (d < 0.8 || !inside(x, z, 8) || r() > 0.25 + 0.6 * smoothstep(0.5, 0.65, fbm2(x * 0.05 + 4, z * 0.05 - 9, 2)) || blocked(x, -d + 0.3, z)) continue;
@@ -1050,7 +1052,7 @@ export function createRimeWorld(scene) {
       n++;
     }
   }
-  function put(name, x, y, z, ry, sx, sy, sz, color, upv) { if (onClamLedge(x, z) && y > -RIME_INTERNAL.clamAt.d - 3) return; reef.put(name, x, y, z, ry, sx, sy, sz, color, upv); }
+  function put(name, x, y, z, ry, sx, sy, sz, color, upv) { if (onClamLedge(x, z) && y > -RIME_INTERNAL.clamAt.d - 3) return -1; return reef.put(name, x, y, z, ry, sx, sy, sz, color, upv); }
   // kelp: rust-red and olive, in beds on the flats
   {
     const r = mulberry32(4404);
@@ -1357,7 +1359,7 @@ export function createRimeWorld(scene) {
 
   // ---------- light: shafts through the breathing holes, and the sun's rays in open water ----------
   const rayTex = rayTexture(), rayGeo = new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0);
-  const holeMat = new THREE.MeshBasicMaterial({ map: rayTex, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, color: 0xe6fbff });
+  const holeMat = new THREE.MeshBasicMaterial({ map: rayTex, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, color: 0xe6fbff, forceSinglePass: true });   // hfix: (one quad, additive: one pass draws it the same, without three re-checking its program on every draw)
   const shafts = [];
   for (const h of ceiling.holes) {
     for (let k = 0; k < 3; k++) {
@@ -1366,7 +1368,7 @@ export function createRimeWorld(scene) {
       m.renderOrder = 5; group.add(m); shafts.push(m);
     }
   }
-  const rayMat = new THREE.MeshBasicMaterial({ map: rayTex, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, color: 0xe8fbff });
+  const rayMat = new THREE.MeshBasicMaterial({ map: rayTex, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, color: 0xe8fbff, forceSinglePass: true });   // hfix: (one quad, additive: one pass draws it the same, without three re-checking its program on every draw)
   const rays = [], RAY_CELL = 13;
   for (let i = 0; i < 22; i++) {
     const m = new THREE.Mesh(rayGeo, rayMat);
