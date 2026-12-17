@@ -690,6 +690,7 @@ export function createFish(scene, world, fx) {
       mat.customProgramCacheKey = () => 'fish' + (glass ? 'g' : '');
     }
     const mesh = new THREE.InstancedMesh(geo, mat, cap);
+    mesh.userData.inkHero = true;   // ink: bold outline
     mesh.count = 0;
     mesh.frustumCulled = false;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

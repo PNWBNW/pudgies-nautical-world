@@ -310,6 +310,7 @@ export function createCh2Story(scene, world, fx, audio, hud, ch2, opts = {}) {
       at.set(c.x, y, z - 1.5);
     }
     group.visible = false; scene.add(group);
+    group.traverse((o) => { if (o.material) o.material.userData.inkKind = 0; });   // ink: cut words and the lantern's glow fade in see-through: never outlined
     carvings.push({ id: c.id, info, group, at, mats: fadeMats(group), k: 0 });
   }
 
@@ -319,6 +320,7 @@ export function createCh2Story(scene, world, fx, audio, hud, ch2, opts = {}) {
     const c = L.crownBerg, n = c.points.length;
     const jm = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.6, 0), new THREE.MeshBasicMaterial({ color: 0xd8fbff }), n);
     const hm = new THREE.InstancedMesh(new THREE.SphereGeometry(1.4, 14, 10), new THREE.MeshBasicMaterial({ color: 0x7fe8ff, transparent: true, opacity: 0.13, depthWrite: false, blending: THREE.AdditiveBlending }), n);
+    jm.material.userData.inkKind = 0; hm.material.userData.inkKind = 0;   // ink: a glint and its glow, never outlined
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3();
     c.points.forEach((p, k) => {
       const x = c.x + (p.x - c.x) * 0.96, z = c.z + (p.z - c.z) * 0.96;

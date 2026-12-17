@@ -3,6 +3,7 @@
 // context to be had, a lost context), everything here answers null and the journal falls back to its flat drawings.
 import * as THREE from '../vendor/three.module.min.js';
 import { ALL_SPECIES, SPECIES } from './fish.js';
+import { inkPortrait, inkOutline, INK_ON } from './inkstyle.js';   // ink: flat light, and a line round the picture
 
 const W = 440, H = 400;                       // a still: nearly square, like its frame on a page; see-through behind the creature
 const FOV = 24;
@@ -62,6 +63,7 @@ export function createPortraits(meshes) {
     mat.onBeforeCompile = src.material.onBeforeCompile;
     mat.customProgramCacheKey = src.material.customProgramCacheKey;
     mat.transparent = !!sp.clear; mat.depthWrite = true; mat.fog = false;   // (the see-through one stays see-through)
+    inkPortrait(src.material, mat);   // ink: (no ids in this canvas's alpha)
     const mesh = new THREE.InstancedMesh(geo, mat, 1);
     mesh.frustumCulled = false;
     mesh.setMatrixAt(0, m4.identity());
@@ -113,7 +115,9 @@ export function createPortraits(meshes) {
       camera.aspect = W / H; camera.updateProjectionMatrix();
       const md = model(sp), [yaw, pitch] = POSE[sp.id] || DEFAULT_POSE;
       draw(md, yaw, pitch, fit(md, yaw, pitch, W / H, tmpFit), 1.1);
-      const data = canvas.toDataURL('image/png');
+      let out = canvas;
+      if (INK_ON) { out = document.createElement('canvas'); out.width = W; out.height = H; inkOutline(out.getContext('2d'), canvas, W, H, 6); }   // ink: (6 of 440 px: about 2 CSS px on a phone page)
+      const data = out.toDataURL('image/png');
       if (data.length < 2000) return null;     // an empty picture: something went wrong, keep the drawing
       // kept as a blob the page can point any number of <img>s at, rather than a long string in the markup
       const bin = atob(data.slice(data.indexOf(',') + 1)), bytes = new Uint8Array(bin.length);
@@ -163,7 +167,7 @@ export function createPortraits(meshes) {
           me.yaw += dt * 0.55; me.phase += dt * 3.2;
           draw(md, me.yaw, pitch, f, me.phase);
           ctx.clearRect(0, 0, w, h);
-          ctx.drawImage(canvas, 0, 0);
+          inkOutline(ctx, canvas, w, h, Math.max(2, w / 130));   // ink: (just drawImage with the ink off)
           if (!once) me.raf = requestAnimationFrame(frame);
         };
         frame(performance.now());

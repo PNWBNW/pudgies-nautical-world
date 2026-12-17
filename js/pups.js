@@ -392,6 +392,7 @@ export function createPups(scene, world, fx, audio, ch2, opts = {}) {
   // ---- meshes ----
   const geo = buildPupGeometry();
   const group = new THREE.Group(); group.name = 'pups';
+  group.userData.inkHero = true;   // ink: bold outline (the pups, and the treasures they carry; their glows and Fizz's bubbles are see-through: no lines)
   scene.add(group);
   const pups = PUPS.map((info, i) => {
     const st = STYLE[info.id];

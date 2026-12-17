@@ -13,6 +13,7 @@ import { createStory } from './story.js';
 import { createChapter2, ch2Subtitle } from './chapter2.js';   // ch2: (+ the Rime card's subtitle)
 import { createAirStops } from './airstops.js';
 import { createTopside } from './surface.js';
+import { createInk, INK_ON } from './inkstyle.js';   // ink: the hand-inked style (js/inkstyle.js; localStorage 'ink'='0' turns it off)
 
 const DEG = Math.PI / 180;
 export const TUNE = {
@@ -58,7 +59,7 @@ const canvas = document.getElementById('game');
 let renderer;
 const COARSE = window.matchMedia?.('(pointer: coarse)').matches;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: !INK_ON, powerPreference: 'high-performance' });   // ink: its own target does the antialiasing
 } catch (err) {
   document.getElementById('fail').classList.remove('hidden');
   document.getElementById('title').classList.add('hidden');
@@ -78,6 +79,8 @@ const airStops = createAirStops(scene, world, floorY, MAP_ID);   // bubble sprin
 const topside = createTopside(scene, world, MAP_ID);   // the sky, the sea from above and the bergs on the horizon, for a diver at the surface
 const penguin = createPenguin();
 scene.add(penguin.root);
+penguin.root.userData.inkHero = true;   // ink: bold outline
+const inkStyle = createInk(renderer, scene, camera);   // ink: null when switched off
 const audio = createAudio();
 const hud = createHud();
 const input = createInput({ surface: canvas, stickEl: document.getElementById('stick'), knobEl: document.getElementById('knob'), stick2El: document.getElementById('stick2'), knob2El: document.getElementById('knob2'), btnA: hud.el.btnA, btnB: hud.el.btnB });
@@ -981,7 +984,7 @@ function frame(now) {
   if (G.journal && !G.redraw) return;
   G.redraw = false;
   step(real);
-  renderer.render(scene, camera);
+  if (inkStyle) inkStyle.render(); else renderer.render(scene, camera);   // ink:
 }
 
 function step(real) {

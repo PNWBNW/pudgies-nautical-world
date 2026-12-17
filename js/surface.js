@@ -5,6 +5,7 @@
 // in the air). Cheap on purpose: a handful of draw calls, a few thousand triangles, no textures.
 import * as THREE from '../vendor/three.module.min.js';
 import { clamp, lerp, damp, smoothstep, mulberry32 } from './util.js';
+import { inkFlatDepth, inkShaded } from './inkstyle.js';   // ink:
 
 // The sea's waves: the same three in the shader and here, so the diver bobs with the water it is drawn on.
 const WAVES = [
@@ -138,13 +139,14 @@ export function createTopside(scene, world, mapId) {
         #include <colorspace_fragment>
       }`,
   });
+  inkFlatDepth(seaMat, 'vW');   // ink: the waves draw no ink lines of their own
   const sea = new THREE.Mesh(seaGeo, seaMat);
   sea.renderOrder = 8; sea.frustumCulled = false;
   group.add(sea);
 
   // ---------- scenery: shaded flat, faceted, toy-like ----------
   // near: in the world (fogged as the world is); far: a ring that travels with the camera, always on the horizon
-  const flatMat = (far) => new THREE.ShaderMaterial({
+  const flatMat = (far) => inkShaded(new THREE.ShaderMaterial({
     fog: !far, vertexColors: true,
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uSun: { value: sunDir }, uH: { value: horizon }, uHaze: { value: far ? 0.42 : 0 } }]),
     vertexShader: /* glsl */ `
@@ -169,7 +171,7 @@ export function createTopside(scene, world, mapId) {
         #include <fog_fragment>
         #include <colorspace_fragment>
       }`,
-  });
+  }));
   // A faceted lump: an icosphere, squashed and jittered (seeded), coloured from `top` (high) to `low`.
   const lump = (rnd, { x, y = 0, z, w, h, d = w, top, low, sink = 0.25, detail = 1, snow = null }) => {
     const g = new THREE.IcosahedronGeometry(1, detail);   // (already one vertex per corner of each face)

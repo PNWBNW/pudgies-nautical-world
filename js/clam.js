@@ -306,12 +306,14 @@ export function createClam(scene, world, fx, audio, ch2, opts = {}) {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  if (!gl_FrontFacing) totalEmissiveRadiance += vec3(0.1, 0.03, 0.07) + vec3(0.3, 0.2, 0.1) * uGlow;');
   };
   shellMat.customProgramCacheKey = () => 'clam-shell';
+  shellMat.userData.inkKind = 1;   // ink: plain, creased like a shell (two-sided, but not a leaf)
   const RIM_Y = 0.62;   // the lip above the floor (the lower valve sits a little in the sand)
   const bottom = new THREE.Mesh(valveGeo(false), shellMat); bottom.position.y = RIM_Y; bottom.name = 'clam lower';
   const hinge = new THREE.Group(); hinge.position.set(0, RIM_Y, -VD);
   const topV = new THREE.Mesh(valveGeo(true), shellMat); topV.position.z = VD; topV.name = 'clam lid';
   hinge.add(topV);
   const markMat = new THREE.MeshBasicMaterial({ color: 0x9a7330 });
+  markMat.userData.inkKind = 1;   // ink: the carved mark: plain, a line round it on the lid
   // carved into the lid's crown, a little toward the front: laid flat, then bent onto the dome
   const markGeo = new THREE.ExtrudeGeometry(markShapes(1.5), { depth: 0.05, bevelEnabled: false, curveSegments: 22 }).rotateX(-Math.PI / 2);
   { // (each vertex dropped straight down onto the lid, so the mark never sinks into the shell)
@@ -345,6 +347,7 @@ export function createClam(scene, world, fx, audio, ch2, opts = {}) {
     }
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.07, 8, 30), new THREE.MeshBasicMaterial({ color: 0x3d6f86 }));
     ring.rotation.x = Math.PI / 2; ring.position.set(lx, fy + SOCKET_H, lz); ring.name = 'clam socket ring ' + (i + 1);
+    ring.material.userData.inkKind = 0;   // ink: a glow, never outlined
     root.add(ring); rings.push(ring);
     sockets.push({ i, local: new THREE.Vector3(lx, fy + SOCKET_H, lz), rest: new THREE.Vector3(), lit: 0, litTarget: 0, flash: 0 });
   }
@@ -362,11 +365,13 @@ export function createClam(scene, world, fx, audio, ch2, opts = {}) {
   const objs = {};
   for (const id of OBJECTS) {
     const m = new THREE.Mesh(objectGeo(id).scale(1.5, 1.5, 1.5), objMat); m.visible = false; m.name = 'clam ' + id; scene.add(m);
+    m.userData.inkHero = true;   // ink: bold outline, as when a pup carries it
     objs[id] = { id, mesh: m, mode: 'away', t: 0, dur: 1, from: new THREE.Vector3(), to: new THREE.Vector3(), ctrl: new THREE.Vector3(), socket: -1, spin: Math.random() * 6 };
   }
   // the key, and its glow
   const keyMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x7a5412 });
   const key = new THREE.Mesh(keyGeo(), keyMat); key.scale.setScalar(1.6); key.visible = false; key.name = 'clam key';
+  key.userData.inkHero = true;   // ink: bold outline (its glow is see-through: no lines)
   const haloTex = (() => {
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
     gr.addColorStop(0, 'rgba(255,240,190,1)'); gr.addColorStop(0.35, 'rgba(255,205,110,0.55)'); gr.addColorStop(1, 'rgba(255,190,80,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);

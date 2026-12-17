@@ -481,6 +481,7 @@ export function createWorld(scene) {
     return mat;
   }
   const floorMat = makeFloorMat(false), floorMatHoled = makeFloorMat(true);
+  floorMat.userData.inkSoft = floorMatHoled.userData.inkSoft = true;   // ink: sand: no crease lines of its own
   const chunks = [];   // { mesh, x, y, z, r, fogK (glowing things: their thinner fog), big, max, far }: hidden when the fog has swallowed them
   {
     const src = fgeo.index.array, per = SEG / TILES, row = SEG * 6;
@@ -544,6 +545,7 @@ export function createWorld(scene) {
   // Each floe is its own rounded slab: a soft snowy lip, sides that thin toward the bottom and
   // a scalloped underside. It stays inside the old slab (radius r, top +h/2, bottom -h/2).
   const iceMat = addCaustics(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), time, 0.4, 0.58);
+  iceMat.userData.inkFlat = true;   // ink: faceted
   function buildFloe(r, h, seed, dim = 1) {
     const seg = Math.round(clamp(r * 6, 30, 56));
     const top = h / 2, bot = -h / 2;
@@ -674,6 +676,7 @@ export function createWorld(scene) {
   }
 
   const rockMat = addCaustics(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), time, 0.5, 0.07);
+  rockMat.userData.inkFlat = true;   // ink: faceted
 
   // ---------- the caves themselves ----------
   // Glowing crystals for the two caverns: found by walking out from the middle of each room to its wall or floor.
@@ -705,6 +708,7 @@ export function createWorld(scene) {
     const blush = new THREE.Color('#d08fae'), moss = new THREE.Color('#7fc0a0');
     // tunnels and caverns carry a little more of their own light, so the crystals' glow shows on the rock around them
     const caveMat = addCaustics(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), time, 0.5, 0.11);
+    caveMat.userData.inkFlat = true;   // ink: faceted
     for (const cave of [...caves.filter((cv) => cv.kind !== 'system'), ...ledges.map((mass) => ({ mass, kind: 'arch' }))]) {
       const m = cave.mass, lit = cave.crystals || [];
       const geo = meshMass(m, m.cell, (x, y, z, n, out) => {
@@ -750,6 +754,7 @@ export function createWorld(scene) {
   // the cave systems: their walls in blocks, so only the stretch around the diver is drawn
   {
     const caveWallMat = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true });
+    caveWallMat.userData.inkFlat = true;   // ink: faceted
     caveWallMat.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aGlow; varying vec3 vGlowC;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlowC = aGlow;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGlowC;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlowC + diffuseColor.rgb * 0.06;');
@@ -1003,6 +1008,7 @@ export function createWorld(scene) {
   // the Knotted Halls' landmarks: an anchor, stone faces, the shard's dais, a keepsake in each dead end (js/maze.js)
   if (mazeArt) {
     const stoneMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    stoneMat.userData.inkFlat = true;   // ink: faceted
     stoneMat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.3;'); };
     stoneMat.customProgramCacheKey = () => 'maze-stone';
     for (const [geo, mat] of [[mazeArt.solid, stoneMat], [mazeArt.glow, glowFog(new THREE.MeshBasicMaterial({ vertexColors: true }), 'maze')]]) {
@@ -1114,6 +1120,7 @@ export function createWorld(scene) {
       };
       const lanterns = new THREE.InstancedMesh(lanternGeo, glowFog(lanternMat, 'trail'), trail.lanterns.length);
       const moteMat = new THREE.MeshBasicMaterial({ color: 0xfff0b8 });
+      moteMat.userData.inkKind = 0;   // ink: a glow, never outlined
       moteMat.onBeforeCompile = (sh) => {
         sh.uniforms.uTime = time;
         sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>

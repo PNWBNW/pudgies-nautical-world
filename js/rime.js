@@ -749,6 +749,7 @@ export function createRimeWorld(scene) {
     mat.customProgramCacheKey = () => 'rime-floor';
     return mat;
   })();
+  floorMat.userData.inkSoft = true;   // ink: sand and gravel: no crease lines of its own
   {
     const src = fgeo.index.array, per = SEG / TILES, row = SEG * 6;
     for (let tz = 0; tz < TILES; tz++) for (let tx = 0; tx < TILES; tx++) {
@@ -806,8 +807,10 @@ export function createRimeWorld(scene) {
 
   // ---------- rock and ice, meshed ----------
   const iceMat = addCaustics(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), time, 0.4, 0.34);
+  iceMat.userData.inkFlat = true;   // ink: faceted
   const sheetMat = addCaustics(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), time, 0.3, 0.78);   // sea ice glows blue from below
   const rockMat = addCaustics(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), time, 0.5, 0.08);
+  rockMat.userData.inkFlat = true;   // ink: faceted
   {
     const white = new THREE.Color('#f6fcff'), aqua = new THREE.Color('#a6e0f2'), blue = new THREE.Color('#3f9fd6'), deepIce = new THREE.Color('#2f78b8'), glass = new THREE.Color('#8fdcf4');
     const old = new THREE.Color('#d9eef0'), algae = new THREE.Color('#9fb88a');
@@ -1000,6 +1003,7 @@ export function createRimeWorld(scene) {
     const p = geo.attributes.position, col = geo.attributes.color, deep = new THREE.Color('#2f7cc0'), cc = new THREE.Color();
     for (let i = 0; i < p.count; i++) { cc.setRGB(col.getX(i), col.getY(i), col.getZ(i)).lerp(deep, smoothstep(-0.1, -0.9, p.getY(i))); col.setXYZ(i, cc.r, cc.g, cc.b); }
     const mat = addCaustics(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), time, 0.3, 0.62);
+    mat.userData.inkFlat = true;   // ink: faceted
     const mesh = new THREE.InstancedMesh(geo, mat, iceTeeth.length), o = new THREE.Object3D(), tint = new THREE.Color();
     iceTeeth.forEach((t, i) => {
       o.position.set(t.x, t.y, t.z); o.rotation.set(t.tilt, t.ry, 0); o.scale.set(t.w, t.len, t.w); o.updateMatrix();

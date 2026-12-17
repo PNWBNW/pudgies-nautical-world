@@ -67,6 +67,7 @@ export function createAirStops(scene, world, floorY, mapId) {
   const lips = new THREE.InstancedMesh(lipGeo, thinFog(new THREE.MeshBasicMaterial({ color: 0x8ff6ff }), 'lip'), Math.max(1, stops.length));
   const o = new THREE.Object3D();
   stops.forEach((s, i) => { o.position.set(s.x, s.y - 0.55, s.z); o.rotation.set(0, i * 1.3, 0); o.scale.setScalar(1.25); o.updateMatrix(); mounds.setMatrixAt(i, o.matrix); lips.setMatrixAt(i, o.matrix); });
+  lips.material.userData.inkKind = 0;   // ink: a glow, never outlined
   mounds.count = lips.count = stops.length;
   mounds.name = 'air stops'; lips.name = 'air stop lips';
   for (const m of [mounds, lips]) { m.computeBoundingSphere(); scene.add(m); }
