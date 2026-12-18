@@ -24,6 +24,7 @@ export function createCh2State() {
   const subs = {};
   const api = {
     get s() { return s; }, get relics() { return relics; },
+    get kept() { return relics.key ? [...OBJECTS, 'key'] : []; },   // keyfix: the inventory for later chapters: all five once the clam has given them back
     load(saved) {
       const c = saved && saved.ch2;
       s = fresh();
@@ -32,12 +33,16 @@ export function createCh2State() {
         const uniq = (a, ok) => (Array.isArray(a) ? [...new Set(a.filter(ok))] : []);   // (a hand-edited or broken save: no repeats, nothing unknown)
         s.clues = uniq(c.clues, (x) => typeof x === 'string');
         s.met = !!c.met; s.key = !!c.key; s.done = !!c.done; s.wrong = Math.max(0, c.wrong | 0);
+        if (s.key) { s.done = true; s.step = 'done'; }   // keyfix: the key taken means the chapter is done (a hand-edited save: else the clam could never finish it)
         s.held = uniq(c.held, (x) => OBJECTS.includes(x));
         s.placed = uniq(c.placed, (x) => s.held.includes(x));
       }
       relics = {};   // only the known relics (the four treasures and the key), as true
       const r = saved && saved.relics;
       if (r && typeof r === 'object' && !Array.isArray(r)) for (const k of [...OBJECTS, 'key']) if (r[k]) relics[k] = true;
+      // keyfix: a save from before the relics (or a hand-edited one): what it says was won, and the key with all four
+      for (const o of s.held) relics[o] = true;
+      if (s.key) for (const k of [...OBJECTS, 'key']) relics[k] = true;
     },
     write(saved) { saved.ch2 = JSON.parse(JSON.stringify(s)); saved.relics = { ...relics }; },
     withPups() { return OBJECTS.filter((o) => !s.held.includes(o)); },   // objects still being played with
@@ -49,8 +54,10 @@ export function createCh2State() {
     win(obj) { if (OBJECTS.includes(obj) && !s.held.includes(obj)) { s.held.push(obj); relics[obj] = true; api.emit('win', obj); api.emit('change'); } },
     setPlaced(list) { s.placed = list.filter((x) => s.held.includes(x)); api.emit('change'); },
     scatter() { const lost = s.held.slice(); s.held = []; s.placed = []; s.wrong++; api.emit('scatter', lost); api.emit('change'); return lost; },
-    takeKey() { s.key = true; s.done = true; s.step = 'done'; relics.key = true; api.emit('key'); api.emit('change'); },
-    // Replay chapter two: the story starts over (relics stay, as keepsakes; the clam shuts, pups get their objects back)
+    // the key, and the four treasures back out of the sockets with it: all five kept (relics) for later chapters
+    takeKey() { s.key = true; s.done = true; s.step = 'done'; for (const k of [...OBJECTS, 'key']) relics[k] = true; api.emit('key'); api.emit('change'); },
+    // Replay chapter two: the story starts over (relics stay, as keepsakes; the clam shuts, pups get their objects back).
+    // keyfix: the pups play with their own copies of the four again (s.held starts empty); the kept ones stay in relics.
     reset() { s = fresh(); api.emit('reset'); api.emit('change'); },
     setStep(st) { if (STEPS.includes(st) && s.step !== st) { s.step = st; api.emit('change'); } },
   };

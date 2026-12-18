@@ -3,7 +3,9 @@
 // Swim close and slow with treasures in the satchel and a placing tray slides up: tap a treasure and it floats in 3D
 // to the next empty socket; tap a placed one and it comes back. The fourth one checks the order at once:
 //  right (the order of Brinewick's story) -> the sockets light one by one, the clam groans open, a heavy key glows inside;
-//    swim in and take it -> ch2.takeKey() -> the key card -> the "Chapter two complete" screen.
+//    it lifts out and flies to the diver (at once if you swim in, else a moment after the lid is up) -> ch2.takeKey(),
+//    and the four treasures follow it out of their sockets into the satchel (kept: saved.relics) -> the key card -> the
+//    "Chapter two complete" screen. From then on the clam stays open and empty, with a soft glow (also after a reload).
 //  wrong -> the clam gulps them, snaps shut in a burst of bubbles and sand -> ch2.scatter() -> pups.scatter(lost, mouth).
 // Everything it knows comes from ch2 (held, placed, wrong, key, done); the only thing it keeps itself is the time spent
 // on the Rime Coast before the key (load/write: saved.ch2clam), for the ending's stats.
@@ -14,6 +16,8 @@
 //   opts.save() (optional: ch2's 'change' saves progress; this saves that the key card was seen)
 import * as THREE from '../vendor/three.module.min.js';
 import { OBJECTS, OBJECT_INFO } from './ch2state.js';
+import { treasureImage, TREASURE_LINE } from './treasures.js';
+import { SYMBOL_SVG, SYMBOL_NAME } from './ch2story.js';
 import { clamp, lerp, smoothstep, damp } from './util.js';
 
 const DEG = Math.PI / 180;
@@ -25,6 +29,8 @@ const REST_H = 0.55;           // a placed treasure floats this far above the cu
 const OPEN_ANGLE = 64 * DEG;   // the lid, fully open
 const TRAY_IN = 6.5, TRAY_OUT = 8.4, SLOW = 2.8;   // the tray: closer than TRAY_IN and slower than SLOW opens it; past TRAY_OUT closes it
 const SHOW_FAR = 75;           // drawn only within this of the diver
+const LIFT = 0.45, KEY_FLY = 0.8, OBJ_START = 0.75, OBJ_GAP = 0.32, OBJ_FLY = 0.85;   // keyfix: taking the key (s): the lift, its flight, then the four after it
+const SOCKET_REST = 0.3, EMPTY_GLOW = 0.28;   // keyfix: the empty sockets' rings and the open, empty shell: a soft glow
 const KEY_TEXT = 'The key is cold, heavy and old, with the Shardbearer\'s mark on the bow. It doesn\'t belong to anything under the sea. Somewhere back on shore, a door has been waiting for it.';
 const right = (list) => list.length === OBJECTS.length && list.every((o, i) => o === OBJECTS[i]);
 
@@ -160,41 +166,6 @@ function keyGeo() {
   return bake(P);
 }
 
-// ---------- flat pictures for the tray and the cards ----------
-function iconCanvas(id, size = 128) {
-  const cv = document.createElement('canvas'); cv.width = cv.height = size;
-  const g = cv.getContext('2d'), s = size / 128;
-  g.scale(s, s); g.lineJoin = 'round'; g.lineCap = 'round';
-  const blob = (r, fill, stroke) => { g.fillStyle = fill; g.beginPath(); g.arc(64, 64, r, 0, Math.PI * 2); g.fill(); if (stroke) { g.strokeStyle = stroke; g.lineWidth = 6; g.stroke(); } };
-  if (id === 'compass') {
-    blob(46, '#e8b44f', '#9c6418'); blob(36, '#fff7e3');
-    g.fillStyle = '#ff4f5e'; g.beginPath(); g.moveTo(64, 28); g.lineTo(73, 64); g.lineTo(55, 64); g.closePath(); g.fill();
-    g.fillStyle = '#4d7cff'; g.beginPath(); g.moveTo(64, 100); g.lineTo(73, 64); g.lineTo(55, 64); g.closePath(); g.fill();
-    blob(6, '#ffd23f'); g.fillStyle = '#ffd23f'; star(g, 64, 13, 9, 4);
-  } else if (id === 'tooth') {
-    g.fillStyle = '#fff1d6'; g.strokeStyle = '#b89462'; g.lineWidth = 5;
-    g.beginPath(); g.moveTo(40, 108); g.bezierCurveTo(28, 70, 46, 30, 96, 16); g.bezierCurveTo(76, 40, 74, 76, 86, 108); g.closePath(); g.fill(); g.stroke();
-    g.strokeStyle = '#3f86e0'; g.lineWidth = 4.5;
-    for (const y of [92, 76, 60]) { g.beginPath(); for (let x = 0; x <= 36; x += 2) { const X = 44 + x + (108 - y) * 0.1, Y = y + Math.sin(x * 0.35) * 4; if (x) g.lineTo(X, Y); else g.moveTo(X, Y); } g.stroke(); }
-  } else if (id === 'horn') {
-    g.fillStyle = '#ff9a86'; g.strokeStyle = '#b5523f'; g.lineWidth = 5;
-    g.beginPath(); g.moveTo(22, 96); g.quadraticCurveTo(30, 52, 70, 44); g.lineTo(88, 84); g.quadraticCurveTo(56, 86, 34, 112); g.closePath(); g.fill(); g.stroke();
-    blob(0, '#000');
-    g.fillStyle = '#ffe5cf'; g.beginPath(); g.arc(80, 60, 26, 0, Math.PI * 2); g.fill(); g.stroke();
-    g.strokeStyle = '#d4604a'; g.lineWidth = 4.5; g.beginPath();
-    for (let t = 0; t < 1; t += 0.02) { const a = t * Math.PI * 5.2, r = 23 * (1 - t); const X = 80 + Math.cos(a) * r, Y = 60 + Math.sin(a) * r; if (t) g.lineTo(X, Y); else g.moveTo(X, Y); }
-    g.stroke();
-    g.fillStyle = '#ffd0c3'; g.beginPath(); g.ellipse(26, 106, 12, 7, -0.7, 0, Math.PI * 2); g.fill();
-  } else if (id === 'lens') {
-    g.strokeStyle = '#ffc23a'; g.lineWidth = 8;
-    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; g.beginPath(); g.moveTo(64 + Math.cos(a) * 44, 64 + Math.sin(a) * 44); g.lineTo(64 + Math.cos(a) * 58, 64 + Math.sin(a) * 58); g.stroke(); }
-    const gr = g.createRadialGradient(54, 52, 4, 64, 64, 38); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.5, '#fff6b0'); gr.addColorStop(1, '#ffcf4a');
-    blob(37, gr, '#c98a2a');
-    g.fillStyle = 'rgba(255,255,255,0.85)'; g.beginPath(); g.ellipse(52, 50, 10, 6, -0.6, 0, Math.PI * 2); g.fill();
-  }
-  return cv;
-}
-function star(g, x, y, r, pts) { g.beginPath(); for (let i = 0; i < pts * 2; i++) { const a = -Math.PI / 2 + i * Math.PI / pts, q = i % 2 ? r * 0.42 : r; if (i) g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); else g.moveTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.fill(); }
 function drawKeyArt(cv) {
   const g = cv.getContext('2d'), W = cv.width, H = cv.height;
   g.clearRect(0, 0, W, H);
@@ -243,6 +214,23 @@ const CSS = `
 #clam-tray .ct-tile.used { opacity: 0.25; box-shadow: none; }
 #clam-tray .ct-tile.away { background: none; border: 2px dashed rgba(255, 255, 255, 0.3); box-shadow: none; cursor: default; font-size: 11px; line-height: 1.1; opacity: 0.75; padding: 4px; text-align: center; }
 #clam-tray.busy button { pointer-events: none; }
+#clam-tray button.ct-slot, #clam-tray button.ct-tile { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+/* the name tag: a little navy card with the gold edge, over the tray (never over the sockets), or beside it when there's no room */
+#ct-tag { position: fixed; left: 0; top: 0; z-index: 30; width: max-content; max-width: min(250px, calc(100vw - 16px)); box-sizing: border-box; pointer-events: none;
+  padding: 8px 12px 9px; border-radius: 14px; background: rgba(6, 30, 72, 0.95); border: 2px solid rgba(255, 215, 102, 0.85); color: #fff; font-family: inherit;
+  box-shadow: 0 4px 0 rgba(6, 34, 74, 0.35), 0 8px 22px rgba(0, 10, 40, 0.45); opacity: 0; transform: translateY(4px) scale(0.97); transition: opacity 0.14s, transform 0.14s; }
+#ct-tag.on { opacity: 1; transform: none; }
+#ct-tag b { display: block; color: var(--sun, #ffd23f); font-size: 15px; line-height: 1.15; letter-spacing: 0.02em; }
+#ct-tag .mk { display: flex; align-items: center; gap: 5px; margin-top: 3px; font-size: 12.5px; font-weight: 600; color: #cfe8ff; }
+#ct-tag .mk i { flex: none; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, 0.1); }
+#ct-tag .mk i svg { width: 15px; height: 15px; }
+#ct-tag p { margin: 4px 0 0; font-size: 12.5px; line-height: 1.3; color: #f2f8ff; text-wrap: pretty; }
+#ct-tag .st { display: block; margin-top: 3px; font-size: 11.5px; font-weight: 700; color: #ffe08a; }
+#ct-tag::after { content: ''; position: absolute; left: var(--ax, 50%); width: 10px; height: 10px; margin-left: -7px; background: inherit; border: 2px solid rgba(255, 215, 102, 0.85); }
+#ct-tag.up::after { bottom: -7px; border-top: 0; border-left: 0; transform: rotate(45deg); }
+#ct-tag.side::after { display: none; }
+@media (max-height: 420px) and (orientation: landscape) { #ct-tag { padding: 6px 10px 7px; } #ct-tag b { font-size: 14px; } #ct-tag p { font-size: 12px; margin-top: 2px; } }
+@media (prefers-reduced-motion: reduce) { #ct-tag { transition: none; } }
 @keyframes ctnext { 50% { border-color: #ffd766; background: rgba(255, 215, 102, 0.14); } }
 @keyframes ctbad { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 /* a story card opened at the clam (the '?' to reread the order) sits above the tray, so its page buttons are never under it */
@@ -302,8 +290,10 @@ export function createClam(scene, world, fx, audio, ch2, opts = {}) {
   shellMat.onBeforeCompile = (sh) => {
     sh.uniforms.uGlow = glowU;
     sh.fragmentShader = 'uniform float uGlow;\n' + sh.fragmentShader
-      .replace('#include <color_fragment>', '#include <color_fragment>\n  if (!gl_FrontFacing) diffuseColor.rgb = mix(vec3(0.98, 0.7, 0.84), vec3(1.0, 0.86, 0.7), uGlow * 0.5);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  if (!gl_FrontFacing) totalEmissiveRadiance += vec3(0.1, 0.03, 0.07) + vec3(0.3, 0.2, 0.1) * uGlow;');
+      // keyfix: the inside was near-white pink plus a strong emissive: open under the headlamp it washed out flat white.
+      // Now a pearly mid tone that keeps a little of the folds' colour, and a warm glow that tops out well below white.
+      .replace('#include <color_fragment>', '#include <color_fragment>\n  if (!gl_FrontFacing) diffuseColor.rgb = mix(mix(vec3(0.7, 0.56, 0.68), vec3(0.78, 0.66, 0.58), uGlow * 0.6), diffuseColor.rgb * 0.75, 0.3);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  if (!gl_FrontFacing) totalEmissiveRadiance += vec3(0.035, 0.015, 0.03) + vec3(0.15, 0.09, 0.035) * uGlow;');
   };
   shellMat.customProgramCacheKey = () => 'clam-shell';
   shellMat.userData.inkKind = 1;   // ink: plain, creased like a shell (two-sided, but not a leaf)
@@ -378,12 +368,12 @@ export function createClam(scene, world, fx, audio, ch2, opts = {}) {
     return new THREE.CanvasTexture(cv);
   })();
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, fog: false }));
-  halo.scale.setScalar(4); halo.visible = false; halo.name = 'clam key glow';
+  halo.scale.setScalar(2.8); halo.visible = false; halo.name = 'clam key glow';
   scene.add(key, halo);
 
   // ---------- state ----------
   let T = 0, openK = 0, openTarget = 0, shake = 0, seq = null, tray = false, armed = true, keyK = 0, nearT = 0, toldEmpty = false, taking = null, opened = false;
-  let stats = { t: 0 }, seen = false, lateT = 0;   // seen: the key card has been shown (a reload between the key and its card shows it then)
+  let stats = { t: 0 }, seen = false, lateT = 0, offerT = 0;   // seen: the key card has been shown (a reload between the key and its card shows it then)
   let steer = false, lastYaw = 0, lastPitch = 0, lastSpeed = 0;   // the tray's turn toward the clam, until the player steers
   const isRightOpen = () => right(ch2.s.placed) && OBJECTS.every((o) => ch2.s.held.includes(o));
   const isOpen = () => !seq && (ch2.s.done || opened);   // (opened: set by the right order's sequence, or by sync after a load)
@@ -391,7 +381,7 @@ export function createClam(scene, world, fx, audio, ch2, opts = {}) {
 
   // ---------- DOM: the tray and the two cards ----------
   const style = document.createElement('style'); style.id = 'clam-css'; style.textContent = CSS; document.head.appendChild(style);
-  const icons = {}; for (const id of OBJECTS) icons[id] = iconCanvas(id).toDataURL();
+  const icons = {}; for (const id of OBJECTS) icons[id] = treasureImage(id, 64);
   const trayEl = document.createElement('div'); trayEl.id = 'clam-tray'; trayEl.setAttribute('role', 'dialog'); trayEl.setAttribute('aria-label', 'The old clam: the placing tray');
   trayEl.innerHTML = '<button id="clam-x" type="button" aria-label="Close the tray">&times;</button><div class="ct-head"><b>The old clam</b><small id="ct-sub"></small></div><div class="ct-row ct-slots"></div><div class="ct-row ct-tiles"></div>';
   (document.getElementById('hud') || document.body).appendChild(trayEl);
@@ -403,9 +393,71 @@ export function createClam(scene, world, fx, audio, ch2, opts = {}) {
   const tileBtns = [0, 1, 2, 3].map((i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ct-tile'; b.dataset.i = i; b.innerHTML = '<img alt="">'; tilesEl.appendChild(b); return b; });
   const tap = (el, f) => el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); f(); });
   tap(trayEl.querySelector('#clam-x'), () => closeTray(true));
-  slotBtns.forEach((b, i) => tap(b, () => takeBack(i)));
-  tileBtns.forEach((b) => tap(b, () => { if (b.dataset.obj) place(b.dataset.obj); }));
+  slotBtns.forEach((b, i) => press(b, () => takeBack(i)));
+  tileBtns.forEach((b) => press(b, () => { if (b.dataset.obj) place(b.dataset.obj); }));
   trayEl.addEventListener('pointerdown', (e) => e.stopPropagation());
+  trayEl.addEventListener('contextmenu', (e) => e.preventDefault());   // (a long press shows the name tag, never the browser's menu)
+
+  // ---------- the name tag: what a treasure is, its mark and a line about it ----------
+  // A mouse shows it on hover (a click still places at once); a finger shows it with a long press (about 350 ms) and
+  // places nothing; a quick tap places as always. Keyboard focus shows it too. It sits above the tray, so it never
+  // covers the sockets, or beside the tray when there is no room above; it never leaves the screen.
+  const tagEl = document.createElement('div'); tagEl.id = 'ct-tag'; tagEl.setAttribute('role', 'tooltip'); tagEl.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(tagEl);
+  let tagFor = null, tagHideT = 0;
+  const objOf = (b) => (b.classList.contains('ct-slot') ? ch2.s.placed[+b.dataset.i] : b.dataset.obj) || null;
+  function showTag(b) {
+    const id = objOf(b); if (!id || !tray) { hideTag(); return; }
+    clearTimeout(tagHideT);
+    const info = OBJECT_INFO[id], k = ch2.s.placed.indexOf(id);
+    const st = b.classList.contains('ct-slot') ? `In socket ${k + 1}` : k >= 0 ? `In socket ${k + 1}` : '';
+    tagEl.innerHTML = `<b>${info.name}</b><span class="mk"><i>${SYMBOL_SVG[info.symbol]}</i>Marked with ${SYMBOL_NAME[info.symbol]}</span><p>${TREASURE_LINE[id]}</p>${st ? `<span class="st">${st}</span>` : ''}`;
+    tagFor = b; placeTag(); tagEl.classList.add('on');
+  }
+  function placeTag() {
+    if (!tagFor) return;
+    const m = 8, W = innerWidth, H = innerHeight, r = tagFor.getBoundingClientRect(), tr = trayEl.getBoundingClientRect();
+    tagEl.style.left = '0px'; tagEl.style.top = '0px';
+    const w = tagEl.offsetWidth, h = tagEl.offsetHeight, cx = r.left + r.width / 2;
+    let x, y, up = tr.top - h - 10 >= m;
+    if (up) { x = Math.min(W - m - w, Math.max(m, cx - w / 2)); y = tr.top - h - 10; }
+    else {   // no room above (a short landscape screen): beside the tray, level with the item, on the side with more room
+      const right = W - tr.right >= tr.left;
+      x = right ? Math.min(W - m - w, tr.right + 10) : Math.max(m, tr.left - 10 - w);
+      y = Math.min(H - m - h, Math.max(m, r.top + r.height / 2 - h / 2));
+      if (right ? x < tr.right : x + w > tr.left) { up = true; x = Math.min(W - m - w, Math.max(m, cx - w / 2)); y = m; }   // (too narrow for that: the top edge)
+    }
+    tagEl.classList.toggle('up', up); tagEl.classList.toggle('side', !up);
+    tagEl.style.setProperty('--ax', Math.min(w - 14, Math.max(14, cx - x)) + 'px');
+    tagEl.style.left = Math.round(x) + 'px'; tagEl.style.top = Math.round(y) + 'px';
+  }
+  function hideTag() { clearTimeout(tagHideT); tagFor = null; tagEl.classList.remove('on'); }
+  function press(b, act) {
+    let timer = 0, long = false, sx = 0, sy = 0, touchId = null;
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (e.pointerType !== 'touch' && e.pointerType !== 'pen') { act(); if (e.pointerType === 'mouse') showTag(b); return; }   // (a mouse, or a synthetic press: at once)
+      touchId = e.pointerId; long = false; sx = e.clientX; sy = e.clientY; hideTag();
+      clearTimeout(timer); timer = setTimeout(() => { if (touchId === null) return; long = true; showTag(b); audio.bubble?.(); }, 350);
+    });
+    b.addEventListener('pointermove', (e) => {
+      if (touchId === e.pointerId && !long && Math.hypot(e.clientX - sx, e.clientY - sy) > 12) { clearTimeout(timer); touchId = null; }   // (a slide off it: nothing)
+    });
+    b.addEventListener('pointerup', (e) => {
+      if (touchId !== e.pointerId) return;
+      e.stopPropagation(); clearTimeout(timer); touchId = null;
+      if (long) { tagHideT = setTimeout(hideTag, 1600); return; }   // a long press only reads the tag; it lingers a moment
+      act();
+    });
+    b.addEventListener('pointercancel', () => { clearTimeout(timer); touchId = null; if (long) tagHideT = setTimeout(hideTag, 1200); });
+    b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') showTag(b); });
+    b.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && tagFor === b) hideTag(); });
+    b.addEventListener('click', (e) => { if (e.detail === 0 && b.matches(':focus-visible')) act(); });   // (Enter on a focused item: a keyboard press, never a pointer's)
+    b.addEventListener('focus', () => { if (b.matches(':focus-visible')) showTag(b); });
+    b.addEventListener('blur', () => { if (tagFor === b) hideTag(); });
+  }
+  addEventListener('scroll', hideTag, true); addEventListener('wheel', hideTag, { passive: true }); addEventListener('resize', hideTag);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTag(); });
   addEventListener('keydown', (e) => {
     if (!tray || e.repeat) return;
     if (document.querySelector('.overlay:not(.hidden)')) return;   // the journal (or any card) is open over the game: its keys, not the tray's
@@ -455,13 +507,14 @@ export function createClam(scene, world, fx, audio, ch2, opts = {}) {
     tileBtns.forEach((b, i) => {
       const id = s.held[i], img = b.querySelector('img');
       b.className = 'ct-tile'; delete b.dataset.obj;
-      if (id) { b.dataset.obj = id; img.src = icons[id]; img.style.display = ''; b.classList.toggle('used', placed.includes(id)); b.setAttribute('aria-label', OBJECT_INFO[id].name + (placed.includes(id) ? ' (in a socket)' : '')); b.title = OBJECT_INFO[id].name; b.lastChild.nodeType === 3 && b.lastChild.remove(); }
-      else { b.classList.add('away'); img.style.display = 'none'; b.setAttribute('aria-label', 'With the pups'); b.title = ''; if (b.lastChild.nodeType !== 3) b.appendChild(document.createTextNode('with the pups')); }
+      if (id) { b.dataset.obj = id; img.src = icons[id]; img.style.display = ''; b.classList.toggle('used', placed.includes(id)); b.setAttribute('aria-label', OBJECT_INFO[id].name + (placed.includes(id) ? ' (in a socket)' : '')); b.lastChild.nodeType === 3 && b.lastChild.remove(); }
+      else { b.classList.add('away'); img.style.display = 'none'; b.setAttribute('aria-label', 'With the pups'); if (b.lastChild.nodeType !== 3) b.appendChild(document.createTextNode('with the pups')); }
     });
+    if (tagFor) { if (busy) hideTag(); else showTag(tagFor); }   // (the tag says where it is now, or goes)
     subEl.textContent = busy ? '' : away ? `${away} still with the pups` : placed.length ? 'Tap a placed one to take it back' : 'Tap a treasure: it goes in the next socket';
   }
   function openTray() { if (tray || isOpen()) return; tray = true; steer = 'start'; renderTray(); trayEl.classList.add('open'); audio.newCard?.(); }
-  function closeTray(byHand = false) { if (!tray) return; tray = false; trayEl.classList.remove('open'); if (byHand) armed = false; }
+  function closeTray(byHand = false) { hideTag(); if (!tray) return; tray = false; trayEl.classList.remove('open'); if (byHand) armed = false; }
 
   function place(id) {
     if (seq || !tray) return;
@@ -504,9 +557,9 @@ export function createClam(scene, world, fx, audio, ch2, opts = {}) {
     seq = null; taking = null; shake = 0;
     const s = ch2.s, open = s.done || isRightOpen();
     opened = open;
-    for (const id of OBJECTS) { const o = objs[id], k = s.placed.indexOf(id); if (k >= 0) { o.mode = 'socket'; o.socket = k; o.mesh.visible = true; o.mesh.scale.setScalar(1); o.mesh.position.copy(sockets[k].rest); } else { o.mode = 'away'; o.socket = -1; o.mesh.visible = false; } }
+    for (const id of OBJECTS) { const o = objs[id], k = s.done ? -1 : s.placed.indexOf(id); if (k >= 0) { o.mode = 'socket'; o.socket = k; o.mesh.visible = true; o.mesh.scale.setScalar(1); o.mesh.position.copy(sockets[k].rest); } else { o.mode = 'away'; o.socket = -1; o.mesh.visible = false; } }
     openK = openTarget = open ? 1 : 0; keyK = open && !s.key ? 1 : 0;
-    for (const sk of sockets) sk.lit = sk.litTarget = open ? 1 : 0;
+    for (const sk of sockets) sk.lit = sk.litTarget = open ? (s.done ? SOCKET_REST : 1) : 0;
     closeTray();
     if (!open && s.placed.length >= 4) startCheck();   // (saved between the fourth and the check: check it now)
   }
@@ -554,21 +607,57 @@ export function createClam(scene, world, fx, audio, ch2, opts = {}) {
     // nothing in the satchel yet: a word the first time close by
     if (!toldEmpty && !s.held.length && !s.done && dh < 7 && Math.abs(dy) < 5) { toldEmpty = true; toast('The old clam <small>Four empty sockets round it, waiting</small>'); }
 
-    // the key: swim in and take it
-    if (keyThere() && !taking && keyK > 0.9 && P.pos.distanceTo(key.position) < 2.2) {
-      taking = { t: 0, from: key.position.clone() };
+    // keyfix: the key, and then the four treasures, come home with the diver. Swim in and it comes at once; stay
+    // back and it comes anyway a moment after the lid is up (nobody is stranded at an open clam). ch2.takeKey() saves
+    // it all at the start: a reload mid-flight finds the clam open and empty and everything in the satchel.
+    if (keyThere() && !taking && keyK > 0.9) offerT += dt; else offerT = 0;
+    if (keyThere() && !taking && keyK > 0.9 && (P.pos.distanceTo(key.position) < 2.2 || (offerT > 1.1 && P.pos.distanceTo(C) < 16))) {
+      taking = { t: 0, from: key.position.clone(), rot: key.rotation.y, home: false, objs: s.placed.slice(), sent: 0, back: 0 };
       ch2.takeKey();
-      audio.bigCatch?.(); audio.socketChime?.(4);
-      fx.spark(key.position, 30, 0xffd36b, 5); fx.spark(key.position, 16, 0xbfa0ff, 4);
-      toast('The key! <small>Heavy, cold and very old</small>', 'big');
+      audio.socketChime?.(4); fx.spark(key.position, 10, 0xfff3c4, 2);   // a glint as it lifts off
     }
     if (taking) {
-      taking.t += dt;
-      const k = Math.min(1, taking.t / 0.7);
-      key.position.lerpVectors(taking.from, P.pos, k * k); key.scale.setScalar(1.6 * (1 - k * 0.8));
-      if (k >= 1 && key.visible) { key.visible = false; halo.visible = false; fx.spark(P.pos, 20, 0xffe27a, 3); }
-      if (taking.t > 1.6 && !taking.shown) { taking.shown = true; showKeyCard(); }
-      if (taking.shown) taking = null;
+      const tk = taking; tk.t += dt;
+      if (!tk.home) {
+        if (tk.t < LIFT) {   // up off the shell, spinning faster
+          const u = smoothstep(0, LIFT, tk.t);
+          key.position.copy(tk.from); key.position.y += 0.75 * u;
+          key.scale.setScalar(1.6 + 0.3 * Math.sin(u * Math.PI));
+          if (tk.t > LIFT * 0.6 && !tk.glint) { tk.glint = true; fx.spark(key.position, 14, 0xffe9a8, 3); }
+        } else {   // and over in an arc into the diver, shrinking as it goes into the satchel
+          if (!tk.lifted) { tk.lifted = true; tk.top = key.position.clone(); }
+          const k = Math.min(1, (tk.t - LIFT) / KEY_FLY), e = k * k * (3 - 2 * k);
+          v3a.copy(tk.top).lerp(P.pos, 0.5); v3a.y = Math.max(tk.top.y, P.pos.y) + 0.9;
+          v3b.lerpVectors(tk.top, v3a, e); key.position.lerpVectors(v3b, v3a.lerp(P.pos, e), e);
+          key.scale.setScalar(1.6 * (1 - 0.8 * e) + 0.0001);
+          if (k >= 1) {
+            tk.home = true; key.visible = false; halo.visible = false;
+            fx.spark(P.pos, 26, 0xffe27a, 3.5); fx.spark(P.pos, 12, 0xbfa0ff, 2.5);
+            audio.bigCatch?.();
+            toast('The key! <small>Heavy, cold and very old. Into the satchel it goes</small>', 'big');
+          }
+        }
+        tk.rot += dt * (4 + 10 * Math.min(1, tk.t / LIFT));
+        key.rotation.set(0.15, tk.rot, Math.sin(tk.t * 6) * 0.25);
+      }
+      // the four lift out of their sockets one by one and follow it (same glint, same sparkle)
+      while (tk.sent < tk.objs.length && tk.t > OBJ_START + tk.sent * OBJ_GAP) {
+        const id = tk.objs[tk.sent], o = objs[id];
+        if (o.mode === 'socket') {
+          const sk = sockets[o.socket]; sk.flash = 0.6; sk.litTarget = SOCKET_REST;
+          fx.spark(o.mesh.position, 10, 0xfff3c4, 2);
+          fly(o, o.mesh.position, P.pos, OBJ_FLY, 'kept', -1); o.seat = tk.sent;
+          audio.bubble?.();
+        }
+        tk.sent++;
+      }
+      tk.back = tk.objs.filter((id) => objs[id].mode === 'away').length;
+      if (!tk.told && tk.home && tk.sent >= tk.objs.length && tk.back >= tk.objs.length) {
+        tk.told = true; tk.doneT = tk.t;
+        if (tk.objs.length) toast('The four treasures too! <small>All five kept in your satchel, for later</small>', 'new');
+      }
+      if (tk.told && tk.t > tk.doneT + 0.7 && !tk.shown) { tk.shown = true; showKeyCard(); }
+      if (tk.shown) { taking = null; for (const id of OBJECTS) if (objs[id].mode !== 'fly') { objs[id].mode = 'away'; objs[id].socket = -1; objs[id].mesh.visible = false; } }
     }
     // the key was taken but its card never showed (the page closed in between): show it now
     if (s.done && !seen && !taking && (lateT += dt) > 1.2) showKeyCard();
@@ -642,7 +731,8 @@ export function createClam(scene, world, fx, audio, ch2, opts = {}) {
     nearT += (near - nearT) * damp(2, dt);
     const g = Math.max(openK, nearT * (s.held.length ? 0.55 : 0.2) * (0.75 + 0.25 * Math.sin(T * 2.2)));
     markMat.color.setHex(0x8a6526).lerp(tmpC.setHex(0xffe58a), g);
-    glowU.value = keyK * (0.75 + 0.25 * Math.sin(T * 2.6));
+    if (s.key && !taking) keyK = Math.max(0, keyK - dt * 0.8);   // keyfix: taken: its glow fades ...
+    glowU.value = Math.max(keyK, open && s.done ? EMPTY_GLOW : 0) * (0.75 + 0.25 * Math.sin(T * 2.6));   // ... to a soft one in the empty shell
 
     // the socket rings: dim, the next one pale blue, lit gold, a red flicker on a wrong try
     const nextI = tray ? s.placed.length : -1;
@@ -664,13 +754,14 @@ export function createClam(scene, world, fx, audio, ch2, opts = {}) {
       if (o.mode === 'fly') {
         o.t += dt; const k = Math.min(1, o.t / o.dur), e = k * k * (3 - 2 * k);
         v3a.lerpVectors(o.from, o.ctrl, e); v3b.lerpVectors(o.ctrl, o.to, e); m.position.lerpVectors(v3a, v3b, e);
-        if (o.then === 'home') { o.to.copy(P.pos); m.scale.setScalar(1 - 0.85 * k); }
+        if (o.then === 'home' || o.then === 'kept') { o.to.copy(P.pos); m.scale.setScalar(1 - 0.85 * k); }
         else if (o.then === 'gulp') m.scale.setScalar(1 - 0.5 * k);
         else m.scale.setScalar(Math.min(1, m.scale.x + dt * 2.5));
         m.rotation.set(Math.sin(o.spin + T) * 0.5, o.spin + T * 5 * (1 - k), 0);
         if (k >= 1) {
           if (o.then === 'socket') { o.mode = 'socket'; m.scale.setScalar(1); audio.socketChime?.(o.socket, 0.5); fx.spark(m.position, 8, 0x9ff3ff, 2); }
           else if (o.then === 'home') { o.mode = 'away'; m.visible = false; }
+          else if (o.then === 'kept') { o.mode = 'away'; m.visible = false; fx.spark(P.pos, 14, 0xffe27a, 2.5); audio.socketChime?.(o.seat || 0, 0.55); }
           else if (o.then === 'gulp') { o.mode = 'gulped'; }
         }
       } else if (o.mode === 'socket') {
@@ -681,16 +772,16 @@ export function createClam(scene, world, fx, audio, ch2, opts = {}) {
     }
 
     // the key: floating in the open clam, turning slowly, glowing
-    const showKey = keyK > 0.01 && (!s.key || taking);
+    const showKey = keyK > 0.01 && !s.key;
     if (!taking) {
       key.visible = showKey; halo.visible = showKey;
       if (showKey) {
         key.position.copy(keyHome); key.position.y += 0.25 * keyK + Math.sin(T * 1.4) * 0.08;
         key.rotation.set(0.15, T * 0.8, Math.sin(T * 0.9) * 0.12); key.scale.setScalar(1.6 * smoothstep(0, 0.6, keyK) + 0.0001);
-        keyMat.emissive.setRGB(0.48, 0.33, 0.07).multiplyScalar(0.7 + 0.4 * Math.sin(T * 2.6));
+        keyMat.emissive.setRGB(0.36, 0.25, 0.06).multiplyScalar(0.75 + 0.3 * Math.sin(T * 2.6));
       }
     }
-    if (halo.visible) { halo.position.copy(key.position); halo.material.opacity = 0.55 * keyK * (0.8 + 0.2 * Math.sin(T * 2.6)) * (taking ? 0 : 1); }
+    if (halo.visible) { halo.position.copy(key.position); halo.material.opacity = 0.32 * keyK * (0.8 + 0.2 * Math.sin(T * 2.6)) * (taking ? Math.max(0, 1 - taking.t / 0.6) : 1); }
 
     // drawn only near
     const far = P.pos.distanceTo(C) > SHOW_FAR;

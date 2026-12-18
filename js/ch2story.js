@@ -16,6 +16,7 @@
 // within a snorkel's breath of the surface (9 to 22 m, open water above).
 import * as THREE from '../vendor/three.module.min.js';
 import { OBJECTS, OBJECT_INFO } from './ch2state.js';
+import { treasureInline } from './treasures.js';
 
 export const SUNSET = new THREE.Vector3(-1, 0, 0);   // where the sun goes down on the Rime Coast: the west
 
@@ -41,12 +42,12 @@ export const NUDGE = 'Tell it the way the Shardbearer lived it, start to finish.
 // what the satchel says of each (echoing its line of the story, never its place in it)
 export const OBJECT_TEXT = {
   compass: 'A brass compass. Its needle trembles, but it only ever points one way.',
-  tooth: 'A whale\'s tooth, carved all over with rolling waves. Turn it on its side and it grins like a kindly old giant.',
+  tooth: 'A whale\'s tooth, carved all over with rolling waves. Some old sailor spent a whole winter carving it.',
   horn: 'A shell horn, curled tight. Hold it to your ear and it still remembers the sea. Blow it and the ice might wake up.',
   lens: 'A thick lantern lens. Even in the cold dark it glows, as if a little sun were caught inside the glass.',
 };
 const KEY_TEXT = 'The key is cold, heavy and old, with the Shardbearer\'s mark on the bow. It doesn\'t belong to anything under the sea.';
-const SYMBOL_NAME = { star: 'a star', wave: 'a wave', spiral: 'a spiral', sun: 'a sun' };
+export const SYMBOL_NAME = { star: 'a star', wave: 'a wave', spiral: 'a spiral', sun: 'a sun' };
 const TINT = { compass: '#e0a93c', tooth: '#f3e6c4', horn: '#ff9fbc', lens: '#8fe6ff' };
 
 // ---------- art: small original SVGs (the satchel, the cards, the pips) ----------
@@ -56,11 +57,11 @@ export const SYMBOL_SVG = {
   spiral: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12.2c0-1 1.4-1.3 2-.4.9 1.4-.5 3.2-2.2 3.1-2.4-.1-3.6-2.9-2.4-5 1.5-2.6 5.2-2.9 7.2-.8 2.4 2.5 1.6 6.7-1.3 8.3-3.4 1.8-7.8.2-9-3.4" fill="none" stroke="#ff7fb0" stroke-width="2.6" stroke-linecap="round"/></svg>',
   sun: '<svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="#ffb020" stroke-width="2.2" stroke-linecap="round"><path d="M12 1.8v3M12 19.2v3M1.8 12h3M19.2 12h3M4.8 4.8l2.1 2.1M17.1 17.1l2.1 2.1M4.8 19.2l2.1-2.1M17.1 6.9l2.1-2.1"/></g><circle cx="12" cy="12" r="5" fill="#ffd23f" stroke="#c98a00" stroke-width="1.5"/></svg>',
 };
-export const OBJECT_SVG = {
-  compass: '<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="43" y="7" width="14" height="11" rx="5" fill="#d79a35" stroke="#6e430f" stroke-width="3"/><circle cx="50" cy="55" r="37" fill="#d79a35" stroke="#6e430f" stroke-width="4"/><circle cx="50" cy="55" r="29" fill="#fff6dc" stroke="#f0c25e" stroke-width="3"/><g fill="#e8c98a"><circle cx="50" cy="31" r="2"/><circle cx="74" cy="55" r="2"/><circle cx="50" cy="79" r="2"/><circle cx="26" cy="55" r="2"/></g><path d="M50 27.5l1.8 3.7 4 .5-2.9 2.8.7 4-3.6-1.9-3.6 1.9.7-4-2.9-2.8 4-.5z" fill="#ffd23f" stroke="#a86f00" stroke-width="1"/><g transform="rotate(8 50 55)"><path d="M50 37l5.2 18H44.8z" fill="#ff5a4e" stroke="#9c2018" stroke-width="1.6" stroke-linejoin="round"/><path d="M44.8 55h10.4L50 73z" fill="#5b7088" stroke="#2c3a4a" stroke-width="1.6" stroke-linejoin="round"/></g><circle cx="50" cy="55" r="3.6" fill="#6e430f"/><path d="M28 42c4-8 10-12 18-14" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".7"/></svg>',
-  tooth: '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M26 18c24-10 52 6 52 38 0 22-14 36-34 34-6-1-6-6-1-8 13-5 18-16 16-30-2-16-14-24-31-28-6-1-7-4-2-6z" fill="#fbf1d6" stroke="#a88a5c" stroke-width="3.5" stroke-linejoin="round"/><path d="M44 36c3-3 6-3 8 0s5 3 8 0M48 48c3-3 6-3 8 0s5 3 8 0M50 60c3-3 6-3 8 0s4 3 7 0" fill="none" stroke="#3f8fd8" stroke-width="2.6" stroke-linecap="round"/><path d="M46 72c5 4 12 4 17-1" fill="none" stroke="#6b5434" stroke-width="2.4" stroke-linecap="round"/><circle cx="67" cy="45" r="2.4" fill="#6b5434"/><path d="M34 22c8-2 16 0 22 4" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/></svg>',
-  horn: '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M14 66l12-8 4 12-13 5c-3 1-5-6-3-9z" fill="#f7d7a8" stroke="#a46a3a" stroke-width="3" stroke-linejoin="round"/><path d="M28 60c4-22 28-36 48-28 16 6 18 30 4 40-10 7-28 8-46 4z" fill="#ffb8c9" stroke="#b84a72" stroke-width="3.5" stroke-linejoin="round"/><path d="M62 54c0-3 4-4 6-1 2 4-2 8-6 7-6-1-8-9-4-14 5-6 15-4 18 3 3 9-4 17-13 17-10 0-17-8-17-17" fill="none" stroke="#b84a72" stroke-width="2.6" stroke-linecap="round"/><path d="M40 70c10 2 24 1 34-4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".7"/><g stroke="#8fe6ff" stroke-width="2.4" stroke-linecap="round" fill="none"><path d="M12 52c-4-3-4-8 0-11"/><path d="M6 56c-7-6-7-15 0-21"/></g></svg>',
-  lens: '<svg viewBox="0 0 100 100" aria-hidden="true"><defs><radialGradient id="ch2lg" cx="45%" cy="40%" r="60%"><stop offset="0" stop-color="#fffbe0"/><stop offset=".45" stop-color="#ffe27a"/><stop offset="1" stop-color="#7fd6f2"/></radialGradient></defs><circle cx="50" cy="52" r="38" fill="#c99236" stroke="#6e430f" stroke-width="4"/><circle cx="50" cy="52" r="30" fill="url(#ch2lg)" stroke="#f3d48a" stroke-width="2.5"/><g stroke="#ffb020" stroke-width="2.4" stroke-linecap="round" opacity=".75"><path d="M50 30v6M50 68v6M28 52h6M66 52h6M35 37l4 4M61 63l4 4M35 67l4-4M61 41l4-4"/></g><circle cx="50" cy="52" r="9" fill="#ffd23f" opacity=".85"/><path d="M33 40c4-6 9-9 15-10" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".85"/><g fill="#6e430f"><circle cx="50" cy="17" r="2.2"/><circle cx="50" cy="87" r="2.2"/><circle cx="15" cy="52" r="2.2"/><circle cx="85" cy="52" r="2.2"/></g></svg>',
+export const OBJECT_SVG = {   // the four treasures are js/treasures.js's drawings (a fresh copy each time, its ids its own)
+  get compass() { return treasureInline('compass'); },
+  get tooth() { return treasureInline('tooth'); },
+  get horn() { return treasureInline('horn'); },
+  get lens() { return treasureInline('lens'); },
   key: '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="30" cy="34" r="17" fill="#c9a25a" stroke="#5d4214" stroke-width="4"/><circle cx="30" cy="34" r="8" fill="#2a4a6e" stroke="#5d4214" stroke-width="3"/><path d="M30 28l2.4 4.4h-4.8z" fill="#ffd766"/><path d="M42 46l34 34" stroke="#5d4214" stroke-width="12" stroke-linecap="round"/><path d="M42 46l34 34" stroke="#c9a25a" stroke-width="6" stroke-linecap="round"/><path d="M64 68l-8 8M72 76l-6 6" stroke="#5d4214" stroke-width="8" stroke-linecap="round"/><path d="M64 68l-8 8M72 76l-6 6" stroke="#c9a25a" stroke-width="3.5" stroke-linecap="round"/><path d="M19 26c3-4 7-6 11-6" fill="none" stroke="#fff3c4" stroke-width="3" stroke-linecap="round"/></svg>',
 };
 const UNKNOWN_SVG = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="52" r="34" fill="rgba(6,34,74,.12)" stroke="rgba(6,34,74,.35)" stroke-width="3" stroke-dasharray="7 6"/><text x="50" y="66" text-anchor="middle" font-size="42" font-weight="800" fill="rgba(6,34,74,.4)" font-family="system-ui, sans-serif">?</text></svg>';
@@ -247,7 +248,7 @@ export function createCh2Story(scene, world, fx, audio, hud, ch2, opts = {}) {
     if (!found.length) h += '<span class="ch2-p">No carvings found yet. Three are hidden round the coast, and they only show when you swim close.</span>';
     else if (left) h += `<span class="ch2-p">${left === 1 ? 'One more carving is' : 'Two more carvings are'} hidden somewhere on the coast.</span>`;
     const n = s.held.length;
-    const where = s.done ? 'The old shell gave up its key. It\'s in your satchel.'
+    const where = s.done ? 'The old shell gave up its key, and gave the four treasures back. All five are in your satchel, kept for later.'
       : s.step === 'clam' ? 'All four treasures are in your satchel. Tell the story to the old shell under the crowned ice.'
         : s.met ? `The pups are playing keep-away with the Shardbearer's things. In your satchel: ${n} of 4.`
           : s.step === 'pups' ? 'You found the crowned ice. Listen for the pups.' : '';
@@ -349,16 +350,23 @@ export function createCh2Story(scene, world, fx, audio, hud, ch2, opts = {}) {
   pipBox.setAttribute('role', 'img');
   el.air?.appendChild(pipBox);
   const pipEls = [...pipBox.children];
+  // keyfix: the kept inventory. Once the clam gives everything back the four pips stay lit (kept, gold-rimmed) with the
+  // Shardbearer's key after them; on a replay the pips count the new chase again and the kept key stays beside them.
+  const keptKey = document.createElement('b'); keptKey.className = 'ch2-kkey'; keptKey.innerHTML = KEPT_KEY_SVG; keptKey.hidden = true;
+  pipBox.appendChild(keptKey);
+  { const st = document.createElement('style'); st.id = 'ch2-kept-css'; st.textContent = KEPT_CSS; document.head.appendChild(st); }
   function drawPips(pop = -1) {
-    const s = ch2.s;
-    pipBox.classList.toggle('hidden', !active || s.done);
+    const s = ch2.s, kept = ch2.kept || [];
+    pipBox.classList.toggle('hidden', !active);
+    pipBox.classList.toggle('kept', s.done);
+    if (keptKey.hidden === kept.includes('key')) { keptKey.hidden = !kept.includes('key'); if (!keptKey.hidden && pop === -2) { keptKey.classList.remove('pop'); void keptKey.offsetWidth; keptKey.classList.add('pop'); } }
     pipEls.forEach((p, i) => {
       const o = s.held[i];
       p.classList.toggle('on', !!o);
       p.style.background = o ? TINT[o] : '';
       if (i === pop) { p.classList.remove('pop'); void p.offsetWidth; p.classList.add('pop'); }
     });
-    pipBox.setAttribute('aria-label', `Satchel: ${s.held.length} of 4`);
+    pipBox.setAttribute('aria-label', s.done ? 'Satchel: the four treasures and the Shardbearer\'s key, kept' : `Satchel: ${s.held.length} of 4${kept.includes('key') ? ', and the Shardbearer\'s key, kept' : ''}`);
   }
   const symHTML = (o) => `<span class="ch2-sym">${SYMBOL_SVG[OBJECT_INFO[o].symbol]}</span>`;
   function satchelCard(o) {
@@ -373,7 +381,7 @@ export function createCh2Story(scene, world, fx, audio, hud, ch2, opts = {}) {
     + '<p class="d">One of the Shardbearer\'s things. A pup has it in its mouth, and it is not giving it back without a chase.</p></div></article>';
   hud.addTab?.({
     id: 'satchel', name: 'Satchel', map: 'rime',
-    count: () => `${ch2.s.held.length}/4`,
+    count: () => (ch2.s.done ? '5 kept' : `${ch2.s.held.length}/4`),
     head: () => '<h3>The satchel</h3><span>What you carry from the Rime Coast</span>',
     render() {
       const s = ch2.s;
@@ -381,9 +389,20 @@ export function createCh2Story(scene, world, fx, audio, hud, ch2, opts = {}) {
         : `<div class="jnote"><b>Nothing in here yet.</b> ${s.met ? 'Win the Shardbearer\'s things from the pups: dash into a pup that is holding one, or snatch a throw out of the water.' : 'Brinewick says the Shardbearer left some things with the pups who never stop playing.'}</div>`;
       const cards = s.held.map(satchelCard).join('') + OBJECTS.filter((o) => !s.held.includes(o)).map(unknownCard).join('');
       const key = s.key ? `<article class="jcard ch2-scard key" aria-label="The Shardbearer's key"><div class="jport">${OBJECT_SVG.key}</div><div class="jbody"><div class="jname"><span class="n">The Shardbearer's key</span></div><p class="d">${esc(KEY_TEXT)}</p></div></article>` : '';
-      return note + key + cards;
+      // keyfix: once the clam has given them back, the five are kept for later chapters: a row of their own
+      const kept = ch2.kept || [];
+      if (!kept.length) return note + key + cards;
+      const row = keptRow(kept);
+      if (s.done) return '<div class="jnote"><b>Everything came home with you.</b> The old shell gave up its key and gave the four treasures back. They stay in your satchel for the chapters to come.</div>' + row + key + s.held.map(satchelCard).join('');
+      return row + note + cards;   // a replay: the kept five first, then this chase's own copies
     },
   });
+
+  function keptRow(kept) {   // keyfix: compact, one line each
+    return '<section class="ch2-kept" aria-label="Kept treasures"><h4>Kept treasures <small>for later chapters</small></h4><div class="ch2-krow">'
+      + kept.map((o) => `<div class="ch2-kt${o === 'key' ? ' key' : ''}"><span class="ch2-ki">${OBJECT_SVG[o] || ''}</span><span class="ch2-kn"><b>${esc(o === 'key' ? 'The Shardbearer\'s key' : OBJECT_INFO[o].name)}</b><small>${esc(KEPT_LINE[o])}</small></span></div>`).join('')
+      + '</div></section>';
+  }
 
   // ---------- events ----------
   let active = false;
@@ -402,7 +421,7 @@ export function createCh2Story(scene, world, fx, audio, hud, ch2, opts = {}) {
     if (!ch2.s.done) ch2.setStep('pups');
     drawPips(); hud.refreshTab?.('satchel');
   });
-  ch2.on('key', () => { drawPips(); hud.refreshTab?.('satchel'); });
+  ch2.on('key', () => { drawPips(-2); hud.refreshTab?.('satchel'); });
 
   // ---------- each frame ----------
   let crownSeen = false, time = 0;
@@ -477,3 +496,31 @@ export function createCh2Story(scene, world, fx, audio, hud, ch2, opts = {}) {
   };
   return api;
 }
+
+// keyfix: the kept inventory (the satchel page's "Kept treasures" row, and the key after the HUD pips)
+const KEPT_LINE = {
+  compass: 'Still points the one way it knows. It may yet show you where.',
+  tooth: 'The grinning old giant, kept safe for the road ahead.',
+  horn: 'Blow it somewhere the ice is sleeping, and see what wakes.',
+  lens: 'A little caught sun, for a dark place that needs one.',
+  key: 'Fits nothing under the sea. Its door is somewhere back on shore.',
+};
+const KEPT_KEY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="8.5" r="4.6" fill="#e9c46a" stroke="#5d4214" stroke-width="1.6"/><circle cx="7.5" cy="8.5" r="1.7" fill="#24415f"/><path d="M10.8 11.8l9 9M16.6 17.6l-2.2 2.2M19 20l-1.8 1.8" fill="none" stroke="#5d4214" stroke-width="3.2" stroke-linecap="round"/><path d="M10.8 11.8l9 9M16.6 17.6l-2.2 2.2M19 20l-1.8 1.8" fill="none" stroke="#e9c46a" stroke-width="1.5" stroke-linecap="round"/></svg>';
+const KEPT_CSS = `
+#ch2-pips .ch2-kkey { display: inline-block; width: 15px; height: 15px; margin-left: 2px; filter: drop-shadow(0 0 4px rgba(255, 215, 110, 0.85)); }
+#ch2-pips .ch2-kkey[hidden] { display: none; }
+#ch2-pips .ch2-kkey svg { display: block; width: 100%; height: 100%; }
+#ch2-pips .ch2-kkey.pop { animation: ch2pop 0.6s ease-out; }
+#ch2-pips.kept i { border-color: #ffd766; box-shadow: 0 0 5px rgba(255, 215, 102, 0.8); }
+@media (prefers-reduced-motion: reduce) { #ch2-pips .ch2-kkey.pop { animation: none; } }
+.ch2-kept { padding: 10px 12px 12px; border-radius: 18px; background: rgba(255, 210, 63, 0.1); box-shadow: inset 0 0 0 2px rgba(255, 210, 63, 0.4); }
+.ch2-kept h4 { margin: 0 0 8px; font-size: 15px; }
+.ch2-kept h4 small { font-weight: normal; opacity: 0.75; margin-left: 4px; }
+.ch2-krow { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.ch2-kt { display: flex; align-items: center; gap: 9px; padding: 6px 9px 6px 6px; border-radius: 13px; background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1.5px rgba(255, 215, 102, 0.25); }
+.ch2-kt .ch2-ki { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 11px; background: radial-gradient(circle at 50% 45%, #fff8e2, #f3dfb0 70%, #e3c58a); }
+.ch2-kt.key .ch2-ki { background: radial-gradient(circle at 50% 45%, #eaf6ff, #b9dcf2 70%, #8fbfe0); }
+.ch2-kt .ch2-ki svg { width: 80%; height: 80%; }
+.ch2-kt .ch2-kn { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: 13px; line-height: 1.25; }
+.ch2-kt .ch2-kn small { font-size: 12px; opacity: 0.8; }
+`;
