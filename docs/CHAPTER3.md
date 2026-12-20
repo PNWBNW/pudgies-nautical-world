@@ -13,6 +13,7 @@ Status: draft design, not built. Brainstormed by Joshua and his daughter, 2026-1
 6. **Joshua's daughter may draw a tide stallion.** Work goes ahead regardless; a drawing, if it comes, reshapes the model.
 7. **Replay plays the original story again**, cutscenes and all, so someone new on the same device sees it as it was. On a chapter 3 replay the compass comes back to the satchel before the Blubber Bay cutscene, and the trade with Tom happens again. **A chapter 3 replay is a full reset**: you catch and tame a new stallion, and the snails, mending day and the derby all start over.
 8. **The chapter carries a life lesson**, as children's books do (a point Joshua's mom raised): caring for animals, the land and the sea, and for each other. See **The heart of chapter 3**.
+9. **Wild tide stallions come in different colours.** The herd out on the flats wears many bright coats at once, and the player goes after the one they like. The stallion you catch keeps its coat, in the stall, on rides and in the derby. No coat is harder to catch than another. After a replay the herd is mixed again.
 
 ## Open questions
 1. **The lesson's exact wording**: Joshua is leaning toward caring for land, sea and animals and valuing different communities, but hasn't settled it. This draft shows it and never states it as a moral.
