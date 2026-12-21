@@ -95,6 +95,8 @@ On the surface sit a couple of small islands where penguins built **ranches**. C
 ## 2. The Coral Derby is coming up
 Near Marlow Ranch's pier the first time, **Ma Hattie Marlow** waves you over (shown once; wording *(proposed)*):
 
+> "Tom Finley sent you? Then any friend of Tom's gets a seat at my table."
+>
 > "Well, look what the tide dragged in. Nice hat, stranger. Derby's coming up, the Coral Derby, biggest race on the warm water. You've got the saddle for it, I see. Trouble is, a saddle needs a seahorse under it, and ours are spoken for. You'll have to catch your own."
 >
 > "Wild tide stallions graze the shallows west of here. Skittish as a sneeze, and who can blame 'em. Treat 'em gentle. Dusty down at the Wet Barn can tell you what they can't resist."
