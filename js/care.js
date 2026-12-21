@@ -113,7 +113,9 @@ export function createCare(C) {
     ticks.setAttribute('aria-label', 'Stall jobs: ' + JOBS.map((j) => (j === 'bed' ? 'bedding' : j) + (done[j] ? ' done' : '')).join(', '));
   }
   const jobs = () => JOBS.reduce((n, j) => n + (done[j] ? 1 : 0), 0);
-  const here = () => { const r = R(); return active && r && r.inStall && r.h && r.h.visible && !C.parts.story?.open; };
+  // (its stall, or backing into it on the last steps: the jobs read on BUBBLE the moment it is there, never a gap)
+  const atStall = (r) => !!r && !!r.h && r.h.visible && (r.inStall || (r.mode === 'toStall' && !!r.stall && Math.hypot(r.h.pos.x - r.stall.x, r.h.pos.z - r.stall.z) < 3.6));
+  const here = () => active && atStall(R()) && !C.parts.story?.open;
   function finishJob(j) {
     done[j] = true;
     const r = R();
@@ -212,7 +214,7 @@ export function createCare(C) {
     if (oldBed.visible && !showBeds) oldBed.visible = false;
     if (!showBeds && newBed.visible) newBed.visible = false;
     if (showBeds && !oldBed.visible && !newBed.visible) { oldBed.visible = !done.bed; newBed.visible = done.bed; }
-    const inStall = !!(r && r.inStall && h);
+    const inStall = atStall(r);
     // the ticks: while it is in its stall and you are in or by the barn
     const near = inStall && P.pos.x > barn.x0 - 6 && P.pos.x < barn.x1 + 2 && P.pos.z > barn.z0 - 6 && P.pos.z < barn.z1 + 6;
     if (ticks.classList.contains('hidden') === near) ticks.classList.toggle('hidden', !near);

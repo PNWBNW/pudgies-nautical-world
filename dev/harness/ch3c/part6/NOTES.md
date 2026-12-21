@@ -95,3 +95,52 @@ Nothing is required: `RIDE_SEAT` and the `ride/speed/lean` pose worked as given.
 
 - A slightly slimmer or lower seated pose, so the head shows past the rider.
 - A quartering camera hint from the stallion rig, for example a head anchor to aim at.
+
+## Fix round 1 (verify1)
+
+The verifier's eight failures, all fixed in `/home/user/ch3-build/js`. Copies of tame.js and ride.js from before the round are in `fix1/tame.before.js` and `fix1/ride.before.js`. Scratch tests and logs are in `fix1/` (`reg.sh`: `RUN=x PAR=n bash fix1/reg.sh "path [--mobile]" ...`, logs in `fix1/logs/<RUN>/`). A copy of the build with the old tame.js and ride.js is in `fix1/base/`; it is used for the A/B checks.
+
+### What changed, file by file
+
+- **tame.js**
+  - Judging: the first clear lean inside a buck's window is the one judged. Leaning both ways, or mashing, can't pass. A miss kicks the needle out (WRONG 0.28 the wrong way, KICK 0.1 for doing nothing; trust softens both by 30%). A burst fills only from the leans actually ridden well (GAIN 1.5: each good lean gives GAIN/(3·burst) of trust, capped at a third a burst). Burst ends have no top-up. The needle settles back in a breather only after at least one good lean. FALL table removed. DRIFT 0.05.
+  - Camera: it sits behind and to the side, high (CAM_BACK 4.8, CAM_SIDE 2.4, CAM_UP 4.4), looking at the head. During the rise the stallion wheels round to the way you face. The view never swings.
+  - The arc is placed after the camera is final (a `cam.after` hook), beside the rider, on the side away from the head's projected position (sticky side, 96 px). It never covers the head or its tells.
+  - The rider's tilt on a breach is clamped (pitch × 0.55, at most ±0.8).
+  - Dusty's tip has the doc's whole line. The naming card says "lilac pearl" (lower case).
+- **ride.js**
+  - GALLOP 16 (doc table, marked proposed: 14), ACCEL 6, EASE 3 (after a gallop, held at a run, it slows gently).
+  - SURF -0.4 (was -0.85): the stallion rides higher, head and crest out.
+  - Camera behind its right shoulder (CAM_BACK 4.2, CAM_SIDE 3.6, CAM_TOP_UP 2.0). It leads by speed, so at a run it stays at your shoulder.
+  - Hop-on: the stallion turns to your heading. Your view stays, and rideCam runs from the hop's start.
+  - Tired, ridden: it rides lower (TIRED_SINK 0.22) with its head down (TIRED_NOSE 0.16), its gait slows, its wake thins, and every 2.4 to 4 s it sighs (a puff of bubbles and a soft sound).
+  - The Giddy-up toast names the keys on desktop (W, A/D or the arrows, Space, Q). The pill's title says "(Q)".
+- **ch3cam.js**: `after(fn)` hooks run once the camera is set. On re-engagement more than 30 m from main's camera, the camera starts again from main's view. While easing out, it drifts back toward main's camera, which removes the stale-position jump on hop-on.
+- **care.js**
+  - The job point is raised to y -3.3, inside the breathing band.
+  - The jobs are valid from the last 3.6 m of the walk into the stall, so BUBBLE never blanks or lags.
+  - While jobs are due and you are at the job point, Dusty's TALK row stays quiet (it no longer steals BUBBLE).
+- **ch3story.js**: a story card clears the toast stack when it opens, so job toasts never cover the saddle card.
+- **satchel.js**: the saddle and bridle card art is recoloured to the tack's red #d8362f and teal #18a7a0. Only the two SVG strings changed.
+- talk.js was not touched in this round.
+
+### Results (ch3-build)
+
+- verify1, desktop and mobile where the verifier runs both:
+  - v-tame 9/0: kid, novice and keys 20/20 within 3 tries; nothing and wrong never tame; mash 2/20; head under at most 0.60 s.
+  - v-cam 7/0: hop-on at most 1.24°/frame (was 11.4).
+  - v-ride 16/1. Gallop-spam 100 m takes 7.57 s against dash-spam 8.8 to 9.2 s; a 50 m ride takes 6.3 s against 8 s swimming. The one fail is the pinned "tired gallop 12.6": it is now 14.4, which is 90% of 16.
+  - v-stall 5/0 (both), v-barnair 5/0, v-e2e 6/0, v-input (both), v-save 15/0, v-calm, v-leap, v-tameseat, v-shots (both) all pass.
+  - v-perf passes.
+- Part 6's own tests:
+  - smoke, care-test, flow and calm 0 fail (both). care-test --mobile failed 7 under PAR=3 load and passed 16/0 when run alone.
+  - input-real: desktop 7/0. Mobile fails "it steers" (-0.56 against < -0.6). That is frame-bound: main caps dt at 0.05 and the sample is 1 s of wall time, so 7 frames × 0.05 × 1.6 rad/s = 0.56. The old build (`fix1/base/`) fails go and gallop in the same environment, at about 7 fps in mobile emulation.
+  - ride-test 18/1 and energy 8/2: the checks pinned to gallop 14 (and tired 12.6) now read 16 and 14.4.
+  - tame-bot 13/1: its 80%-right bot's first-try tames run 28.4 to 37.5 s (median 31.4), against its 25 to 35 s check. The doc says "about 25 to 35 s". The verifier's weaker bots take longer (median 40.5 s), because only well-ridden bursts fill a third.
+  - perf6: worst 276,832 tris / 125 calls (riding by the corrals), programs 92→92.
+
+### Deviations to flag
+
+- Gallop 16 m/s (the doc's riding table, marked proposed, says 14). At 14, gallop-spam was no faster than dash-spam swimming (dash 14, cooldown 0.5).
+- First-try tames take longer for less accurate players (median about 40 s for the verifier's bots), the price of mashing not winning.
+- The stallion rides higher at the surface (SURF -0.4) and the ride camera sits off its right shoulder.

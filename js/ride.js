@@ -63,6 +63,7 @@ export function createRide(C) {
     HOP_T: 0.5,
     DOOR_R: 7,          // within this of the Wet Barn's door: in it goes, to its stall
     FOLLOW: 4.5, FOLLOW_FAR: 40, WAIT_NEAR: 14,
+    REST_CLEAR: 16,     // after a finished rest, you this far from the door (and out of the barn) and it may go in again
     LEAP_V: 5.2, G: 13,
     SAVE_EVERY: 15,
     CAM_BACK: 4.2, CAM_UP: 2.0, CAM_TOP_UP: 2.0, CAM_SIDE: 3.6, CAM_RATE: 4.2, FOV_CRUISE: 3, FOV_GALLOP: 8,
@@ -96,6 +97,8 @@ export function createRide(C) {
   let mode = null, active = false, now = 0;
   let energy = 1, savedE = 1, saveT = 0, speed = 0, yaw = 0, pitch = 0, gallopT = 0, pips = TUNE.PIPS, pipT = 0, steerK = 0;
   let sighT = 1, leapV = null, hopT = 0, path = null, pathI = 0, pathEnd = null, wornSaid = false, tuckerSaid = false, beat = 0, firstRide = true;
+  // (a rest just finished: it stays out of its stall till you ride it or leave the barn, so the jobs never reset under you)
+  let restDone = false;
   const api = { TUNE, log: [], laps: 0 };
   const say = (ev, o = {}) => api.log.push({ ev, t: +now.toFixed(2), ...o });
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), seat = new THREE.Vector3(), seatQ = new THREE.Quaternion();
@@ -138,6 +141,7 @@ export function createRide(C) {
     yaw = opts.seated ? mine.yaw : P.yaw; pitch = 0; speed = 0; gallopT = 0; leapV = null;
     mine.look = null; mine.eating = false; mine.spooked = false; mine.alert = 0; mine.mood.fear = 0;
     mine.s.setTell?.(null);
+    restDone = false;
     if (opts.seated) { mode = 'ridden'; shoes.classList.remove('hidden'); }
     else { mode = 'hop'; hopT = 0; hopFrom.copy(P.pos); audio.dash?.(0.3); }
     mine.s.setRidden?.(true);
@@ -204,6 +208,7 @@ export function createRide(C) {
   }
   function leaveStall() {
     if (!STALL || !mine) return;
+    restDone = true;
     const y = barn.y + 1.1;
     walk([[STALL.x - 3.6, y, STALL.z], [barn.door.x + 1.5, y, barn.door.z], [barn.door.x - 4.5, -2.2, barn.door.z]], 'near', 'toDoor');
   }
@@ -464,8 +469,11 @@ export function createRide(C) {
         if (at(ch3.s.step) >= at('mend') && corral) { toCorral(); return; }
         mode = 'wait';
       }
-      // into its stall, when it is by the Wet Barn's door and you are in or by the barn
-      if (door && Math.hypot(h.pos.x - door.x, h.pos.z - door.z) < TUNE.DOOR_R + 3 && (inBarn(P.pos) || Math.hypot(P.pos.x - door.x, P.pos.z - door.z) < 9) && (ch3.s.step === 'rideback' || energy < 0.999 || P.pos.x > barn.x0)) { toStall(); return; }
+      // a finished rest holds till you ride it or swim well away from the barn
+      if (restDone && door && !inBarn(P.pos, 2) && Math.hypot(P.pos.x - door.x, P.pos.z - door.z) > TUNE.REST_CLEAR) restDone = false;
+      // into its stall, when it is by the Wet Barn's door, you are in or by the barn, and it needs a rest (never straight
+      // back in after one: its jobs are done)
+      if (!restDone && door && Math.hypot(h.pos.x - door.x, h.pos.z - door.z) < TUNE.DOOR_R + 3 && (inBarn(P.pos) || Math.hypot(P.pos.x - door.x, P.pos.z - door.z) < 9) && (ch3.s.step === 'rideback' || energy < 0.999)) { toStall(); return; }
       if (mode === 'near') {
         // a few metres off your side, at your depth (never deeper than the floor allows)
         const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
@@ -493,7 +501,7 @@ export function createRide(C) {
       active = true;
       const r = rest(), step = ch3.s.step;
       energy = r ? clamp(+r.energy || 0, 0, 1) : 1; savedE = energy; saveT = 0;
-      pips = TUNE.PIPS; wornSaid = false; tuckerSaid = false; mode = null; path = null;
+      pips = TUNE.PIPS; wornSaid = false; tuckerSaid = false; mode = null; path = null; restDone = false;
       // a step that needs a stallion, with none in the save (a hand-edited one): back to the catch
       if (!r && at(step) >= at('rideback') && at(step) <= at('derby')) { ch3.setStep('catch'); return; }
       if (!r || !mine) return;
@@ -520,7 +528,7 @@ export function createRide(C) {
     // (for tests) put it somewhere: 'stall', 'corral', or by you
     place(where) {
       if (!mine) return;
-      path = null; mine.visible = true;
+      path = null; mine.visible = true; restDone = false;
       if (where === 'stall' && STALL) { mine.pos.set(STALL.x, STALL.y, STALL.z); mine.yaw = STALL.yaw; mode = 'stall'; C.parts.care?.newRest?.(); }
       else if (where === 'corral' && corral) { mine.pos.set(corral.x, corral.y + 1.6, corral.z); mode = 'corral'; }
       else { const P = C.P; mine.pos.set(P.pos.x + 2.5, Math.max(TUNE.SURF, floorY(P.pos.x + 2.5, P.pos.z) + TUNE.FLOOR), P.pos.z); mine.yaw = P.yaw; mode = 'near'; }
@@ -538,6 +546,7 @@ export function createRide(C) {
     yaw: { get: () => yaw },
     pitch: { get: () => pitch },
     inStall: { get: () => mode === 'stall' },
+    restDone: { get: () => restDone },
     stall: { get: () => STALL },
     leaping: { get: () => leapV !== null },
   });

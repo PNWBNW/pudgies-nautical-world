@@ -46,6 +46,8 @@ export function createStallions(C) {
     CURIOUS_CONE: 0.42, // radians either side of the view's middle
     FAV_AFTER: 0.6,     // seconds of looking back: it is your favourite
     MAX_TURN: 1.3,      // rad/s
+    SETTLE: 60,         // seconds a rehomed one keeps near its new patch once there
+    TRAVEL: 5.6,        // m/s, on its way to another band (a swimmer cruises at 6.5, so a child can follow the trail)
     GALLOP: 14,         // m/s at speed 1 (the model's own scale: 0.65 is a 9 m/s cruise)
   };
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), eul = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -71,7 +73,7 @@ export function createStallions(C) {
       s, group: g, pos: g.position, yaw: 0, pitch: 0, roll: 0, coat, tack: !!opts.saddled, visible: false, kind,
       mood: { fear: 0, crest: 0, tail: 0, lean: 0, chew: 0, tired: 0 },
       speed: 0, turn: 0, spooked: false, eating: false, alert: 0, look: null, moodName: 'calm',
-      vel: new THREE.Vector3(), home: -1, owner: null, wild: kind === 'wild', far: true, state: 'wander', t: 0, tgt: new THREE.Vector3(), seen: 0,
+      vel: new THREE.Vector3(), home: -1, owner: null, wild: kind === 'wild', far: true, state: 'wander', t: 0, tgt: new THREE.Vector3(), seen: 0, settle: 0,
     };
     all.push(h);
     return h;
@@ -131,10 +133,11 @@ export function createStallions(C) {
   }
   function pickTarget(h, r = C.rand) {
     const hm = homes[h.home] || { x: h.pos.x, z: h.pos.z };
-    const a = r() * TAU, q = 3 + r() * (TUNE.ROAM - 3);
+    const settling = h.settle > 0;   // (just come to this band after a slide-off: it keeps close to the patch a while)
+    const a = r() * TAU, q = 3 + r() * ((settling ? 8 : TUNE.ROAM) - 3);
     // a band keeps loosely together: near its mates' middle as often as not
     let cx = hm.x, cz = hm.z, n = 0;
-    for (const o of wild) if (o !== h && o.home === h.home && !o.owner) { cx += o.pos.x; cz += o.pos.z; n++; }
+    if (!settling) for (const o of wild) if (o !== h && o.home === h.home && !o.owner) { cx += o.pos.x; cz += o.pos.z; n++; }
     if (n) { cx = (cx + hm.x * 2) / (n + 2); cz = (cz + hm.z * 2) / (n + 2); }
     const x = cx + Math.cos(a) * q, z = cz + Math.sin(a) * q;
     h.tgt.set(x, midY(x, z, r()), z);
@@ -142,12 +145,15 @@ export function createStallions(C) {
   // one wild stallion's brain, when no part has claimed it
   function herdStep(h, dt, P, time) {
     h.t -= dt;
+    if (h.settle > 0) h.settle -= dt;
     const dx = h.pos.x - P.pos.x, dy = h.pos.y - P.pos.y, dz = h.pos.z - P.pos.z, d = Math.hypot(dx, dy, dz);
     const pv = P.vel.length(), fast = pv > TUNE.FAST;
     let want = TUNE.WANDER, eat = false, spook = false, alert = 0, look = null, mood = 'calm';
-    // shy: eased away from a penguin (darting from a fast one), then back to grazing
-    if ((fast && d < TUNE.DART_R) && h.state !== 'dart') { h.state = 'dart'; h.t = 1.4; C.audio?.squidJet?.(0.4); }
-    else if (h.state !== 'dart' && (d < TUNE.SHY_R || (fast && d < TUNE.SHY_FAST_R))) { h.state = 'shy'; h.t = 2.5; }
+    // shy: eased away from a penguin (darting from a fast one), then back to grazing. Not while it travels to a new band
+    // (after a slide-off): it keeps on its way, so the stirred sand leads somewhere, even with you right behind it
+    const going = h.state === 'travel';
+    if (!going && fast && d < TUNE.DART_R && h.state !== 'dart') { h.state = 'dart'; h.t = 1.4; C.audio?.squidJet?.(0.4); }
+    else if (!going && h.state !== 'dart' && (d < TUNE.SHY_R || (fast && d < TUNE.SHY_FAST_R))) { h.state = 'shy'; h.t = 2.5; }
     if (h.state === 'dart' || h.state === 'shy') {
       v1.set(dx, 0, dz).normalize();
       // away, and a little back toward home so it never leaves its band for long
@@ -159,9 +165,12 @@ export function createStallions(C) {
     } else if (h.state === 'graze') {
       want = 0; eat = true;
       if (h.t <= 0) { h.state = 'wander'; pickTarget(h); h.t = 3 + C.rand() * 5; }
-    } else if (h.state === 'travel') {   // (rehomed: on its way to another band)
-      want = 4.5;
-      if (Math.hypot(h.pos.x - h.tgt.x, h.pos.z - h.tgt.z) < 3) { h.state = 'wander'; pickTarget(h); }
+    } else if (h.state === 'travel') {   // (rehomed: on its way to another band; a swimmer, at 6.5 m/s, keeps up)
+      const left = Math.hypot(h.pos.x - h.tgt.x, h.pos.z - h.tgt.z);
+      want = left > 25 ? TUNE.TRAVEL : 4.5;
+      look = d < 12 ? P.pos : null; alert = d < 12 ? 0.3 : 0;
+      // there: it settles to graze a good while at its new patch, so whoever followed the sand finds it
+      if (left < 3) { h.settle = TUNE.SETTLE; h.state = 'graze'; h.t = 10 + C.rand() * 5; h.tgt.y = floorY(h.pos.x, h.pos.z) + 1.25; }
       if (C.rand() < dt * 4) C.fx?.puff?.(v2.set(h.pos.x, floorY(h.pos.x, h.pos.z) + 0.2, h.pos.z), 2, 0.6);   // a trail of stirred sand shows the way it went
     } else {   // wander: drift to a spot, now and then graze there a while
       if (Math.hypot(h.pos.x - h.tgt.x, h.pos.z - h.tgt.z) < 1.5 || h.t < -12) {

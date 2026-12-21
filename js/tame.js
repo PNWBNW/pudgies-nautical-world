@@ -63,10 +63,12 @@ export function createTame(C) {
     LEAN_MIN: 0.45,     // a lean is a push this far (0..1) along its way, and more than across it
     PULL: 0.8,          // a lean in time takes this share of the needle back toward the middle
     KICK: 0.1,          // no lean in time: the needle is kicked further out (the way it already leans) this far
+    STALE: 0.45,        // a lean held the same way this long when a tell begins is a thumb left pushed: it isn't judged
+                        //   until it comes back toward the middle or swings another way
     WRONG: 0.28,        // the wrong lean: this far (the first lean in the window is the one judged: no fishing for it)
     SOFT: 0.3,          // kicks soften by this share as trust fills (the bursts get gentler)
-    GAIN: 1.5,          // each lean in time adds GAIN / (3 x bucks in the burst) trust, up to the burst's third: a burst
-                        //   ridden out calmly (two in three in time) fills its third; there is no top-up at its end
+    GAIN: 1.8,          // each lean in time adds GAIN / (3 x bucks in the burst) trust, up to the burst's third: a burst
+                        //   ridden out calmly (more than half in time) fills its third; there is no top-up at its end
     DRIFT: 0.05,        // per second the needle drifts out on its own
     EDGE: 0.98, EDGE_T: 0.5,   // at the edge this long: you slide off
     OFF_BALANCE: 0.4,   // the needle starts this far out after a jump mid-glance
@@ -118,6 +120,8 @@ export function createTame(C) {
   function nextBuck() {
     T.buck = pickBuck(); lastBuck = T.buck;
     T.state = 'tell'; T.t = 0; T.good = false; T.wrong = false; T.judged = false; T.verdict = 0;
+    // (a lean held steadily since before this buck's tell, a thumb left pushed, doesn't count till the thumb moves)
+    T.stale = heldDir && heldT >= TUNE.STALE ? heldDir : null;
     T.h.s.setTell(T.buck); T.h.tell = T.buck;
     say('tell', { buck: T.buck });
   }
@@ -151,11 +155,20 @@ export function createTame(C) {
   }
 
   // ---------- the lean: right thumb or left, keys, a mouse drag ----------
-  function readLean(inp) {
+  let heldDir = null, heldT = 0;   // the lean's way now (leanDir), and how long it has been held that way
+  function readLean(inp, dt) {
     let x = (inp.lookX || 0) + (inp.moveX || 0), y = (inp.lookY || 0) + (inp.moveY || 0);
     if (inp.lookDX) x += clamp(inp.lookDX / 25, -1, 1);
     if (inp.lookDY) y += clamp(-inp.lookDY / 6, -1, 1);   // (the up and down arrows arrive as a look drag: up is -)
     leanV.x = clamp(x, -1, 1); leanV.y = clamp(y, -1, 1);
+    const dn = leanDir();
+    if (dn !== heldDir) { heldDir = dn; heldT = 0; } else heldT += dt;
+  }
+  // which way the thumb leans, as one of four (null: not a clear lean)
+  function leanDir() {
+    const ax = Math.abs(leanV.x), ay = Math.abs(leanV.y);
+    if (Math.max(ax, ay) < TUNE.LEAN_MIN) return null;
+    return ax >= ay ? (leanV.x > 0 ? 'x+' : 'x-') : (leanV.y > 0 ? 'y+' : 'y-');
   }
   function leaning(b) {
     const [lx, ly] = LEAN[b], along = leanV.x * lx + leanV.y * ly, across = Math.abs(leanV.x * ly) + Math.abs(leanV.y * lx);
@@ -165,7 +178,7 @@ export function createTame(C) {
   // ---------- each frame, before main.js moves the penguin (the story's control seam) ----------
   function control(dt, P, inp) {
     if (!T) return null;
-    readLean(inp);
+    readLean(inp, dt);
     // BUBBLE: the context word (FEED in a breather); main.js doesn't read it while the story steers
     if (inp.b.pressed) C.act.press?.(P, inp);
     step(dt, P);
@@ -262,11 +275,14 @@ export function createTame(C) {
     if (P.pos.y < -1) { T.underT += dt; T.maxUnder = Math.max(T.maxUnder, T.underT); } else T.underT = 0;
   }
   // the lean against this buck: in its window (PRE before the strike to POST into it). The FIRST clear lean in the
-  // window is the one that counts, so leaning every which way never finds the right one by luck.
+  // window is the one that counts, so leaning every which way never finds the right one by luck. A lean already held
+  // when the tell began (a thumb that stayed pushed from the last buck) is not a lean at this buck: it counts only once
+  // the thumb comes back toward the middle or swings another way (so a held lean neither wins nor loses a buck)
   function judge(P) {
     if (T.judged) return;
+    if (T.stale && leanDir() !== T.stale) T.stale = null;
     const at = T.state === 'tell' ? T.t - TUNE.TELL : T.t;   // (seconds from the strike)
-    if (at >= -TUNE.PRE && !T.verdict) T.verdict = leaning(T.buck);
+    if (at >= -TUNE.PRE && !T.verdict && !T.stale) T.verdict = leaning(T.buck);
     T.good = T.verdict > 0; T.wrong = T.verdict < 0;
     if (T.state === 'strike' && (T.verdict || at >= TUNE.POST)) {
       T.judged = true;
