@@ -38,7 +38,7 @@ changes once the whole chapter passes.
    - The catch keeps its coat.
 
 ## Building now
-- **Part 6:** taming, riding and care. Built (js/tame.js). Check 1 failed (taming could be won without reading the tells), fixed. Check 2 failed (after a later rest the stallion walks back into its stall and can't be ridden), fix 2 in progress (18:35 UTC).
+- **Part 6:** taming, riding and care. Built (js/tame.js, ride.js, care.js). Checks 1 and 2 failed; both rounds fixed (the stall bug, gallop now clearly faster than swimming). Check 3 in progress (20:35 UTC).
 - **Part 7:** mending day.
 - **Then wave 3:**
   - Part 8: the Coral Derby.

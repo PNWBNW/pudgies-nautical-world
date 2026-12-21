@@ -512,7 +512,7 @@ function updatePlayer(dt) {
     const was = G.surfStill;
     G.surfStill = idle ? G.surfStill + dt : 0;
     if (was < TUNE.SURF_STILL && G.surfStill >= TUNE.SURF_STILL) { const at = surfaceNow(); for (const fn of surfaceTalk.slice()) { try { fn(at); } catch (e) { console.error(e); } } }
-    if (!wasSurfaced && !G.surfTip) { G.surfTip = true; hud.toast('Surfaced! <small>Tilt down to dive &middot; rise fast and DASH to leap</small>'); }
+    if (!wasSurfaced && !G.surfTip && !ctrl) { G.surfTip = true; hud.toast('Surfaced! <small>Tilt down to dive &middot; rise fast and DASH to leap</small>'); }   // ch3: (not while the story steers: taming, riding)
   } else { G.surfUp = 0; G.surfStill = 0; }
 
   // swim

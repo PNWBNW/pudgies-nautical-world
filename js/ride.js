@@ -1,8 +1,8 @@
 // Riding your tide stallion, and where it is when you are not on it (build-plan part 6; docs/CHAPTER3.md "Riding back,
 // and looking after your stallion", "HUD"). Two thumbs, as swimming: the left one is speed (it cruises at 9 m/s;
 // swimming is 6.5), the right one steers and tilts (tilt the view down to dive: the rider holds on and air ticks as when
-// swimming; let go and it brings you back up). DASH is a gallop burst, 14 m/s for 1.2 s, from three horseshoe pips, one
-// back every 4 s. Keys: W/S speed, A/D and the arrows steer and tilt, Space gallops, Q hops on and off (and the
+// swimming; let go and it brings you back up). DASH is a gallop burst, 16 m/s for 1.2 s, from three horseshoe pips, one
+// back every 3 s. Keys: W/S speed, A/D and the arrows steer and tilt, Space gallops, Q hops on and off (and the
 // stallion pill by '?', a tap). At the surface, galloping with the view tilted up, it leaps a wave.
 // Energy (0..1) shows only on the stallion (a perky crest fresh, heavy lids and slow fins tired): riding uses 0.1 a
 // minute, a gallop burst 0.02. Under 0.4 it tops out at 90% and the pips come back every 6 s; under 0.15 it can only
@@ -48,7 +48,7 @@ export function createRide(C) {
   const L = C.L || {};
   const TUNE = {
     CRUISE: 9, GALLOP: 16, GALLOP_T: 1.2,   // m/s (swimming cruises at 6.5, a swimmer's dash is 14); a burst's seconds
-    PIPS: 3, PIP_BACK: 4, PIP_BACK_TIRED: 6,
+    PIPS: 3, PIP_BACK: 3, PIP_BACK_TIRED: 6,   // (PIP_BACK: the doc proposes 4 s; at 3 a galloping rider clearly outruns any swimmer)
     TIRED: 0.4, WORN: 0.15, TIRED_K: 0.9, WALK: 2.6,
     USE: 0.1 / 60, GALLOP_USE: 0.02, REST: 0.1 / 60,   // energy: a minute's riding, a burst; corral #1 gives back a minute's
     ACCEL: 6, GALLOP_ACCEL: 16, BRAKE: 7, EASE: 3,   // (EASE: after a gallop, held at a run, it slows back to a cruise gently)
@@ -66,7 +66,9 @@ export function createRide(C) {
     REST_CLEAR: 16,     // after a finished rest, you this far from the door (and out of the barn) and it may go in again
     LEAP_V: 5.2, G: 13,
     SAVE_EVERY: 15,
-    CAM_BACK: 4.2, CAM_UP: 2.0, CAM_TOP_UP: 2.0, CAM_SIDE: 3.6, CAM_RATE: 4.2, FOV_CRUISE: 3, FOV_GALLOP: 8,
+    CAM_BACK: 4.2, CAM_UP: 2.0, CAM_SIDE: 3.6,   // under: behind its right shoulder
+    CAM_TOP_BACK: 3.6, CAM_TOP_UP: 2.4, CAM_TOP_SIDE: 5.4, CAM_TOP_LOOK: 4, CAM_TOP_LOOK_Y: -0.2,   // at the top: more to its side
+    CAM_RATE: 4.2, FOV_CRUISE: 3, FOV_GALLOP: 8,
     TUCKER_R: 12,       // a rider this near says so, kindly, when it is tired
   };
   if (!document.getElementById('ch3-ride-css')) { const st = document.createElement('style'); st.id = 'ch3-ride-css'; st.textContent = CSS; document.head.appendChild(st); }
@@ -295,7 +297,7 @@ export function createRide(C) {
     const acc = gallopT > 0 ? TUNE.GALLOP_ACCEL : want < speed ? (inp.moveY < 0 ? TUNE.BRAKE * 1.6 : thr > 0.5 && !card ? TUNE.EASE : TUNE.BRAKE) : TUNE.ACCEL;
     speed = speed < want ? Math.min(want, speed + acc * dt) : Math.max(want, speed - acc * dt);
     if (gallopT > 0) gallopT -= dt;
-    // the pips come back, one every 4 s (6 s tired)
+    // the pips come back, one every 3 s (6 s tired)
     if (pips < TUNE.PIPS) { pipT += dt; if (pipT >= (energy < TUNE.TIRED ? TUNE.PIP_BACK_TIRED : TUNE.PIP_BACK)) { pipT = 0; pips++; } } else pipT = 0;
     // energy: riding uses it slowly
     if (speed > 1) energy = Math.max(0, energy - TUNE.USE * dt * (speed / TUNE.CRUISE));
@@ -411,17 +413,18 @@ export function createRide(C) {
   function rideCam(h, P) {
     const sp = clamp(speed / TUNE.GALLOP, 0, 1);
     fwd.set(Math.sin(yaw), 0, Math.cos(yaw));
-    const back = TUNE.CAM_BACK + 1.8 * sp, rider = riderAt;
-    // (behind its right shoulder, so its head and crest show past the rider)
-    camAt.copy(rider).addScaledVector(fwd, -back); camAt.x -= fwd.z * TUNE.CAM_SIDE; camAt.z += fwd.x * TUNE.CAM_SIDE;
-    const top = rider.y > -1.3;
+    const rider = riderAt, top = rider.y > -1.3;
+    // (behind its right shoulder, so its head and crest show past the rider; at the top further round to the side, where
+    // the head is right in front of the rider)
+    const back = (top ? TUNE.CAM_TOP_BACK : TUNE.CAM_BACK) + 1.8 * sp, side = top ? TUNE.CAM_TOP_SIDE : TUNE.CAM_SIDE;
+    camAt.copy(rider).addScaledVector(fwd, -back); camAt.x -= fwd.z * side; camAt.z += fwd.x * side;
     // at the top a little higher, looking down past the rider to its head and the spray; under, level with it
     camAt.y = top ? Math.max(rider.y + TUNE.CAM_TOP_UP, 2.0) : Math.min(rider.y + TUNE.CAM_UP - Math.sin(pitch) * 2.5, -0.8);
-    camLook.copy(rider).addScaledVector(fwd, top ? 3 : 8);
+    camLook.copy(rider).addScaledVector(fwd, top ? TUNE.CAM_TOP_LOOK : 8);
     // (the follow lags by speed / rate: aim that far ahead, so at a run it still sits at your shoulder, not trailing)
     const lead = speed / TUNE.CAM_RATE * 0.9;
     camAt.addScaledVector(fwd, lead); camLook.addScaledVector(fwd, lead * 0.7);
-    camLook.y = top ? rider.y - 0.1 : rider.y + 0.4 + Math.sin(pitch) * 5;
+    camLook.y = top ? rider.y + TUNE.CAM_TOP_LOOK_Y : rider.y + 0.4 + Math.sin(pitch) * 5;
     const fov = TUNE.FOV_CRUISE * clamp(speed / TUNE.CRUISE, 0, 1) + (TUNE.FOV_GALLOP - TUNE.FOV_CRUISE) * clamp((speed - TUNE.CRUISE) / (TUNE.GALLOP - TUNE.CRUISE), 0, 1);
     cam.want(camAt, camLook, fov, TUNE.CAM_RATE, rider);
   }

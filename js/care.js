@@ -4,6 +4,8 @@
 //            barn's rack (always free, so nobody's stuck). It munches.
 //   BRUSH    hold BUBBLE (or E) for 2 s: the scales sparkle and it leans into the brush.
 //   BEDDING  tap the stall's old seagrass bed (its mark), or BUBBLE when it is the nearest job: a fresh green one.
+// At the job point (a little out from the stall's front) the camera swings round to a three-quarter view of its head
+// and flank (js/ch3cam.js), so the munching, the sparkle and the lean show.
 // Each gives +0.25 energy once a rest (a rest: each time it goes into its stall); three ticks by the air bar show what
 // is done. The first time (step 'care'): then Ma Hattie walks it out to corral #1, you put on the saddle and bridle (a
 // short card, two pictures), and the step is 'mend'. Later rests: it walks out to the barn door and waits for you.
@@ -13,6 +15,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { mergeColored } from './util.js';
 import { EXTRA_SVG } from './satchel.js';
+import { camDirector } from './ch3cam.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const damp = (r, dt) => 1 - Math.exp(-r * dt);
@@ -41,7 +44,11 @@ export function createCare(C) {
   const { hooks, hud, audio, fx, ch3, scene } = C;
   const L = C.L || {};
   const barn = L.wetBarn;
-  const TUNE = { REACH: 3.6, BED_REACH: 6.5, JOB: 0.25, BRUSH: 2, FEED_FLY: 0.7, MUNCH: 2.2 };
+  const TUNE = { REACH: 3.6, BED_REACH: 6.5, JOB: 0.25, BRUSH: 2, FEED_FLY: 0.7, MUNCH: 2.2,
+    // at the job point the camera swings to a three-quarter view from the stall front's south side, on its head and
+    // flank (you off to one side of the picture, never between the camera and your stallion)
+    CAM_X: -0.5, CAM_Z: -3.9, CAM_Y: -2.9, CAM_RATE: 3, CAM_OFF: 1.4, CAM_HOLD: 1.2,
+    JP_BACK: 2.2 };   // (the job point: this far out from the stall's front rail, so its head stays clear of you)
   const api = { TUNE, log: [] };
   let now = 0;
   const say = (ev, o = {}) => api.log.push({ ev, t: +now.toFixed(2), ...o });
@@ -53,9 +60,12 @@ export function createCare(C) {
   // where the jobs are done: just outside the stall's front, above its head, in the air pocket's breathing band (a
   // snorkeller's air never ticks while they work); the bed on the stall's floor
   const sx0 = barn.x1 - 3.4, sz = barn.stall.z, fy = barn.y;
-  const JP = new THREE.Vector3(sx0 - 1.5, Math.max(fy + 1.7, (barn.pocket?.y ?? barn.y + 3.5) - 0.8), sz);
+  const JP = new THREE.Vector3(sx0 - TUNE.JP_BACK, Math.max(fy + 1.7, (barn.pocket?.y ?? barn.y + 3.5) - 0.8), sz);
   const BED = new THREE.Vector3(barn.x1 - 1.7, fy + 0.05, sz);
   const RACK = new THREE.Vector3(barn.x0 + 2.7, fy + 2.9, barn.z1 - 0.9);
+  const cam = camDirector(C);
+  const camAt = new THREE.Vector3(sx0 + TUNE.CAM_X, TUNE.CAM_Y, sz + TUNE.CAM_Z), camLook = new THREE.Vector3(), camFrom = new THREE.Vector3(sx0 - 1, TUNE.CAM_Y, sz);
+  let camOn = false, camHold = 0;
 
   // ---------- the beds (old and fresh) and the food, made now (hidden till there is a stallion) ----------
   function bedGeo(cols, seed) {
@@ -210,6 +220,7 @@ export function createCare(C) {
     now = time;
     if (!active) return;
     const r = R(), h = r?.h;
+    stallCam(dt, P, r, h);
     const showBeds = !!(ch3.ranch.stallion);
     if (oldBed.visible && !showBeds) oldBed.visible = false;
     if (!showBeds && newBed.visible) newBed.visible = false;
@@ -252,6 +263,18 @@ export function createCare(C) {
     const e = r.energy;
     h.moodName = e < r.TUNE.WORN ? 'tired' : (gleamT > 0 || brushK > 0.2 || jobs() >= 2 || e >= 0.75) ? 'happy' : 'calm';
   }
+  // the stall camera (js/ch3cam.js): asked for each frame while you are at the job point with your stallion in its stall
+  // (a moment longer as a job finishes); the director eases in and back out to main.js's chase camera
+  function stallCam(dt, P, r, h) {
+    const there = atStall(r) && !r.mounted && !C.parts.story?.open && P.pos.distanceTo(JP) < TUNE.REACH + (camOn ? TUNE.CAM_OFF : 0);
+    if (there) { camOn = true; camHold = TUNE.CAM_HOLD; }
+    else if (camOn && (camHold -= dt) <= 0) camOn = false;
+    if (!camOn || !h) return;
+    // its head and flank, a little toward you (the food flies there, the brush is there)
+    camAt.set(sx0 + TUNE.CAM_X, TUNE.CAM_Y, sz + TUNE.CAM_Z);
+    camLook.set(h.pos.x - 1.0, h.pos.y + 0.5, h.pos.z).lerp(P.pos, 0.25);
+    cam.want(camAt, camLook, 0, TUNE.CAM_RATE, camFrom);
+  }
   let ringOn = false;
   function holdRing(k) {
     if (!btnB) return;
@@ -260,7 +283,7 @@ export function createCare(C) {
     if (on) btnB.style.setProperty('--ch3-hold', k.toFixed(2));
   }
 
-  return Object.assign(api, {
+  Object.assign(api, {
     begin() {
       active = true; newRest();
       // at the stall front the jobs have BUBBLE, not Dusty's TALK (Dusty stands by the stall): while your stallion is in
@@ -276,7 +299,12 @@ export function createCare(C) {
     update, newRest, done, jobs,
     // (for tests)
     feedNow() { feed(C.P); }, brushNow() { brushed(); }, bedNow() { bed(); },
-    get jobPoint() { return JP; }, get bedPoint() { return BED; },
-    get munching() { return munchT > 0 || flyT >= 0; },
+    jobPoint: JP, bedPoint: BED,
   });
+  // (live getters: Object.assign would copy their values once)
+  Object.defineProperties(api, {
+    munching: { get: () => munchT > 0 || flyT >= 0 },
+    camOn: { get: () => camOn },
+  });
+  return api;
 }

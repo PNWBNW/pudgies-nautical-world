@@ -144,3 +144,94 @@ The verifier's eight failures, all fixed in `/home/user/ch3-build/js`. Copies of
 - Gallop 16 m/s (the doc's riding table, marked proposed, says 14). At 14, gallop-spam was no faster than dash-spam swimming (dash 14, cooldown 0.5).
 - First-try tames take longer for less accurate players (median about 40 s for the verifier's bots), the price of mashing not winning.
 - The stallion rides higher at the surface (SURF -0.4) and the ride camera sits off its right shoulder.
+
+## Fix round 2 (verify2)
+
+Six failures from `verify2/`. Copies of the files from before this round are in `fix2/<file>.before.js` (tame, ride, care, ch3cam, stallions, sneak, main; sneak.js was not changed in the end). New tests and shots are in `fix2/`. Logs are in `fix2/logs/<run>/` (`RUN=x PAR=n bash fix2/reg.sh "path [--mobile]" ...`).
+
+### What changed, failure by failure
+
+1. **The stallion went back into its stall after a later rest.** Fixed in `ride.js`.
+   - `leaveStall()` (after "All done!") sets a `restDone` flag.
+   - While the flag is set, the follow/wait logic never sends it into the stall. The flag clears when you hop on, when the test's `place()` runs, at `begin()`, or when you are more than 16 m from the door and out of the barn (`REST_CLEAR`).
+   - The `P.pos.x > barn.x0` clause is gone. It now goes in by itself only at `rideback`, or when its energy is below 0.999.
+   - So `newRest()` is not called again during the same visit, and the jobs stay done.
+   - `verify2/care-energy.js`: 13/0 (it was 12/1). The trace is now toDoor → near → near…, with done [true, true, true].
+2. **No trail and a slow rehome after a slide-off.** Fixed in `stallions.js`.
+   - `rehome()` marks the stallion `rehoming`. While it travels rehomed, the shy/dart override is skipped and it swims at 5.6 m/s (`TRAVEL`; a swimmer cruises at 6.5, so a kid can follow it), easing to 4.5 m/s within 25 m. It keeps an eye on a follower.
+   - When it arrives it grazes for 10 to 15 s, then stays near its new patch for 60 s (`SETTLE`: `pickTarget` uses the patch, within 8 m, and ignores its band-mates), so whoever followed the sand finds it.
+   - Travel after a bolt or a meal (`release(h, true)`) is unchanged, so part 5's herd, rush, careful and creep tests are unaffected.
+   - Results:
+     - `verify2/slide-trail.js` is now 6/3. All 4 runs leave 85 to 180 puffs, and both stay-put cases arrive (0 m and 4 m).
+     - Its two remaining "following" failures come from the test, not the game. `B.swim()` returns without a tick when the bot is already within its radius of the follow point. When the bot keeps up perfectly, the game freezes (stallion 0: 1,800 loop turns, about 5 ticks).
+     - After arrival, the bot keeps charging at 6.5 m/s toward a point 6 m behind a grazing stallion, so it darts. That is part 5's sneak rule working as designed.
+     - The corrected copy, `fix2/slide-trail2.js`, ticks when the bot is already in place, stops chasing once the stallion has arrived, and uses "nearest distance < 15 m (and < 20 m at 60 s)". It passes 9/0, with the nearest distance 0 m in all 4 runs.
+3. **A sticky thumb never tamed.** Fixed in `tame.js`.
+   - If a lean has been held the same way for at least 0.45 s (`STALE`) when a tell begins, that buck doesn't judge it. Once the thumb comes back under `LEAN_MIN` or swings another way, the normal "first clear lean" judging resumes.
+   - A held lean neither wins nor loses a buck. Holding one way forever gives a kick on every buck and slides you off, so it is no exploit.
+   - The 0.45 s threshold is there because ignoring every carried-over lean let mashing win more often (5/20 within 3 tries at GAIN 1.8). Mash flips every 0.3 s, so its leans are never older than that.
+   - `verify2/tame-human.js`:
+     - sticky 20/20 within 3 tries (18 on the first try); it was 0/20.
+     - kid 20/20, slow 20/20, keys 20/20; nothing and wrong never tame.
+   - `verify1/v-tame.js` 9/0: mash 2/20, the limit is 3.
+4. **You couldn't see the stall jobs.** Fixed in `care.js`.
+   - The job point moved out to 2.2 m from the stall's front rail (`JP_BACK`; it was 1.5 m). The stallion's head now reaches toward you, not up under your penguin.
+   - While you are at the job point with your stallion in its stall, care asks `ch3cam` for a three-quarter view from the stall front's south side (`CAM_X -0.5, CAM_Z -3.9, CAM_Y -2.9`, rate 3), aimed at its head and flank with a little of you in the frame. It holds 1.2 s after a job ends or the stallion walks out, then eases back to the chase camera.
+   - Dusty is now fully in the frame, beside you; the hat no longer clips.
+   - Under prefers-reduced-motion it is the same ease, with no field-of-view change.
+   - `care.munching` was a getter copied once by `Object.assign` (it was always false). It and the new `care.camOn` are now live getters. `jobPoint` and `bedPoint` are plain properties, the same objects as before.
+   - `fix2/stallcam.js`: 4/0 on desktop and mobile. Its body sits 0.92 (desktop) and 1.5 (mobile) screen units from your penguin, its snout is clear, and the camera lets go within 2 s of swimming off.
+   - Shots: `fix2/shots/stall-{at,munch,brush}final*.png`, and `care-brushed.png` / `touch-brush-holding.png` re-shot by the verifier's tests.
+5. **Riding was only a little faster than spam-swimming.** Partly fixed in `ride.js`; the rest is not a problem.
+   - `PIP_BACK` 4 → 3 s. This departs from the doc's proposed "one back every 4 s".
+   - Gallop riding over 300 m now takes 21.5 s, against 24.77 s for the best charge-dash spam: 13% faster (it was 6%).
+   - Cruise stays at 9, as in the doc and in the verifier's own pinned checks (`care-energy`: 9 and 8.1; `ride-speed`: "cruise tops at 9").
+   - "Stick riding beats dash-spam swimming" is not a fair bar:
+     - Dash-spam swimming averages about 11.5 m/s. Stick riding could only beat it with a cruise above about 12, which would make the gallop pointless and break the doc's 9 against 6.5.
+     - Riding at 9 is 36% faster than stick swimming and needs no tapping.
+6. **Copy and feel.**
+   - (a) Tame time: GAIN 1.5 → 1.8 (in `tame.js`). A burst now fills its third when a little over half its bucks are ridden in time; it was two in three.
+     - First-try tames: kid median about 35 s (29.9 to 43.5), slow about 34 s, sticky about 37 s.
+     - The 80% bot in `tame-bot.js` gives a median of 29 s (25.4 to 36.0).
+     - Mash stays at 2/20.
+     - Burst size stays at 4 to 6, as the doc says.
+   - (b) The "Surfaced!" toast: a one-line `// ch3:` hunk in `main.js:515`. The once-per-dive surface tip does not fire while the story steers (`ctrl` non-null: taming, riding, the jump). It still fires the first time you surface swimming.
+     - On the reef and the Rime there is no `story.control`, so `ctrl` is always null and the behaviour is byte-identical.
+     - The game logic doesn't change. `vfy/title`, `vfy/unlock`, `t4`, `ch2/*` and `replay` all pass.
+   - (c) The rider hid the head at the surface: `ride.js` now has camera values for the top only (`CAM_TOP_BACK 3.6, CAM_TOP_SIDE 5.4, CAM_TOP_UP 2.4, CAM_TOP_LOOK 4, CAM_TOP_LOOK_Y -0.2`). The view comes more round its side, and the head, eye and bridle show beside the rider. Underwater values are unchanged.
+     - `ch3cam` now eases back to main's camera at 3/s at most (`EASE_OUT`). Without the cap, hop-off from the wider top view moved 0.91 m in one frame. `v-ride`'s camera check reads 0.77 m and 3.4° a frame (the limit is 0.9 m and 12°).
+     - `fix2/ridecam.js`: 4/0 on desktop and mobile. Shots: `fix2/shots/ridecam-*final*.png`.
+
+### Results (all with GAME_ROOT=/home/user/ch3-build)
+
+- **Regressions the task named:**
+  - `t4 --mobile` passes alone (first run under PAR=3: "the ending screen closed by itself", a load flake).
+  - `vfy/title`, `vfy/unlock`, `STRICT=1 ch2/full --mobile`, `ch2/resume` and `ch2merge/replay` pass.
+  - `vfy/perf-reef` (worst 515,875 tris / 219 calls) and `vfy/perf-rime` (440,903 / 172) pass, p95 16.7 ms.
+  - ch3b part2 and part3 pass: `p2/{unlock,swim,swim --mobile,bytes,edge,spike}`, `opening` (both), `relics` (both), `replay3`, `hat`, `titlefit`, and `perf-waterville` (part2 and part3b).
+  - `ch3b/part1/art3/stills-perf --mobile` passes.
+- **Part 6's own tests:**
+  - smoke, care-test, flow (both), calm, input-real and perf6 pass. perf6's worst is 246,059 tris / 115 calls; programs 92 → 92.
+  - `verify2/perf.js` passes (229,787 / 102).
+  - `verify1/v-cam`, `v-stall`, `v-e2e`, `v-barnair` and `v-save` pass.
+  - `verify2/keys` and `saves` pass.
+  - Part 5's herd, rush, careful, creep, smoke, drop and stick pass, as do `p5/edge` and `p5/careful-v`.
+- **Known failures, pinned to the doc's or older numbers:**
+  - `ride-test` 17/2, `energy` 8/2 and `v-ride` 15/2: gallop 14 against 16 (from fix round 1), and a pip back in 4 s against 3 s (this round).
+  - `tame-bot` 13/1: one first-try tame took 35.97 s against its 25 to 35 s check.
+  - `ride-speed` 7/2:
+    - "stick beats dash-spam" (point 5 above).
+    - "worn out (0.1) hops you off". The test sets energy to 0.1 and mounts. The worn-out hop-off fires once a dive, and the walk-home ride after it is allowed by design. Not this round's.
+    - The run is flaky: in some runs swim-tap's dash locks onto a fish and dives (minY -3.7 / -6.6), which sets the sticky air warning for every later trial. With the old main.js it fails the same way, and two more runs were clean.
+- **Not in the list, flagged:**
+  - `tame-human`'s "camera fixed while it bucks (<= 3°)" reads 3.6 to 3.9° of pitch and 0.21 m. In the verifier's run it was 8.6° and 1.49 m. The heading check (yaw <= 2°) passes.
+  - `touch-real --mobile`'s "left thumb up: it goes at 9 m/s" reads 7.45. It was the same in the verifier's run: a wall-time sample at about 7 fps in mobile emulation.
+  - `e2e-snorkel` at its default SEED=3 slides off. The bot's own LCG makes it lean the wrong way on its first three bucks whatever the build, so the slide-off is correct. SEED 2, 4, 5, 6 and 7 all tame and pass 7/0.
+
+### Deviations to flag
+
+- Pips come back every 3 s (the doc proposes 4).
+- The stall job point is 2.2 m out from the rail, and the stall jobs have their own camera.
+- The rider's camera at the surface sits further round to the side.
+- A lean held for 0.45 s or more from before a tell is not judged until it moves.
+- `main.js` has one more small `// ch3:` hunk: no surface tip while the story steers.

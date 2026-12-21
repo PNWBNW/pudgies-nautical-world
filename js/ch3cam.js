@@ -13,6 +13,7 @@ import { floorY } from './world.js';
 
 const damp = (r, dt) => 1 - Math.exp(-r * dt);
 const smooth = (k) => k * k * (3 - 2 * k);
+const EASE_OUT = 3;   // /s at most, easing back to main.js's camera
 
 export function camDirector(C) {
   if (C.cam) return C.cam;
@@ -66,8 +67,9 @@ export function camDirector(C) {
       clear(anchor, pos);
     } else {
       // easing out: drift back toward main.js's own view, so being asked again soon after starts near it, not where it was
-      pos.lerp(mainPos, damp(rate, dt));
-      look.lerp(v.set(0, 0, -10).applyQuaternion(mainQ).add(mainPos), damp(rate * 1.4, dt));
+      // (no faster than EASE_OUT: the ride's camera sits well off to the side at the top, and hopping off moves you too)
+      pos.lerp(mainPos, damp(Math.min(rate, EASE_OUT), dt));
+      look.lerp(v.set(0, 0, -10).applyQuaternion(mainQ).add(mainPos), damp(Math.min(rate, EASE_OUT) * 1.4, dt));
     }
     const s = smooth(k);
     m4.lookAt(pos, look, camera.up);

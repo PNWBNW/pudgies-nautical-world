@@ -73,7 +73,7 @@ export function createStallions(C) {
       s, group: g, pos: g.position, yaw: 0, pitch: 0, roll: 0, coat, tack: !!opts.saddled, visible: false, kind,
       mood: { fear: 0, crest: 0, tail: 0, lean: 0, chew: 0, tired: 0 },
       speed: 0, turn: 0, spooked: false, eating: false, alert: 0, look: null, moodName: 'calm',
-      vel: new THREE.Vector3(), home: -1, owner: null, wild: kind === 'wild', far: true, state: 'wander', t: 0, tgt: new THREE.Vector3(), seen: 0, settle: 0,
+      vel: new THREE.Vector3(), home: -1, owner: null, wild: kind === 'wild', far: true, state: 'wander', t: 0, tgt: new THREE.Vector3(), seen: 0, settle: 0, rehoming: false,
     };
     all.push(h);
     return h;
@@ -151,7 +151,7 @@ export function createStallions(C) {
     let want = TUNE.WANDER, eat = false, spook = false, alert = 0, look = null, mood = 'calm';
     // shy: eased away from a penguin (darting from a fast one), then back to grazing. Not while it travels to a new band
     // (after a slide-off): it keeps on its way, so the stirred sand leads somewhere, even with you right behind it
-    const going = h.state === 'travel';
+    const going = h.state === 'travel' && h.rehoming;
     if (!going && fast && d < TUNE.DART_R && h.state !== 'dart') { h.state = 'dart'; h.t = 1.4; C.audio?.squidJet?.(0.4); }
     else if (!going && h.state !== 'dart' && (d < TUNE.SHY_R || (fast && d < TUNE.SHY_FAST_R))) { h.state = 'shy'; h.t = 2.5; }
     if (h.state === 'dart' || h.state === 'shy') {
@@ -167,10 +167,14 @@ export function createStallions(C) {
       if (h.t <= 0) { h.state = 'wander'; pickTarget(h); h.t = 3 + C.rand() * 5; }
     } else if (h.state === 'travel') {   // (rehomed: on its way to another band; a swimmer, at 6.5 m/s, keeps up)
       const left = Math.hypot(h.pos.x - h.tgt.x, h.pos.z - h.tgt.z);
-      want = left > 25 ? TUNE.TRAVEL : 4.5;
-      look = d < 12 ? P.pos : null; alert = d < 12 ? 0.3 : 0;
-      // there: it settles to graze a good while at its new patch, so whoever followed the sand finds it
-      if (left < 3) { h.settle = TUNE.SETTLE; h.state = 'graze'; h.t = 10 + C.rand() * 5; h.tgt.y = floorY(h.pos.x, h.pos.z) + 1.25; }
+      want = h.rehoming && left > 25 ? TUNE.TRAVEL : 4.5;
+      if (h.rehoming && d < 12) { look = P.pos; alert = 0.3; }   // (it keeps an eye on whoever follows)
+      // there. Rehomed (after a slide-off): it settles to graze a good while at its new patch, so whoever followed the
+      // sand finds it; home again after a bolt or a meal: it wanders, as before
+      if (left < 3) {
+        if (h.rehoming) { h.rehoming = false; h.settle = TUNE.SETTLE; h.state = 'graze'; h.t = 10 + C.rand() * 5; h.tgt.y = floorY(h.pos.x, h.pos.z) + 1.25; }
+        else { h.state = 'wander'; pickTarget(h); }
+      }
       if (C.rand() < dt * 4) C.fx?.puff?.(v2.set(h.pos.x, floorY(h.pos.x, h.pos.z) + 0.2, h.pos.z), 2, 0.6);   // a trail of stirred sand shows the way it went
     } else {   // wander: drift to a spot, now and then graze there a while
       if (Math.hypot(h.pos.x - h.tgt.x, h.pos.z - h.tgt.z) < 1.5 || h.t < -12) {
@@ -221,7 +225,7 @@ export function createStallions(C) {
     if (home === undefined || home === h.home) { let best = -1, bd = Infinity; homes.forEach((hm, i) => { if (i === h.home) return; const dd = Math.hypot(hm.x - h.pos.x, hm.z - h.pos.z); if (dd < bd) { bd = dd; best = i; } }); home = best; }
     if (h.home >= 0) homes[h.home].n--;
     h.home = home; homes[home].n++;
-    h.owner = null; h.state = 'travel'; h.spooked = false; h.eating = false;
+    h.owner = null; h.state = 'travel'; h.rehoming = true; h.spooked = false; h.eating = false;
     const hm = homes[home];
     h.tgt.set(hm.x, midY(hm.x, hm.z, 0.5), hm.z);
   }
@@ -232,8 +236,8 @@ export function createStallions(C) {
     label: (coat) => COAT_LABEL[coat] || coat,
     make, free, rehome, reroll, steer, keepOut, midY,
     get seed() { return seedN; },
-    claim(h, who) { h.owner = who; h.state = 'claimed'; },
-    release(h, home = true) { h.owner = null; h.look = null; h.eating = false; h.spooked = false; h.alert = 0; h.mood.fear = 0; h.moodName = 'calm'; if (home) { h.state = 'travel'; const hm = homes[h.home]; if (hm) h.tgt.set(hm.x, midY(hm.x, hm.z, 0.5), hm.z); } else h.state = 'wander'; },
+    claim(h, who) { h.owner = who; h.state = 'claimed'; h.rehoming = false; },
+    release(h, home = true) { h.rehoming = false; h.owner = null; h.look = null; h.eating = false; h.spooked = false; h.alert = 0; h.mood.fear = 0; h.moodName = 'calm'; if (home) { h.state = 'travel'; const hm = homes[h.home]; if (hm) h.tgt.set(hm.x, midY(hm.x, hm.z, 0.5), hm.z); } else h.state = 'wander'; },
     begin() { for (const h of wild) h.visible = true; },
     end() { for (const h of all) h.group.visible = false; },
     update(dt, P, time, camera) {

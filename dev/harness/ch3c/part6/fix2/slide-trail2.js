@@ -1,3 +1,7 @@
+// fix2 copy of verify2/slide-trail.js: (1) the follower ticks when it is already at its follow point (B.swim returns
+// without a tick inside its radius, which froze the game in the original), (2) it stops chasing once the stallion has
+// arrived (a child slows to creep and drop grapes; rushing a grazing one spooks it, as part 5 means), (3) "reaches
+// its new patch" is the nearest it came (and still within 20 m at 60 s).
 // verify2: after a slide-off, "the stallion swims to another patch (a trail of stirred sand shows where)" and the toast
 // says "Follow the stirred sand". Does it get there, and is there a trail to follow? The penguin stays where it fell
 // (a child reading the toast), or follows it.
@@ -17,7 +21,7 @@ module.exports = async (page, h) => {
       let puffs = 0; const puff0 = C.fx.puff; C.fx.puff = (...a) => { puffs++; return puff0?.(...a); };
       const states = {}; const trace = []; let minD = 1e9;
       for (let i = 0; i < 60 * 30; i++) {
-        if (follow) { const tx = w.pos.x - 6 * Math.sin(w.yaw), tz = w.pos.z - 6 * Math.cos(w.yaw); if (B.swim(new B.V(tx, -1.5, tz), 0.6, 1, 1 / 30, 0.3) === 0) B.tick(); } else B.tick(); minD = Math.min(minD, Math.hypot(w.pos.x - hm.x, w.pos.z - hm.z));
+        if (follow && w.state === 'travel') { const tx = w.pos.x - 6 * Math.sin(w.yaw), tz = w.pos.z - 6 * Math.cos(w.yaw); if (B.swim(new B.V(tx, -1.5, tz), 0.6, 1, 1 / 30, 0.3) === 0) B.tick(); } else B.tick(); minD = Math.min(minD, Math.hypot(w.pos.x - hm.x, w.pos.z - hm.z));
         states[w.state] = (states[w.state] || 0) + 1;
         if (i % 150 === 0) trace.push([i / 30, w.state, Math.round(Math.hypot(w.pos.x - hm.x, w.pos.z - hm.z))]);
       }
