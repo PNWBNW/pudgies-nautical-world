@@ -4,7 +4,8 @@
 // tail curl left or right, the tail coils for a breach, the snout tips down for a dive), 0.6 s, and the rider leans
 // against it: right thumb (or the left), A/D/W/S, the arrow keys. A lean in time keeps the needle on the calm arc over
 // the rider central; late or wrong kicks it out; doing nothing lets it drift. At an edge for 0.5 s you slide off.
-// Every burst ridden out fills a third of the trust ring; three = tamed (about 25 to 35 s). Between bursts there is a
+// The first clear lean in each buck's window is judged; leans in time fill trust, so a burst ridden out calmly fills a
+// third of the ring; three = tamed (about 25 to 35 s for a steady rider). Between bursts there is a
 // 3 s breather: BUBBLE reads FEED, and a grape from your flipper adds 10% trust.
 //   Gentle first stallion (it is everyone's first: one per player): 0.6 s windows, mostly twists, never the same buck
 //   twice running. Bucking stays in the top 3 m with the rider's head out; a dive buck is under for less than 2 s.
@@ -24,9 +25,8 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 // names to choose from (the design's "Sunpatch", "Pickle", "Marble" and similar; nothing typed, so nothing typed is kept)
 export const NAMES = ['Sunpatch', 'Pickle', 'Marble', 'Biscuit', 'Pebble', 'Clover', 'Dumpling', 'Sprout', 'Puddle', 'Noodle', 'Button', 'Jellybean', 'Maple', 'Barnacle', 'Breezy', 'Scallop', 'Taffy', 'Bubbles'];
-// which way to lean against each buck (x: right +, y: forward +), and which way a missed one throws you on the needle
+// which way to lean against each buck (x: right +, y: forward +)
 const LEAN = { left: [1, 0], right: [-1, 0], breach: [0, 1], dive: [0, -1] };
-const FALL = { left: -1, right: 1 };
 
 const CSS = `
 #ch3-tame { position: absolute; left: 0; top: 0; width: 112px; height: 84px; margin: 0; pointer-events: none; will-change: transform; transition: opacity 0.3s; }
@@ -61,15 +61,20 @@ export function createTame(C) {
     BREATHER: 3,        // seconds between bursts (BUBBLE reads FEED)
     PRE: 0.4, POST: 0.25,   // the lean counts from PRE s before the strike to POST s into it
     LEAN_MIN: 0.45,     // a lean is a push this far (0..1) along its way, and more than across it
-    PULL: 0.65,         // a lean in time takes this share of the needle back toward the middle
-    KICK: 0.36,         // no lean in time: the needle is kicked out this far
-    WRONG: 0.4,         // the wrong lean: this far
-    DRIFT: 0.07,        // per second the needle drifts out on its own
+    PULL: 0.8,          // a lean in time takes this share of the needle back toward the middle
+    KICK: 0.1,          // no lean in time: the needle is kicked further out (the way it already leans) this far
+    WRONG: 0.28,        // the wrong lean: this far (the first lean in the window is the one judged: no fishing for it)
+    SOFT: 0.3,          // kicks soften by this share as trust fills (the bursts get gentler)
+    GAIN: 1.5,          // each lean in time adds GAIN / (3 x bucks in the burst) trust, up to the burst's third: a burst
+                        //   ridden out calmly (two in three in time) fills its third; there is no top-up at its end
+    DRIFT: 0.05,        // per second the needle drifts out on its own
     EDGE: 0.98, EDGE_T: 0.5,   // at the edge this long: you slide off
     OFF_BALANCE: 0.4,   // the needle starts this far out after a jump mid-glance
     FEED: 0.1,          // trust a grape adds in a breather
     TWISTS: 0.75,       // the share of twists among the bucks (the rest: breach and dive)
-    SURF: -1.5,         // the stallion's middle while it bucks (its rider's head out of the water)
+    SURF: -0.55,        // the stallion's middle while it bucks (its head, crest and rider out of the water, so each tell shows)
+    CAM_BACK: 4.8, CAM_SIDE: 2.4, CAM_UP: 4.4,   // the fixed camera: behind its right shoulder, a little above (its head and
+                        //   tail show past the rider: the tells are on them)
     DIVE_DROP: 1.3,     // metres a dive buck takes it down
     NUZZLE: 1.3,        // seconds of the nuzzle before the names
   };
@@ -107,12 +112,12 @@ export function createTame(C) {
   }
   function newBurst() {
     T.burstN = TUNE.BURST[0] + Math.floor(C.rand() * (TUNE.BURST[1] - TUNE.BURST[0] + 1));
-    T.burstI = 0; T.burstBase = T.trust;
+    T.burstI = 0; T.burstBase = T.trust; T.goods = 0;
     nextBuck();
   }
   function nextBuck() {
     T.buck = pickBuck(); lastBuck = T.buck;
-    T.state = 'tell'; T.t = 0; T.good = false; T.wrong = false; T.judged = false;
+    T.state = 'tell'; T.t = 0; T.good = false; T.wrong = false; T.judged = false; T.verdict = 0;
     T.h.s.setTell(T.buck); T.h.tell = T.buck;
     say('tell', { buck: T.buck });
   }
@@ -122,7 +127,7 @@ export function createTame(C) {
     if (!h) return false;
     const P = C.P;
     const tr = clamp(+ch3.s.trust || 0, 0, 0.99);
-    T = { h, state: 'rise', t: 0, trust: tr, needle: opts.offBalance ? (C.rand() < 0.5 ? -1 : 1) * TUNE.OFF_BALANCE : 0, edgeT: 0, buck: null, yaw0: h.yaw, pyaw: P.yaw,
+    T = { h, state: 'rise', t: 0, trust: tr, needle: opts.offBalance ? (C.rand() < 0.5 ? -1 : 1) * TUNE.OFF_BALANCE : 0, edgeT: 0, buck: null, yaw0: h.yaw, yawS: h.yaw, pyaw: P.yaw,
       burstN: 0, burstI: 0, burstBase: tr, bursts: 0, startAt: now, good: false, wrong: false, judged: false, offBalance: !!opts.offBalance, y0: h.pos.y, x0: h.pos.x, z0: h.pos.z, swayY: 0, fed: 0, maxUnder: 0, underT: 0 };
     lastBuck = null; fedNow = false;
     api.tries++;
@@ -132,12 +137,13 @@ export function createTame(C) {
     const fy = floorY(h.pos.x, h.pos.z);
     T.ySurf = Math.max(TUNE.SURF, fy + 1.15);
     base.set(h.pos.x, T.ySurf, h.pos.z);
-    // the camera: fixed behind and above, looking at the rider (your heading stays as it is)
+    // it wheels round to the way you were going as it rises (so the camera, behind you, is behind it: left is left)
     const yaw = P.yaw;
-    camAt.set(base.x - Math.sin(yaw) * 7.2, 1.7, base.z - Math.cos(yaw) * 7.2);
-    camLook.set(base.x + Math.sin(yaw) * 1.2, base.y + 1.6, base.z + Math.cos(yaw) * 1.2);
+    // the camera: fixed behind its right shoulder and a little above, looking at its neck (your heading stays as it is)
+    camAt.set(base.x - Math.sin(yaw) * TUNE.CAM_BACK - Math.cos(yaw) * TUNE.CAM_SIDE, T.ySurf + 1 + TUNE.CAM_UP, base.z - Math.cos(yaw) * TUNE.CAM_BACK + Math.sin(yaw) * TUNE.CAM_SIDE);
+    camLook.set(base.x + Math.sin(yaw) * 1.8, base.y + 0.7, base.z + Math.cos(yaw) * 1.8);
     // Dusty's word, before the first try (once ever)
-    C.tip?.('tip-tame', '"It ain\'t mad at you, it\'s scared of you." <small>Lean against each buck. Watch its head and tail.</small>');
+    C.tip?.('tip-tame', '"It ain\'t mad at you, it\'s scared of you. Ride it out soft, and give it a grape when it settles." <small>Lean against each buck. Watch its head and tail.</small>');
     arcEl.classList.remove('hidden', 'edge');
     say('start', { trust: +tr.toFixed(3), offBalance: !!opts.offBalance });
     whinny();
@@ -183,8 +189,10 @@ export function createTame(C) {
         const u = clamp(T.t / TUNE.RISE, 0, 1), s = u * u * (3 - 2 * u);
         h.pos.y = T.y0 + (T.ySurf - T.y0) * s;
         h.pos.x = T.x0; h.pos.z = T.z0;
+        T.yaw0 = T.yawS + angDiff(T.pyaw, T.yawS) * s;   // (wheeling round to your heading)
+        yawOff = 0;
         spd = 0.3;
-        if (T.t >= TUNE.RISE) newBurst();
+        if (T.t >= TUNE.RISE) { T.yaw0 = T.pyaw; newBurst(); }
         break;
       }
       case 'tell': {
@@ -212,10 +220,9 @@ export function createTame(C) {
         if (T.t >= TUNE.GAP) {
           T.burstI++;
           if (T.trust >= 0.999) { tamed(); break; }
-          if (T.burstI >= T.burstN) {   // a burst ridden out: a third of the trust ring
+          if (T.burstI >= T.burstN) {   // a burst ridden out: its leans in time have filled up to a third of the ring
             T.bursts++;
-            T.trust = Math.min(1, Math.max(T.trust, T.burstBase + 1 / 3));
-            chime(T.bursts); say('burst', { trust: +T.trust.toFixed(3) });
+            chime(T.bursts); say('burst', { trust: +T.trust.toFixed(3), goods: T.goods, of: T.burstN });
             if (T.trust >= 0.999) { tamed(); break; }
             T.state = 'breather'; T.t = 0; fedNow = false; h.moodName = 'calm';
           } else nextBuck();
@@ -240,7 +247,7 @@ export function createTame(C) {
     if (T.state === 'tell' || T.state === 'strike' || T.state === 'gap') {
       const sg = T.needle === 0 ? (C.rand() < 0.5 ? -1 : 1) : Math.sign(T.needle);
       T.needle = clamp(T.needle + sg * TUNE.DRIFT * dt, -1, 1);
-    } else T.needle *= 1 - Math.min(1, dt * 1.5);   // (a breather: you settle)
+    } else if (T.state !== 'breather' || T.goods > 0) T.needle *= 1 - Math.min(1, dt * 1.5);   // (a breather: you settle, if you rode any of it)
     if (Math.abs(T.needle) >= TUNE.EDGE) { T.edgeT += dt; if (T.edgeT >= TUNE.EDGE_T) { slideOff(P); return; } } else T.edgeT = 0;
     // the stallion: where its middle is, and its body
     h.pos.x += (T.x0 - h.pos.x) * Math.min(1, dt * 3); h.pos.z += (T.z0 - h.pos.z) * Math.min(1, dt * 3);
@@ -254,23 +261,24 @@ export function createTame(C) {
     // how long the rider's head is under (a dive buck): never long enough to worry the air
     if (P.pos.y < -1) { T.underT += dt; T.maxUnder = Math.max(T.maxUnder, T.underT); } else T.underT = 0;
   }
-  // the lean against this buck: in its window (PRE before the strike to POST into it)
+  // the lean against this buck: in its window (PRE before the strike to POST into it). The FIRST clear lean in the
+  // window is the one that counts, so leaning every which way never finds the right one by luck.
   function judge(P) {
     if (T.judged) return;
     const at = T.state === 'tell' ? T.t - TUNE.TELL : T.t;   // (seconds from the strike)
-    if (at >= -TUNE.PRE) {
-      const l = leaning(T.buck);
-      if (l > 0) T.good = true; else if (l < 0) T.wrong = true;
-    }
-    if (T.state === 'strike' && (T.good || at >= TUNE.POST)) {
+    if (at >= -TUNE.PRE && !T.verdict) T.verdict = leaning(T.buck);
+    T.good = T.verdict > 0; T.wrong = T.verdict < 0;
+    if (T.state === 'strike' && (T.verdict || at >= TUNE.POST)) {
       T.judged = true;
       if (T.good) {
         T.needle *= 1 - TUNE.PULL;
-        T.trust = Math.min(T.burstBase + 1 / 3, T.trust + 1 / (3 * T.burstN));
+        T.goods++;
+        T.trust = Math.min(1, T.burstBase + 1 / 3, T.trust + TUNE.GAIN / (3 * T.burstN));
         audio.stare?.();
       } else {
-        const side = FALL[T.buck] ?? (T.needle === 0 ? (C.rand() < 0.5 ? -1 : 1) : Math.sign(T.needle));
-        T.needle = clamp(T.needle + side * (T.wrong ? TUNE.WRONG : TUNE.KICK), -1, 1);
+        // thrown further the way you already lean (either way from the middle), a little less as trust fills
+        const side = Math.abs(T.needle) < 0.02 ? (C.rand() < 0.5 ? -1 : 1) : Math.sign(T.needle);
+        T.needle = clamp(T.needle + side * (T.wrong ? TUNE.WRONG : TUNE.KICK) * (1 - TUNE.SOFT * T.trust), -1, 1);
       }
       say('judge', { buck: T.buck, good: T.good, wrong: !T.good && T.wrong, needle: +T.needle.toFixed(2), trust: +T.trust.toFixed(3) });
     }
@@ -329,7 +337,7 @@ export function createTame(C) {
     for (let i = 0; i < 3; i++) names.push(pool.splice(Math.floor(C.rand() * pool.length), 1)[0]);
     T.names = names;
     const label = C.parts.stallion?.label?.(T.h.coat) || T.h.coat;
-    const html = `<span class="ch3-p">It trusts you now. What will you call your ${label.replace(/[&<>]/g, '')} tide stallion?</span>`
+    const html = `<span class="ch3-p">It trusts you now. What will you call your ${label.toLowerCase().replace(/[&<>]/g, '')} tide stallion?</span>`
       + `<span id="ch3-name-pick">${names.map((n, i) => `<button type="button" data-name="${n}" data-i="${i + 1}">${n}</button>`).join('')}</span>`;
     C.card('Tamed!', html);
     say('names', { names });
@@ -368,7 +376,7 @@ export function createTame(C) {
 
   // ---------- after main.js has placed everything: the rider in the seat, the arc over the rider, the camera ----------
   const pv = new THREE.Vector3();
-  let shownNeedle = -99, shownTrust = -1;
+  let shownNeedle = -99, shownTrust = -1, arcSide = 1;
   function update(dt, P, time, camera) {
     now = time;
     if (!active || !T) { if (!C.parts.ride) cam.tick(dt, camera); return; }
@@ -377,22 +385,34 @@ export function createTame(C) {
       h.group.updateMatrixWorld(true);
       h.s.seatAnchor.getWorldPosition(seat); h.s.seatAnchor.getWorldQuaternion(seatQ);
       // the rider leans with your thumb (sideways in the pose itself; forward and back a little at the hips)
-      qx.setFromAxisAngle(AX, clamp(leanV.y, -1, 1) * 0.1);
+      // (and keeps itself fairly upright as the stallion rears or dips: on a breach it doesn't lie back off it)
+      qx.setFromAxisAngle(AX, clamp(leanV.y, -1, 1) * 0.1 - clamp(h.pitch, -0.8, 0.8) * 0.55);
       pg.root.quaternion.copy(seatQ).multiply(qx).multiply(rx);
       pg.root.position.copy(seat).add(v1.set(0, RIDE_SEAT, -0.03).applyQuaternion(seatQ));
       pg.root.updateMatrixWorld(true);
     }
     // the camera: fixed behind and above (it eases only as the stallion rises), looking at the rider
-    camLook.y += ((h.pos.y + 1.4) - camLook.y) * Math.min(1, dt * 2);
+    camLook.y += ((h.pos.y + 0.7) - camLook.y) * Math.min(1, dt * 2);
     cam.want(camAt, camLook, 0, 3, pv.copy(h.pos).setY(h.pos.y + 1));
+    showArc();
     if (!C.parts.ride) cam.tick(dt, camera);
-    // the arc over the rider
-    if (camera && pg) {
-      pv.copy(pg.root.position).setY(pg.root.position.y + 1.3).project(camera);
-      const W = window.innerWidth, H = window.innerHeight;
-      const x = clamp((pv.x * 0.5 + 0.5) * W - 56, 6, W - 118), y = clamp((-pv.y * 0.5 + 0.5) * H - 84, 6, H - 90);
+  }
+  // the arc beside the rider, on the side away from the stallion's head (never over the head: its tells are there). Placed
+  // once the camera is where it will draw from (the shared camera's after-tick: the ride part ticks it after this update).
+  cam.after((camera) => {
+    if (!active || !T) return;
+    const h = T.h, pg = hooks.penguin;
+    if (pg) {
+      pv.copy(pg.root.position).setY(pg.root.position.y + 0.8).project(camera);
+      h.s.mouthAnchor.getWorldPosition(v2).project(camera);
+      const W = window.innerWidth, H = window.innerHeight, rx = (pv.x * 0.5 + 0.5) * W, ry = (-pv.y * 0.5 + 0.5) * H;
+      const hx = (v2.x * 0.5 + 0.5) * W, side = rx >= hx ? 1 : -1;
+      if (side !== arcSide && Math.abs(rx - hx) > 24) arcSide = side;   // (a little stickiness: it doesn't flick across)
+      const x = clamp(rx + arcSide * 96 - 56, 6, W - 118), y = clamp(ry - 64, 6, H - 90);
       arcEl.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
     }
+  });
+  function showArc() {
     const nd = Math.round(T.needle * 60);
     if (nd !== shownNeedle) { shownNeedle = nd; needleEl.style.transform = `rotate(${nd}deg)`; arcEl.classList.toggle('edge', Math.abs(T.needle) > 0.75); }
     const tr = Math.round(T.trust * 100);

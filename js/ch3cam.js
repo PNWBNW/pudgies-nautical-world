@@ -3,10 +3,11 @@
 // part that wants it makes it (C.cam). main.js places its own chase camera every frame before the story's update runs;
 // this eases from that view to the one asked for, holds it there smoothly, and eases back to main.js's when nobody asks
 // (so getting on and off never jumps). No shake, ever; under prefers-reduced-motion no field-of-view kick either.
-//   camDirector(C) -> { want(target, look, fovAdd, rate), tick(dt, camera), k, on }
+//   camDirector(C) -> { want(target, look, fovAdd, rate), tick(dt, camera), after(fn), k, on }
 //   want(): this frame, the camera should head for `target` looking at `look` (Vector3s, copied), with `fovAdd` degrees more
 //   field of view, following at `rate` (/s). tick(): once a frame, after every part has asked (js/ride.js calls it; a
-//   taming part with no riding part calls it itself).
+//   taming part with no riding part calls it itself). after(fn): fn(camera) runs at the end of every tick, once the camera
+//   is where it will be drawn from (js/tame.js places its calm arc there).
 import * as THREE from '../vendor/three.module.min.js';
 import { floorY } from './world.js';
 
@@ -20,6 +21,7 @@ export function camDirector(C) {
   const mainPos = new THREE.Vector3(), mainQ = new THREE.Quaternion(), q = new THREE.Quaternion(), m4 = new THREE.Matrix4(), v = new THREE.Vector3();
   const anchor = new THREE.Vector3();
   let asked = false, k = 0, fovAdd = 0, fovNow = 0, rate = 4, started = false;
+  const afters = [];
   // a place the camera may sit: not in rock, not under the floor (pulled in toward `from` until it is)
   function clear(from, to) {
     for (let i = 0; i < 8; i++) {
@@ -35,37 +37,50 @@ export function camDirector(C) {
       asked = true; wantPos.copy(target); wantLook.copy(lookAt); fovAdd = C.calm?.() ? 0 : fov; rate = r;
       anchor.copy(from || lookAt);
     },
+    after(fn) { afters.push(fn); },
     tick(dt, camera) {
-      if (!camera) { asked = false; return; }
-      const goal = asked ? 1 : 0;
-      asked = false;
-      if (goal === 0 && k <= 0.001) { k = 0; started = false; fovNow = 0; return; }
-      // main.js's view this frame (it has just placed it)
-      mainPos.copy(camera.position); mainQ.copy(camera.quaternion);
-      if (!started) {   // (from where main.js's camera is: the ease starts there)
-        started = true; pos.copy(camera.position);
-        look.copy(camera.position).add(v.set(0, 0, -10).applyQuaternion(camera.quaternion));
-      }
-      k += (goal - k) * damp(goal ? 2.6 : 2.2, dt);
-      if (goal && k > 0.999) k = 1;
-      if (!goal && k < 0.002) k = 0;
+      tick0(dt, camera);
+      if (camera) for (let i = 0; i < afters.length; i++) afters[i](camera);
+    },
+  };
+  function tick0(dt, camera) {
+    if (!camera) { asked = false; return; }
+    const goal = asked ? 1 : 0;
+    asked = false;
+    if (goal === 0 && k <= 0.001) { k = 0; started = false; fovNow = 0; return; }
+    // main.js's view this frame (it has just placed it)
+    mainPos.copy(camera.position); mainQ.copy(camera.quaternion);
+    if (!started) {   // (from where main.js's camera is: the ease starts there)
+      started = true; pos.copy(camera.position);
+      look.copy(camera.position).add(v.set(0, 0, -10).applyQuaternion(camera.quaternion));
+    }
+    k += (goal - k) * damp(goal ? 2.6 : 2.2, dt);
+    if (goal && k > 0.999) k = 1;
+    if (!goal && k < 0.002) k = 0;
+    if (goal) {
+      // (asked again while still easing out from far off, after a jump of the test's or the story's: start from main.js's view)
+      if (pos.distanceToSquared(mainPos) > 900) { pos.copy(mainPos); look.copy(mainPos).add(v.set(0, 0, -10).applyQuaternion(mainQ)); }
       clear(anchor, wantPos);
       pos.lerp(wantPos, damp(rate, dt));
       look.lerp(wantLook, damp(rate * 1.4, dt));
       clear(anchor, pos);
-      const s = smooth(k);
-      m4.lookAt(pos, look, camera.up);
-      q.setFromRotationMatrix(m4);
-      camera.position.lerpVectors(mainPos, pos, s);
-      camera.quaternion.copy(mainQ).slerp(q, s);
-      // the field of view: main.js's own base, plus the ride's (set outright, so main.js's ease toward its own never stacks)
-      fovNow += (fovAdd * (goal ? 1 : 0) - fovNow) * damp(3, dt);
-      const base = camera.aspect < 1 ? 78 : 62, f = camera.fov + (base + fovNow - camera.fov) * s;
-      if (Math.abs(f - camera.fov) > 0.01) { camera.fov = f; camera.updateProjectionMatrix(); }
-      camera.updateMatrixWorld();
-      if (k === 0) { started = false; fovNow = 0; }
-    },
-  };
+    } else {
+      // easing out: drift back toward main.js's own view, so being asked again soon after starts near it, not where it was
+      pos.lerp(mainPos, damp(rate, dt));
+      look.lerp(v.set(0, 0, -10).applyQuaternion(mainQ).add(mainPos), damp(rate * 1.4, dt));
+    }
+    const s = smooth(k);
+    m4.lookAt(pos, look, camera.up);
+    q.setFromRotationMatrix(m4);
+    camera.position.lerpVectors(mainPos, pos, s);
+    camera.quaternion.copy(mainQ).slerp(q, s);
+    // the field of view: main.js's own base, plus the ride's (set outright, so main.js's ease toward its own never stacks)
+    fovNow += (fovAdd * (goal ? 1 : 0) - fovNow) * damp(3, dt);
+    const base = camera.aspect < 1 ? 78 : 62, f = camera.fov + (base + fovNow - camera.fov) * s;
+    if (Math.abs(f - camera.fov) > 0.01) { camera.fov = f; camera.updateProjectionMatrix(); }
+    camera.updateMatrixWorld();
+    if (k === 0) { started = false; fovNow = 0; }
+  }
   C.cam = api;
   return api;
 }

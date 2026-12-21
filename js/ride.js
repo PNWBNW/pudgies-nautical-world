@@ -25,6 +25,7 @@ const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const damp = (r, dt) => 1 - Math.exp(-r * dt);
 const STEPS = ['arrive', 'grapes', 'catch', 'tame', 'rideback', 'care', 'mend', 'derby', 'done'];
 const at = (s) => STEPS.indexOf(s);
+const COARSE = !!window.matchMedia?.('(pointer: coarse)').matches;   // (touch first; the keys are named on a keyboard)
 
 const CSS = `
 #ch3-mount { position: absolute; top: calc(10px + var(--sat, 0px)); right: calc(114px + var(--sar, 0px)); height: 44px; min-width: 44px; padding: 0 12px 0 6px; display: flex; align-items: center; gap: 4px; border-radius: 999px; border: 2px solid rgba(255, 215, 102, 0.8); background: rgba(6, 30, 72, 0.55); color: #fff; font: 700 14px/1 inherit; font-family: inherit; pointer-events: auto; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
@@ -46,15 +47,16 @@ export function createRide(C) {
   const { hooks, hud, audio, fx, ch3, world } = C;
   const L = C.L || {};
   const TUNE = {
-    CRUISE: 9, GALLOP: 14, GALLOP_T: 1.2,   // m/s (swimming cruises at 6.5); a burst's seconds
+    CRUISE: 9, GALLOP: 16, GALLOP_T: 1.2,   // m/s (swimming cruises at 6.5, a swimmer's dash is 14); a burst's seconds
     PIPS: 3, PIP_BACK: 4, PIP_BACK_TIRED: 6,
     TIRED: 0.4, WORN: 0.15, TIRED_K: 0.9, WALK: 2.6,
     USE: 0.1 / 60, GALLOP_USE: 0.02, REST: 0.1 / 60,   // energy: a minute's riding, a burst; corral #1 gives back a minute's
-    ACCEL: 4.5, GALLOP_ACCEL: 16, BRAKE: 7,
+    ACCEL: 6, GALLOP_ACCEL: 16, BRAKE: 7, EASE: 3,   // (EASE: after a gallop, held at a run, it slows back to a cruise gently)
     TURN: 1.9, TURN_FAST: 1.3, LOOK_SENS: 0.0052,   // rad/s at a full thumb (slow; at a gallop); per pixel of a mouse drag
     TILT: 1.3, PITCH_DOWN: -0.85, PITCH_UP: 0.5, LEVEL: 0.9, RISE_PITCH: 0.3, RISE_V: 3,   // (RISE_V: m/s up, the tilt let go)
     TOP_NOSE: -0.24,    // at the top it swims head up (rad, nose up)
-    SURF: -0.85,        // its middle at the surface (its head and crest, and its rider, in the air)
+    TIRED_NOSE: 0.16, TIRED_SINK: 0.22,   // tired, ridden: its head hangs (nose down this much) and it rides lower
+    SURF: -0.4,         // its middle at the surface (its head and crest, and its rider, in the air)
     FLOOR: 1.15,        // its middle at least this far over the floor
     BODY_R: 1.0, NOSE_R: 0.7, NOSE: 1.7,   // what it bumps rock with: round its middle, and round its snout
     MOUNT_R: 4.5,       // metres from its body: the pill offers "Hop on"
@@ -63,7 +65,7 @@ export function createRide(C) {
     FOLLOW: 4.5, FOLLOW_FAR: 40, WAIT_NEAR: 14,
     LEAP_V: 5.2, G: 13,
     SAVE_EVERY: 15,
-    CAM_BACK: 6.2, CAM_UP: 2.0, CAM_TOP_UP: 3.1, CAM_SIDE: 0.9, CAM_RATE: 4.2, FOV_CRUISE: 3, FOV_GALLOP: 8,
+    CAM_BACK: 4.2, CAM_UP: 2.0, CAM_TOP_UP: 2.0, CAM_SIDE: 3.6, CAM_RATE: 4.2, FOV_CRUISE: 3, FOV_GALLOP: 8,
     TUCKER_R: 12,       // a rider this near says so, kindly, when it is tired
   };
   if (!document.getElementById('ch3-ride-css')) { const st = document.createElement('style'); st.id = 'ch3-ride-css'; st.textContent = CSS; document.head.appendChild(st); }
@@ -93,7 +95,7 @@ export function createRide(C) {
   // mode: 'ridden' | 'hop' | 'near' | 'wait' | 'toStall' | 'stall' | 'toCorral' | 'corral' | 'toDoor' | null
   let mode = null, active = false, now = 0;
   let energy = 1, savedE = 1, saveT = 0, speed = 0, yaw = 0, pitch = 0, gallopT = 0, pips = TUNE.PIPS, pipT = 0, steerK = 0;
-  let leapV = null, hopT = 0, path = null, pathI = 0, pathEnd = null, wornSaid = false, tuckerSaid = false, beat = 0, firstRide = true;
+  let sighT = 1, leapV = null, hopT = 0, path = null, pathI = 0, pathEnd = null, wornSaid = false, tuckerSaid = false, beat = 0, firstRide = true;
   const api = { TUNE, log: [], laps: 0 };
   const say = (ev, o = {}) => api.log.push({ ev, t: +now.toFixed(2), ...o });
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), seat = new THREE.Vector3(), seatQ = new THREE.Quaternion();
@@ -116,6 +118,7 @@ export function createRide(C) {
     ch3.patchRanch({ stallion: { ...r, energy: e } });
   }
   const eK = () => (energy < TUNE.WORN ? 0 : energy < TUNE.TIRED ? TUNE.TIRED_K : 1);
+  const tiredK = () => clamp((TUNE.TIRED - energy) / (TUNE.TIRED - TUNE.WORN), 0, 1);   // 0 fresh .. 1 worn out
 
   // ---------- getting on and off ----------
   function adopt(h) {
@@ -131,7 +134,8 @@ export function createRide(C) {
     if (h) adopt(h);
     if (!mine || mode === 'ridden' || mode === 'hop') return false;
     const P = C.P;
-    yaw = mine.yaw; pitch = 0; speed = 0; gallopT = 0; leapV = null;
+    // seated (from taming): the way it faces. Hopping on: it turns to the way YOU face (your view never swings round)
+    yaw = opts.seated ? mine.yaw : P.yaw; pitch = 0; speed = 0; gallopT = 0; leapV = null;
     mine.look = null; mine.eating = false; mine.spooked = false; mine.alert = 0; mine.mood.fear = 0;
     mine.s.setTell?.(null);
     if (opts.seated) { mode = 'ridden'; shoes.classList.remove('hidden'); }
@@ -139,7 +143,7 @@ export function createRide(C) {
     mine.s.setRidden?.(true);
     whinny();
     say('mount', { seated: !!opts.seated });
-    if (firstRide && at(ch3.s.step) >= at('rideback')) { firstRide = false; hud.toast('Giddy-up! <small>Left thumb: go. Right thumb: steer. DASH: gallop.</small>'); }
+    if (firstRide && at(ch3.s.step) >= at('rideback')) { firstRide = false; hud.toast(COARSE ? 'Giddy-up! <small>Left thumb: go. Right thumb: steer. DASH: gallop.</small>' : 'Giddy-up! <small>W: go. A/D or the arrows: steer. Space: gallop. Q: hop off.</small>'); }
     return true;
   }
   function dismount(how = 'hop') {
@@ -236,8 +240,11 @@ export function createRide(C) {
       const u = clamp(hopT / TUNE.HOP_T, 0, 1), s = u * u * (3 - 2 * u);
       v1.lerpVectors(hopFrom, riderAt, s); v1.y += Math.sin(u * Math.PI) * 1.0;
       P.vel.subVectors(v1, P.pos).multiplyScalar(1 / Math.max(dt, 1e-3));
-      P.yaw += angDiff(h.yaw, P.yaw) * damp(8, dt); P.pitch *= 1 - damp(6, dt);
-      if (u >= 1) { mode = 'ridden'; yaw = h.yaw; shoes.classList.remove('hidden'); }
+      // it wheels round under you to your heading; your heading (and so the view) stays
+      const turn = angDiff(yaw, h.yaw);
+      h.yaw += turn * damp(9, dt); h.turn = clamp(turn * 2, -1, 1); h.pitch *= 1 - damp(6, dt); h.roll = 0;
+      P.yaw = yaw; P.pitch *= 1 - damp(6, dt);
+      if (u >= 1) { mode = 'ridden'; h.yaw = yaw; h.turn = 0; shoes.classList.remove('hidden'); }
       return { move: true };
     }
     ride(dt, P, inp);
@@ -263,6 +270,7 @@ export function createRide(C) {
     const tilting = Math.abs(inp.lookY || 0) > 0 || Math.abs(inp.lookDY || 0) > 0;
     pitch += (inp.lookY || 0) * TUNE.TILT * dt - (inp.lookDY || 0) * TUNE.LOOK_SENS;
     const under = h.pos.y < TUNE.SURF - 0.4;
+    const tk = tiredK(), surfY = TUNE.SURF - TUNE.TIRED_SINK * tk;   // (tired: it rides lower, its head nearer the water)
     if (P.floatUp) pitch += (TUNE.PITCH_UP - pitch) * damp(4, dt);   // (out of air: it carries you up)
     else if (!tilting && inp.lookIdle > 0.9) { const want = under ? TUNE.RISE_PITCH : 0, stp = TUNE.LEVEL * dt; pitch = Math.abs(pitch - want) <= stp ? want : pitch + Math.sign(want - pitch) * stp; }
     pitch = clamp(pitch, TUNE.PITCH_DOWN, TUNE.PITCH_UP);
@@ -279,7 +287,7 @@ export function createRide(C) {
     else if (energy < TUNE.WORN) want = TUNE.WALK * thr;
     else want = TUNE.CRUISE * k * thr;
     if (inp.moveY < 0) want = 0;
-    const acc = gallopT > 0 ? TUNE.GALLOP_ACCEL : want < speed ? (inp.moveY < 0 ? TUNE.BRAKE * 1.6 : TUNE.BRAKE) : TUNE.ACCEL;
+    const acc = gallopT > 0 ? TUNE.GALLOP_ACCEL : want < speed ? (inp.moveY < 0 ? TUNE.BRAKE * 1.6 : thr > 0.5 && !card ? TUNE.EASE : TUNE.BRAKE) : TUNE.ACCEL;
     speed = speed < want ? Math.min(want, speed + acc * dt) : Math.max(want, speed - acc * dt);
     if (gallopT > 0) gallopT -= dt;
     // the pips come back, one every 4 s (6 s tired)
@@ -289,15 +297,15 @@ export function createRide(C) {
     // the way it goes
     const cp = Math.cos(pitch);
     v2.set(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp).multiplyScalar(speed);
-    const atTop = h.pos.y >= TUNE.SURF - 0.12;
+    const atTop = h.pos.y >= surfY - 0.12;
     if (leapV !== null) {   // a leap over a wave: up and down again in an arc
       leapV -= TUNE.G * dt; v2.y = leapV;
       if (h.pos.y + v2.y * dt <= TUNE.SURF && leapV < 0) { leapV = null; h.pos.y = TUNE.SURF; audio.splash?.(); fx.bubbles?.(h.pos, 18, 0.18, 1.4); fx.spark?.(v1.copy(h.pos).setY(0.1), 10, 0xffffff, 3); say('splash'); }
     } else if (atTop && pitch > -0.12) {
-      v2.y = (TUNE.SURF - h.pos.y) * 3;   // along the top
+      v2.y = (surfY - h.pos.y) * 3;   // along the top
       if (gallopT > 0 && pitch > 0.22 && speed > 10) { leapV = TUNE.LEAP_V; say('leap'); audio.splash?.(); }
     } else if (P.floatUp) v2.y = Math.max(v2.y, 2.5);
-    else if (!tilting && inp.lookIdle > 0.9 && h.pos.y < TUNE.SURF - 0.02) v2.y = Math.max(v2.y, Math.min(TUNE.RISE_V, (TUNE.SURF - h.pos.y) * 3));   // (let go of the tilt: it brings you up)
+    else if (!tilting && inp.lookIdle > 0.9 && h.pos.y < surfY - 0.02) v2.y = Math.max(v2.y, Math.min(TUNE.RISE_V, (surfY - h.pos.y) * 3));   // (let go of the tilt: it brings you up)
     // move, then keep it out of rock, off the floor, under the sky, inside the map; too shallow is a shore: it stops
     const ox = h.pos.x, oz = h.pos.z;
     h.pos.addScaledVector(v2, dt);
@@ -331,7 +339,7 @@ export function createRide(C) {
     }
     // its body
     h.yaw = yaw;
-    h.pitch += ((-pitch * 0.75 + (leapV !== null ? -0.25 : atTop && pitch > -0.12 ? TUNE.TOP_NOSE : 0)) - h.pitch) * damp(6, dt);   // (at the top: head up, out of the water)
+    h.pitch += ((-pitch * 0.75 + (leapV !== null ? -0.25 : atTop && pitch > -0.12 ? TUNE.TOP_NOSE + (TUNE.TIRED_NOSE - TUNE.TOP_NOSE) * tk : tk * 0.12)) - h.pitch) * damp(6, dt);   // (at the top: head up, out of the water; tired, it hangs)
     h.roll = 0;
     h.speed = clamp(speed / TUNE.GALLOP, 0, 1);
     h.turn = clamp(-steerK * clamp(speed / 4, 0.3, 1), -1, 1);
@@ -348,7 +356,7 @@ export function createRide(C) {
     now = time;
     if (!active || !mine) { cam.tick(dt, camera); return; }
     const h = mine;
-    const tired = clamp((TUNE.TIRED - energy) / (TUNE.TIRED - TUNE.WORN), 0, 1);
+    const tired = tiredK();
     h.mood.tired = tired;
     if (mode === 'ridden' || mode === 'hop') {
       if (dt > 0) {
@@ -366,7 +374,11 @@ export function createRide(C) {
         // the trail: bubbles off its tail under water; foam and spray at the top
         trail(dt, h);
         // the gait's beat
-        beat += dt * (0.8 + speed * 0.22);
+        beat += dt * (0.8 + speed * 0.22) * (1 - 0.35 * tired);
+        // tired: now and then a long sigh, a puff of bubbles from its snout (it shows on the stallion, nowhere else)
+        sighT -= dt;
+        if (tired > 0.2 && sighT <= 0) { sighT = 2.4 + Math.random() * 1.6; h.s.mouthAnchor.getWorldPosition(v3); fx.bubbles?.(v3, 5, 0.12, 0.5); syn?.noise({ dur: 0.55, vol: 0.05, from: 500, to: 180, attack: 0.08 }); }
+        else if (tired <= 0.2) sighT = 0.8;
         if (beat >= 1 && speed > 1.5) { beat -= 1; tok(clamp(speed / TUNE.GALLOP, 0, 1)); } else if (beat >= 1) beat = 0;
         // the energy, saved now and then (never per frame)
         saveT += dt; if (saveT >= TUNE.SAVE_EVERY) saveEnergy();
@@ -378,7 +390,7 @@ export function createRide(C) {
         if (mode === 'ridden' && ch3.s.step === 'rideback' && door && Math.hypot(h.pos.x - door.x, h.pos.z - door.z) < TUNE.DOOR_R) { say('home'); dismount('home'); }
       }
       // the camera: behind and above, looking ahead; further back and a little wider as it speeds up
-      if (mode === 'ridden') rideCam(h, P);
+      rideCam(h, P);   // (from the hop's start, so the view eases round to the ride's as you climb on)
       // the pips
       for (let i = 0; i < shoeEls.length; i++) { const used = i >= pips; if (shoeEls[i].classList.contains('used') !== used) shoeEls[i].classList.toggle('used', used); }
     } else if (dt > 0) {
@@ -388,30 +400,33 @@ export function createRide(C) {
     // the pill
     const on = mode === 'ridden', can = on || canMount(P);
     pill.classList.toggle('hidden', !can || hooks.playing?.() === false);
-    if (can && pill.classList.contains('on') !== on) { pill.classList.toggle('on', on); pillWord.textContent = on ? 'Hop off' : 'Hop on'; pill.setAttribute('aria-label', on ? 'Hop off your stallion' : 'Hop on your stallion'); }
+    if (can && pill.classList.contains('on') !== on) { pill.classList.toggle('on', on); pillWord.textContent = on ? 'Hop off' : 'Hop on'; pill.setAttribute('aria-label', on ? 'Hop off your stallion' : 'Hop on your stallion'); if (!COARSE) pill.title = (on ? 'Hop off' : 'Hop on') + ' (Q)'; }
     if (can && !pill.getAttribute('aria-label')) pill.setAttribute('aria-label', 'Hop on your stallion');
   }
   function rideCam(h, P) {
     const sp = clamp(speed / TUNE.GALLOP, 0, 1);
     fwd.set(Math.sin(yaw), 0, Math.cos(yaw));
     const back = TUNE.CAM_BACK + 1.8 * sp, rider = riderAt;
-    // (a little to the right, so its head and crest show past the rider)
+    // (behind its right shoulder, so its head and crest show past the rider)
     camAt.copy(rider).addScaledVector(fwd, -back); camAt.x -= fwd.z * TUNE.CAM_SIDE; camAt.z += fwd.x * TUNE.CAM_SIDE;
     const top = rider.y > -1.3;
     // at the top a little higher, looking down past the rider to its head and the spray; under, level with it
-    camAt.y = top ? Math.max(rider.y + TUNE.CAM_TOP_UP, 2.2) : Math.min(rider.y + TUNE.CAM_UP - Math.sin(pitch) * 2.5, -0.8);
-    camLook.copy(rider).addScaledVector(fwd, top ? 5 : 8);
-    camLook.y = top ? rider.y - 0.6 : rider.y + 0.4 + Math.sin(pitch) * 5;
+    camAt.y = top ? Math.max(rider.y + TUNE.CAM_TOP_UP, 2.0) : Math.min(rider.y + TUNE.CAM_UP - Math.sin(pitch) * 2.5, -0.8);
+    camLook.copy(rider).addScaledVector(fwd, top ? 3 : 8);
+    // (the follow lags by speed / rate: aim that far ahead, so at a run it still sits at your shoulder, not trailing)
+    const lead = speed / TUNE.CAM_RATE * 0.9;
+    camAt.addScaledVector(fwd, lead); camLook.addScaledVector(fwd, lead * 0.7);
+    camLook.y = top ? rider.y - 0.1 : rider.y + 0.4 + Math.sin(pitch) * 5;
     const fov = TUNE.FOV_CRUISE * clamp(speed / TUNE.CRUISE, 0, 1) + (TUNE.FOV_GALLOP - TUNE.FOV_CRUISE) * clamp((speed - TUNE.CRUISE) / (TUNE.GALLOP - TUNE.CRUISE), 0, 1);
     cam.want(camAt, camLook, fov, TUNE.CAM_RATE, rider);
   }
   function trail(dt, h) {
     if (speed < 1.5) return;
-    const k = clamp(speed / TUNE.GALLOP, 0, 1);
+    const k = clamp(speed / TUNE.GALLOP, 0, 1), few = 1 - 0.7 * tiredK();   // (tired: a thin, lazy wake)
     fwd.set(Math.sin(h.yaw), 0, Math.cos(h.yaw));
     v1.copy(h.pos).addScaledVector(fwd, -1.8);
-    if (Math.random() < 0.35 + 0.5 * k) fx.bubbles?.(v1, 1, 0.08 + 0.06 * k, 0.4);
-    if (h.pos.y >= TUNE.SURF - 0.2 && Math.random() < 0.25 + 0.5 * k) {   // foam at the top, either side of its chest
+    if (Math.random() < (0.35 + 0.5 * k) * few) fx.bubbles?.(v1, 1, 0.08 + 0.06 * k, 0.4);
+    if (h.pos.y >= TUNE.SURF - 0.45 && Math.random() < (0.25 + 0.5 * k) * few) {   // foam at the top, either side of its chest
       const s = Math.random() < 0.5 ? -1 : 1;
       v2.copy(h.pos).addScaledVector(fwd, 1.2).add(v3.set(Math.cos(h.yaw) * s * 0.9, 0, -Math.sin(h.yaw) * s * 0.9)).setY(0.05);
       fx.spark?.(v2, 1, 0xffffff, 1.2 + 2 * k);

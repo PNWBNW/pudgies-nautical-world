@@ -50,9 +50,10 @@ export function createCare(C) {
   const R = () => C.parts.ride;
   const syn = audio.synth;
 
-  // where the jobs are done: just outside the stall's front, by its head; the bed on the stall's floor
+  // where the jobs are done: just outside the stall's front, above its head, in the air pocket's breathing band (a
+  // snorkeller's air never ticks while they work); the bed on the stall's floor
   const sx0 = barn.x1 - 3.4, sz = barn.stall.z, fy = barn.y;
-  const JP = new THREE.Vector3(sx0 - 1.5, fy + 1.7, sz);
+  const JP = new THREE.Vector3(sx0 - 1.5, Math.max(fy + 1.7, (barn.pocket?.y ?? barn.y + 3.5) - 0.8), sz);
   const BED = new THREE.Vector3(barn.x1 - 1.7, fy + 0.05, sz);
   const RACK = new THREE.Vector3(barn.x0 + 2.7, fy + 2.9, barn.z1 - 0.9);
 
@@ -142,6 +143,8 @@ export function createCare(C) {
     }
   }
 
+  // jobs still to do, and your stallion in its stall or on its way in (Dusty's TALK yields to them at the stall front)
+  function jobsDue() { const r = R(); return active && !!r && (r.mode === 'stall' || r.mode === 'toStall') && !(done.feed && done.brush && done.bed); }
   // ---------- the three rows (js/talk.js) ----------
   function nearJob(P) {
     if (!here()) return null;
@@ -256,7 +259,17 @@ export function createCare(C) {
   }
 
   return Object.assign(api, {
-    begin() { active = true; newRest(); },
+    begin() {
+      active = true; newRest();
+      // at the stall front the jobs have BUBBLE, not Dusty's TALK (Dusty stands by the stall): while your stallion is in
+      // its stall or walking in, with jobs left, Dusty's row stays quiet within the jobs' reach (TALK from further off)
+      const dusty = C.act.rows?.find((r) => r.id === 'talk-dusty');
+      if (dusty && !dusty.careQuiet) {
+        const near0 = dusty.near;
+        dusty.careQuiet = true;
+        dusty.near = (P) => (jobsDue() && P.pos.distanceToSquared(JP) < (TUNE.REACH + 0.3) * (TUNE.REACH + 0.3) ? null : near0.call(dusty, P));
+      }
+    },
     end() { active = false; ticks.classList.add('hidden'); holdRing(0); if (food) { food.visible = false; food = null; } flyT = -1; munchT = 0; oldBed.visible = newBed.visible = false; },
     update, newRest, done, jobs,
     // (for tests)

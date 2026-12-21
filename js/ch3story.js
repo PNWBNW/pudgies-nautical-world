@@ -96,6 +96,7 @@ export function createCh3Story(C) {
   let up = null, pager = null, cardT = 0, active = false;
   const P = hooks.player;
   function show(title, html) {
+    document.getElementById('toasts')?.replaceChildren();   // (a card opening clears the toasts that came just before it: nothing sits over it)
     el.title.textContent = title; el.text.innerHTML = html;
     el.card.classList.remove('hidden'); el.card.classList.remove('in'); void el.card.offsetWidth; el.card.classList.add('in');
     el.text.scrollTop = 0;
