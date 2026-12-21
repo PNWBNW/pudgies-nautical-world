@@ -148,6 +148,7 @@ export function createCh3Story(C) {
   const q = (who, line) => ({ title: PEOPLE[who], html: `<span class="ch3-p ch3-q">"${esc(line)}"</span>` });
   function pagesFor(id) {
     const step = ch3.s.step;
+    const own = C.parts.mend?.pagesFor?.(id, q); if (own) return own;   // ch3 part 7: mending day's words (js/mend.js)
     switch (id) {
       case 'hattie': return step === 'derby' ? [q('hattie', LINES.supper)] : HELLO.map((t) => q('hattie', t));
       case 'dusty': return [...(step === 'catch' || step === 'tame' ? [q('dusty', LINES.tame)] : []), ...GRAPES.map((t) => q('dusty', t))];
@@ -193,6 +194,7 @@ export function createCh3Story(C) {
   function goalText() { return GOALS[ch3.s.step] || GOALS.arrive; }
   function goalHtml() {
     const step = ch3.s.step;
+    if (step === 'mend' && C.parts.mend?.goalHtml) return `<span class="ch3-p">${esc(goalText())}</span>` + C.parts.mend.goalHtml(esc);   // ch3 part 7: the jobs left
     let h = '';
     if (step === 'arrive' && !has('hello')) h += `<span class="ch3-p ch3-q">Tom: "${esc(LINES.tom)}"</span>`;
     else if (step === 'arrive') h += `<span class="ch3-p ch3-q">Ma Hattie: "${esc(LINES.dustyNext)}"</span>`;

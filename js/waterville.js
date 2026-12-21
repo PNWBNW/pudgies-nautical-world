@@ -32,7 +32,7 @@ export const WV = {
   pier: { x0: -21, x1: -58, z: -50, w: 2.6 },      // the long pier, west from Marlow Island
   barn: { x0: -53, x1: -41, z0: -55, z1: -45, floor: 6, eave: -1.9, ridge: -0.9, water: -2.5 },   // the Wet Barn under the pier's end
   windmill: { x: 9, z: -63, h: 11 },
-  corrals: [{ id: 1, x: -40, z: -92, r: 7 }, { id: 2, x: 17, z: 30, r: 6 }, { id: 3, x: 42, z: -92, r: 7 }],
+  corrals: [{ id: 1, x: -40, z: -92, r: 7 }, { id: 2, x: 17, z: 30, r: 6 }, { id: 3, x: 42, z: -92, r: 7, gaps: [3, 11, 19, 26, 39] }],   // ch3 part 7: (#3's gaps: the ring's steps a swell knocked loose, mended on mending day)
   // (all of every patch and flat stands well inside the blue edge, which starts falling away about 140 m out)
   weeds: [{ id: 'A', x: -120, z: 96, w: 18, h: 12, yaw: 0.5 }, { id: 'B', x: -134, z: -32, w: 18, h: 12, yaw: -0.3 }, { id: 'C', x: 124, z: 70, w: 18, h: 12, yaw: 1.1 }],
   flats: [{ id: 'A', x: -92, z: 116, r: 13 }, { id: 'B', x: -126, z: 16, r: 12 }, { id: 'C', x: 126, z: 32, r: 12 }],
@@ -550,9 +550,12 @@ export function createWatervilleWorld(scene) {
       for (let i = 0; i < N; i++) {
         const a = (i / N) * 6.283;
         if (Math.abs(Math.atan2(Math.sin(a - gate), Math.cos(a - gate))) < 0.28) continue;
+        // ch3 part 7: corral #3's gaps (js/mend.js sets their pieces back): drawn at no size, so every random number is
+        // drawn as before and the rest of the map is exactly as it was
+        const gap = !!cr.gaps && cr.gaps.some((g) => Math.abs(i - g) <= 1) ? 1e-4 : 1;
         for (let k = 0; k < 2; k++) {
           const q = cr.r + (r() - 0.5) * 0.9, x = cr.x + Math.cos(a + (r() - 0.5) * 0.06) * q, z = cr.z + Math.sin(a) * q, d = floorDepth(x, z);
-          reef.coral(k ? 'staghorn' : pick(r, ['staghorn', 'staghorn', 'pillar', 'tubes']), x, -d, z, r, 1.25 + r() * 0.4);
+          reef.coral(k ? 'staghorn' : pick(r, ['staghorn', 'staghorn', 'pillar', 'tubes']), x, -d, z, r, (1.25 + r() * 0.4) * gap);
         }
       }
       habitats.push({ kind: 'reef', x: cr.x, y: -floorDepth(cr.x, cr.z) + 2, z: cr.z, r: cr.r + 2 });
@@ -737,7 +740,7 @@ export function createWatervilleWorld(scene) {
     wetBarn: { x: barnC.x, y: -BARN.floor, z: barnC.z, x0: BARN.x0, x1: BARN.x1, z0: BARN.z0, z1: BARN.z1, door: { x: BARN.x0 - 1.5, y: -BARN.floor + 1.6, z: -50 },
       pocket: { x: barnC.x, y: BARN.water, z: barnC.z, r: 4.5 }, stall: { x: BARN.x1 - 1.8, y: -BARN.floor + 0.9, z: barnC.z } },
     saddleKey: { x: K.x, z: K.z, r: 8, porch: { x: K.x - 2, y: 1.2, z: K.z - 5 }, tank: { x: K.x - 3.5, y: 1.2, z: K.z - 5.5 } },
-    corrals: WV.corrals.map((cr) => ({ id: cr.id, x: cr.x, z: cr.z, r: cr.r, y: fyAt(cr.x, cr.z) })),
+    corrals: WV.corrals.map((cr) => ({ id: cr.id, x: cr.x, z: cr.z, r: cr.r, y: fyAt(cr.x, cr.z), ...(cr.gaps ? { gaps: cr.gaps.map((i) => { const N = Math.round(cr.r * 6.2), a = (i / N) * 6.283; return { a, x: cr.x + Math.cos(a) * cr.r, z: cr.z + Math.sin(a) * cr.r, y: fyAt(cr.x + Math.cos(a) * cr.r, cr.z + Math.sin(a) * cr.r) }; }) } : {}) })),   // ch3 part 7: (+ gaps)
     weeds: WV.weeds.map((w) => ({ id: w.id, x: w.x, z: w.z, w: w.w, h: w.h, yaw: w.yaw, floor: fyAt(w.x, w.z) })),
     flats: WV.flats.map((f) => ({ id: f.id, x: f.x, z: f.z, r: f.r, y: fyAt(f.x, f.z) })),
     snailSpots,

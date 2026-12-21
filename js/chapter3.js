@@ -27,6 +27,7 @@ const PART_FILES = {
   tame: ['./tame.js', 'createTame'],              // part 6: the bucks, the calm arc, trust, naming
   ride: ['./ride.js', 'createRide'],              // part 6: riding, the gallop pips, energy, hop on and off, where it stands
   care: ['./care.js', 'createCare'],              // part 6: the Wet Barn's three jobs, the saddle card
+  mend: ['./mend.js', 'createMend'],              // part 7: mending day: corral #3's coral pieces, the kelp rope, supper
 };
 const creators = {};
 for (const id of Object.keys(PART_FILES)) {   // (this module is only ever imported on Waterville, so main.js waits here on that map alone)

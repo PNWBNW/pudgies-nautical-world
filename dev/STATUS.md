@@ -38,8 +38,8 @@ changes once the whole chapter passes.
    - The catch keeps its coat.
 
 ## Building now
-- **Part 6:** taming, riding and care. Built (js/tame.js, ride.js, care.js). Checks 1 and 2 failed; both rounds fixed (the stall bug, gallop now clearly faster than swimming). Check 3 in progress (20:35 UTC).
-- **Part 7:** mending day.
+- **Part 6:** taming, riding and care. PASSED verify r3 (22:35 UTC): first-timer bots tame 20/20 on the first try; ride home, feed, brush, bedding, saddle card. Coat label "Tide blue" renamed "Ocean blue" (no "tide blue tide stallion").
+- **Part 7:** mending day. Built (js/mend.js); check 1 in progress.
 - **Then wave 3:**
   - Part 8: the Coral Derby.
   - Part 9: the sea snails.

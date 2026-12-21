@@ -23,7 +23,7 @@ import { mulberry32 } from './util.js';
 
 // what the coats are called on screen (the lock ring's name, the toast when one notices you, the catch)
 export const COAT_LABEL = {
-  seagrass: 'Seagrass', mist: 'Mist', kelp: 'Kelp', coral: 'Coral', tide: 'Tide blue', sunpatch: 'Sunpatch gold',
+  seagrass: 'Seagrass', mist: 'Mist', kelp: 'Kelp', coral: 'Coral', tide: 'Ocean blue', sunpatch: 'Sunpatch gold',
   pearl: 'Lilac pearl', mint: 'Mint', rose: 'Rose', sky: 'Sky', sunset: 'Sunset', midnight: 'Midnight',
 };
 const TAU = Math.PI * 2;

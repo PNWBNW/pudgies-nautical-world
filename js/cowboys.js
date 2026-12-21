@@ -444,7 +444,22 @@ export function createCowboys(C) {
   const cam = new THREE.Vector3();
   const turnTo = (cur, want, k) => { let d = want - cur; d -= Math.round(d / TAU) * TAU; return cur + d * k; };
 
+  // ch3 part 7: a rider parked (mending day): off the loop, still in the saddle, turned to whoever they are talking to,
+  // working from the saddle if their idle is 'work'
+  function parked(r, dt, P, time, calm, speaker) {
+    const f = r.f, k = r.park, talking = speaker === f.id;
+    const want = talking ? Math.atan2(P.pos.x - k.x, P.pos.z - k.z) : k.yaw;
+    r.yaw = turnTo(r.yaw, want, damp(3, dt)); r.v = 0;
+    const bob = calm ? 0 : Math.sin(time * 1.6 + f.ph) * 0.05, work = !calm && f.idle === 'work' && !talking ? 0.1 + Math.sin(time * 2.4 + f.ph) * 0.1 : 0;
+    r.pos.set(k.x, k.y + bob, k.z); r.y0 = k.y;
+    if (r.real) { r.real.pos.set(k.x, k.y + bob, k.z); r.real.yaw = r.yaw; r.real.pitch = 0.08; }
+    else { const kk = -SEAT.z * MOUNT_H; r.mount.position.set(k.x + Math.sin(r.yaw) * kk, k.y + bob - SEAT.y * MOUNT_H, k.z + Math.cos(r.yaw) * kk); r.mount.rotation.set(0.08, r.yaw, 0, 'YXZ'); }
+    f.pos.set(k.x, k.y + bob, k.z); f.yaw = r.yaw;
+    f.mesh.position.copy(f.pos); f.mesh.rotation.set(0.04 + work, f.yaw, 0, 'YXZ');
+    f.at.set(k.x, k.y + bob + f.h * 0.5, k.z);
+  }
   function ride(r, dt, P, time, calm, speaker) {
+    if (r.park) { parked(r, dt, P, time, calm, speaker); return; }   // ch3 part 7:
     const f = r.f, n = r.n;
     // pace: a walk while you are near (so a thumb can catch the mark), a rest at the corral, still while talking
     const dxp = P.pos.x - r.pos.x, dzp = P.pos.z - r.pos.z, nearYou = dxp * dxp + dzp * dzp < TUNE.SLOW_R * TUNE.SLOW_R;
@@ -499,9 +514,21 @@ export function createCowboys(C) {
     // where one of them is now ({ x, y, z }), or null if they are not out
     where(id) { const f = folk[id]; return f && f.on ? f.pos : null; },
     place,                                             // (id, { x, y, z, yaw, at?, air?, turn? } | null): stand them somewhere, or put them away
-    setIdle(id, kind) { if (folk[id]) folk[id].idle = kind; },   // 'stand' | 'wave' | 'hop' | 'work' (mending day's)
+    setIdle(id, kind) { if (folk[id]) folk[id].idle = kind; },   // 'stand' | 'wave' | 'hop' | 'work' | 'hard' | 'grumble' (mending day's)
     // a real stallion for a rider (js/stallion.js's handle: pos, yaw, pitch), or null for the plain one
     setMount(id, h) { const r = folk[id]?.rider; if (r) { r.real = h || null; if (h) r.mount.visible = false; } },
+    // ch3 part 7: park a rider at { x, y (the seat), z, yaw } off their loop (mending day), or null: ride on from there,
+    // picking the loop up at its nearest point
+    park(id, spot) {
+      const r = folk[id]?.rider; if (!r) return;
+      if (spot) { r.park = { x: spot.x, y: spot.y, z: spot.z, yaw: spot.yaw || 0 }; r.yaw = r.park.yaw; r.rein = 0; r.linger = 0; r.talked = false; return; }
+      if (!r.park) return;
+      r.park = null; r.v = 0; r.rest = 0; r.rested = true;
+      let bi = 0, bd = Infinity;
+      for (let i = 0; i < r.n; i++) { const d = (r.px[i] - r.pos.x) ** 2 + (r.pz[i] - r.pos.z) ** 2; if (d < bd) { bd = d; bi = i; } }
+      r.s = (bi / r.n) * r.len;
+    },
+    parked: (id) => !!folk[id]?.rider?.park,
     begin() {
       active = true;
       if (!rowsIn) { rowsIn = true; for (const f of list) C.act.add(f.row); }
@@ -540,6 +567,8 @@ export function createCowboys(C) {
           else if (kind === 'wave') { rz = Math.sin(t * 7) * 0.1; y += Math.abs(Math.sin(t * 3.5)) * 0.09; }
           else if (kind === 'hop' || f.h < 1.1) { const k = Math.max(0, Math.sin(t * 1.1)) ** 8; y += k * 0.16; rz = Math.sin(t * 2.2) * 0.04; }
           else if (kind === 'work') { rx = 0.16 + Math.sin(t * 2.4) * 0.12; }
+          else if (kind === 'hard') { rx = 0.24 + Math.sin(t * 4.2) * 0.2; y += Math.abs(Math.sin(t * 2.1)) * 0.05; }   // ch3 part 7: working hardest (Jinx, mending day)
+          else if (kind === 'grumble') { rz = Math.sin(t * 0.7) * 0.05; rx = -0.06; }   // ch3 part 7: arms folded, grumbling, leaning back
           else rz = Math.sin(t * 0.9) * 0.025;
         }
         m.position.set(f.pos.x, y, f.pos.z);

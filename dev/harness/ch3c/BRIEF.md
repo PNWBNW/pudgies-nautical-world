@@ -294,3 +294,6 @@ docs/CHAPTER3.md section 2 now opens Ma Hattie's first hello with: "Tom Finley s
 ## Addendum 7 (2026-12-21 08:30 UTC): Tom line is in; a part 4 check now fails after part 5
 - ch3story.js HELLO now has the Tom line as its first page (4 pages). Part 4's talk.js, verify3/real.js and verify3/copy3.js were updated to expect 4 pages and pass (talk 34/0 desktop and mobile, copy3 4/0).
 - After part 5's changes, `ch3c/part4/verify3/real.js` (desktop) fails one check it passed at part 4's verify r3: "talking to a rider moved neither you nor the camera's aim" (cam moved 0.028 to 0.047). It fails the same with or without the Tom line, so it comes from part 5's work (the riders on the real stallion?). Part 5's verifier and fixer: run it on desktop and --mobile, and fix it; talking must never move the camera.
+
+## Addendum 8 (orchestrator, 22:40 UTC)
+The `tide` coat's label is now 'Ocean blue' (js/stallions.js COAT_LABEL), so cards no longer read "your tide blue tide stallion". Keep labels free of the word "tide".
