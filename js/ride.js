@@ -52,8 +52,9 @@ export function createRide(C) {
     USE: 0.1 / 60, GALLOP_USE: 0.02, REST: 0.1 / 60,   // energy: a minute's riding, a burst; corral #1 gives back a minute's
     ACCEL: 4.5, GALLOP_ACCEL: 16, BRAKE: 7,
     TURN: 1.9, TURN_FAST: 1.3, LOOK_SENS: 0.0052,   // rad/s at a full thumb (slow; at a gallop); per pixel of a mouse drag
-    TILT: 1.3, PITCH_DOWN: -0.85, PITCH_UP: 0.5, LEVEL: 0.9, RISE_PITCH: 0.3,
-    SURF: -1.48,        // its middle at the surface (its rider's head and hat in the air)
+    TILT: 1.3, PITCH_DOWN: -0.85, PITCH_UP: 0.5, LEVEL: 0.9, RISE_PITCH: 0.3, RISE_V: 3,   // (RISE_V: m/s up, the tilt let go)
+    TOP_NOSE: -0.24,    // at the top it swims head up (rad, nose up)
+    SURF: -0.85,        // its middle at the surface (its head and crest, and its rider, in the air)
     FLOOR: 1.15,        // its middle at least this far over the floor
     BODY_R: 1.0, NOSE_R: 0.7, NOSE: 1.7,   // what it bumps rock with: round its middle, and round its snout
     MOUNT_R: 4.5,       // metres from its body: the pill offers "Hop on"
@@ -62,7 +63,7 @@ export function createRide(C) {
     FOLLOW: 4.5, FOLLOW_FAR: 40, WAIT_NEAR: 14,
     LEAP_V: 5.2, G: 13,
     SAVE_EVERY: 15,
-    CAM_BACK: 7.4, CAM_UP: 2.2, CAM_RATE: 4.2, FOV_CRUISE: 3, FOV_GALLOP: 8,
+    CAM_BACK: 6.2, CAM_UP: 2.0, CAM_TOP_UP: 3.1, CAM_SIDE: 0.9, CAM_RATE: 4.2, FOV_CRUISE: 3, FOV_GALLOP: 8,
     TUCKER_R: 12,       // a rider this near says so, kindly, when it is tired
   };
   if (!document.getElementById('ch3-ride-css')) { const st = document.createElement('style'); st.id = 'ch3-ride-css'; st.textContent = CSS; document.head.appendChild(st); }
@@ -133,7 +134,7 @@ export function createRide(C) {
     yaw = mine.yaw; pitch = 0; speed = 0; gallopT = 0; leapV = null;
     mine.look = null; mine.eating = false; mine.spooked = false; mine.alert = 0; mine.mood.fear = 0;
     mine.s.setTell?.(null);
-    if (opts.seated) { mode = 'ridden'; }
+    if (opts.seated) { mode = 'ridden'; shoes.classList.remove('hidden'); }
     else { mode = 'hop'; hopT = 0; hopFrom.copy(P.pos); audio.dash?.(0.3); }
     mine.s.setRidden?.(true);
     whinny();
@@ -217,7 +218,10 @@ export function createRide(C) {
     h.yaw += angDiff(yawT, h.yaw) * damp(3, dt);
     const k = Math.min(1, (sp * dt) / d);
     h.pos.addScaledVector(v1, k);
-    h.speed = clamp(sp / 14, 0, 0.35); h.pitch += (0.05 - h.pitch) * damp(3, dt); h.roll = 0;
+    // through the barn's door it ducks its head (the lintel is low), a little lower in the water
+    const duck = !!barn && Math.abs(h.pos.x - barn.x0) < 2.6 && Math.abs(h.pos.z - barn.door.z) < 3;
+    if (duck) h.pos.y += (barn.y + 0.95 - h.pos.y) * damp(5, dt);
+    h.speed = clamp(sp / 14, 0, 0.35); h.pitch += ((duck ? 0.5 : 0.05) - h.pitch) * damp(duck ? 6 : 3, dt); h.roll = 0;
     h.turn = 0;
   }
 
@@ -293,11 +297,12 @@ export function createRide(C) {
       v2.y = (TUNE.SURF - h.pos.y) * 3;   // along the top
       if (gallopT > 0 && pitch > 0.22 && speed > 10) { leapV = TUNE.LEAP_V; say('leap'); audio.splash?.(); }
     } else if (P.floatUp) v2.y = Math.max(v2.y, 2.5);
+    else if (!tilting && inp.lookIdle > 0.9 && h.pos.y < TUNE.SURF - 0.02) v2.y = Math.max(v2.y, Math.min(TUNE.RISE_V, (TUNE.SURF - h.pos.y) * 3));   // (let go of the tilt: it brings you up)
     // move, then keep it out of rock, off the floor, under the sky, inside the map; too shallow is a shore: it stops
     const ox = h.pos.x, oz = h.pos.z;
     h.pos.addScaledVector(v2, dt);
     const fy = floorY(h.pos.x, h.pos.z);
-    if (fy + TUNE.FLOOR > TUNE.SURF + 0.05) { h.pos.x = ox; h.pos.z = oz; speed *= 0.5; }
+    if (fy + TUNE.FLOOR > TUNE.SURF + 0.05 || inBarn(h.pos, 1.2)) { h.pos.x = ox; h.pos.z = oz; speed *= 0.5; }   // (the barn: it walks in, to its stall, never ridden)
     else if (h.pos.y < fy + TUNE.FLOOR) h.pos.y = fy + TUNE.FLOOR;
     if (leapV === null && h.pos.y > TUNE.SURF) h.pos.y = TUNE.SURF;
     if (SOL?.push) {
@@ -306,9 +311,19 @@ export function createRide(C) {
       fwd.set(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp);
       v3.copy(h.pos).addScaledVector(fwd, TUNE.NOSE);
       const nx = v3.x, ny = v3.y, nz = v3.z;
-      if (SOL.push(v3, TUNE.NOSE_R, v2)) h.pos.x += v3.x - nx, h.pos.y += v3.y - ny, h.pos.z += v3.z - nz;
+      if (SOL.push(v3, TUNE.NOSE_R, v2)) { h.pos.x += v3.x - nx; h.pos.y += v3.y - ny; h.pos.z += v3.z - nz; SOL.push(h.pos, TUNE.BODY_R, v2); }   // (its body has the last word)
       const bumped = v1.distanceToSquared(h.pos);
-      if (bumped > 1e-6) speed = Math.max(0, speed - Math.sqrt(bumped) / Math.max(dt, 1e-3) * 0.6);
+      if (bumped > 1e-6) {
+        speed = Math.max(0, speed - Math.sqrt(bumped) / Math.max(dt, 1e-3) * 0.35);
+        // it glances off: turns along the rock (the way it already goes, or leans), so heading home finds its way round
+        const px = h.pos.x - v1.x, pz = h.pos.z - v1.z, pl = Math.hypot(px, pz);
+        if (pl > 1e-4) {
+          let tx = -pz / pl, tz = px / pl;
+          const along = tx * Math.sin(yaw) + tz * Math.cos(yaw);
+          if (along < -0.05 || (Math.abs(along) <= 0.05 && steerK > 0)) { tx = -tx; tz = -tz; }
+          yaw += angDiff(Math.atan2(tx, tz), yaw) * damp(2.5, dt);
+        }
+      }
     }
     if (world.edge) {
       const e = world.edge(h.pos.x, h.pos.z, v1);
@@ -316,7 +331,7 @@ export function createRide(C) {
     }
     // its body
     h.yaw = yaw;
-    h.pitch += ((-pitch * 0.75 + (leapV !== null ? -0.25 : 0)) - h.pitch) * damp(6, dt);
+    h.pitch += ((-pitch * 0.75 + (leapV !== null ? -0.25 : atTop && pitch > -0.12 ? TUNE.TOP_NOSE : 0)) - h.pitch) * damp(6, dt);   // (at the top: head up, out of the water)
     h.roll = 0;
     h.speed = clamp(speed / TUNE.GALLOP, 0, 1);
     h.turn = clamp(-steerK * clamp(speed / 4, 0.3, 1), -1, 1);
@@ -380,11 +395,13 @@ export function createRide(C) {
     const sp = clamp(speed / TUNE.GALLOP, 0, 1);
     fwd.set(Math.sin(yaw), 0, Math.cos(yaw));
     const back = TUNE.CAM_BACK + 1.8 * sp, rider = riderAt;
-    camAt.copy(rider).addScaledVector(fwd, -back);
+    // (a little to the right, so its head and crest show past the rider)
+    camAt.copy(rider).addScaledVector(fwd, -back); camAt.x -= fwd.z * TUNE.CAM_SIDE; camAt.z += fwd.x * TUNE.CAM_SIDE;
     const top = rider.y > -1.3;
-    camAt.y = top ? Math.max(rider.y + TUNE.CAM_UP, 1.4) : Math.min(rider.y + TUNE.CAM_UP - Math.sin(pitch) * 2.5, -0.8);
-    camLook.copy(rider).addScaledVector(fwd, 7);
-    camLook.y = rider.y + 0.4 + Math.sin(pitch) * 5;
+    // at the top a little higher, looking down past the rider to its head and the spray; under, level with it
+    camAt.y = top ? Math.max(rider.y + TUNE.CAM_TOP_UP, 2.2) : Math.min(rider.y + TUNE.CAM_UP - Math.sin(pitch) * 2.5, -0.8);
+    camLook.copy(rider).addScaledVector(fwd, top ? 5 : 8);
+    camLook.y = top ? rider.y - 0.6 : rider.y + 0.4 + Math.sin(pitch) * 5;
     const fov = TUNE.FOV_CRUISE * clamp(speed / TUNE.CRUISE, 0, 1) + (TUNE.FOV_GALLOP - TUNE.FOV_CRUISE) * clamp((speed - TUNE.CRUISE) / (TUNE.GALLOP - TUNE.CRUISE), 0, 1);
     cam.want(camAt, camLook, fov, TUNE.CAM_RATE, rider);
   }

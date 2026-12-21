@@ -324,6 +324,7 @@ export function createTame(C) {
   }
   function askName() {
     T.state = 'naming'; T.t = 0;
+    arcEl.classList.add('hidden');   // (the card asks now)
     const pool = NAMES.slice(), names = [];
     for (let i = 0; i < 3; i++) names.push(pool.splice(Math.floor(C.rand() * pool.length), 1)[0]);
     T.names = names;
