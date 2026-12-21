@@ -20,7 +20,7 @@ export const STEPS = ['intro', 'clues', 'pups', 'clam', 'done'];
 
 export function createCh2State() {
   const fresh = () => ({ step: 'intro', clues: [], met: false, held: [], placed: [], wrong: 0, key: false, done: false });
-  let s = fresh(), relics = {};
+  let s = fresh(), relics = {}, extra = {};   // ch3: extra: relics this chapter doesn't know, kept verbatim
   const subs = {};
   const api = {
     get s() { return s; }, get relics() { return relics; },
@@ -37,14 +37,16 @@ export function createCh2State() {
         s.held = uniq(c.held, (x) => OBJECTS.includes(x));
         s.placed = uniq(c.placed, (x) => s.held.includes(x));
       }
-      relics = {};   // only the known relics (the four treasures and the key), as true
+      relics = {}; extra = {};   // only the known relics (the four treasures and the key), as true
       const r = saved && saved.relics;
       if (r && typeof r === 'object' && !Array.isArray(r)) for (const k of [...OBJECTS, 'key']) if (r[k]) relics[k] = true;
+      // ch3: what later chapters keep there (the hat, saddle, bridle, ribbon) passes through as it was saved
+      if (r && typeof r === 'object' && !Array.isArray(r)) for (const k of Object.keys(r)) if (![...OBJECTS, 'key'].includes(k)) extra[k] = r[k];
       // keyfix: a save from before the relics (or a hand-edited one): what it says was won, and the key with all four
       for (const o of s.held) relics[o] = true;
       if (s.key) for (const k of [...OBJECTS, 'key']) relics[k] = true;
     },
-    write(saved) { saved.ch2 = JSON.parse(JSON.stringify(s)); saved.relics = { ...relics }; },
+    write(saved) { saved.ch2 = JSON.parse(JSON.stringify(s)); saved.relics = { ...relics, ...extra }; },   // ch3: (+ extra)
     withPups() { return OBJECTS.filter((o) => !s.held.includes(o)); },   // objects still being played with
     on(ev, f) { (subs[ev] ||= []).push(f); },
     emit(ev, ...a) { for (const f of subs[ev] || []) f(...a); },

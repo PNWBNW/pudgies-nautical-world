@@ -1,0 +1,42 @@
+{
+ "build": "/home/user/ch3-build",
+ "live": "/home/user/deep-dive",
+ "scratch": "/tmp/claude-0/s/926375762468/scratchpad/ch3c",
+ "doc": "/home/user/pudgies-nautical-world/docs/CHAPTER3.md",
+ "arc": "/home/user/pudgies-nautical-world/docs/STORY_ARC.md",
+ "harnessDir": "/tmp/claude-0/s/926375762468/scratchpad",
+ "quickRegress": "t4.js --mobile (flaky under load at the lantern catch: rerun alone once before calling it a failure), vfy/title.js, vfy/unlock.js, ch2/full.js --mobile (STRICT=1), ch2/resume.js, ch2merge/replay/replay.js, vfy/perf-reef.js, vfy/perf-rime.js, and the chapter 3 scenarios already written in /tmp/claude-0/s/926375762468/scratchpad/ch3b/part2/ and ch3b/part3/ (see their NOTES.md), and ch3b/part1/art3/stills-perf.js --mobile",
+ "fullRegress": "t4.js --mobile, t9.js --mobile, t16.js --mobile, clue/t.js, vfy/title.js, vfy/unlock.js, e5/vmenu.js, vfy/snorkel.js, maze/bot.js, rime/base.js (output must be identical to rime/base.json), vfy/perf-reef.js, vfy/perf-rime.js (600k triangles / 260 draw calls), vfy/rescue.js, vfy/roam.js, ch2/full.js --mobile with STRICT=1 and also OUTFIT=scuba, ch2/resume.js, ch2merge/replay/replay.js, ch2final/t/chirp.js, adv/tray.js, adv/keys.js, adv/trayvcard.js, keyfix/probe.js, vfyT/probe.js, bfix/probe.js, hprof/crown.js, plus every chapter 3 scenario in ch3b/part2, ch3b/part3 and ch3c/part*",
+ "parts": [
+  {
+   "n": "3b",
+   "title": "Clean-up left from parts 1 to 3",
+   "scope": "Parts 1 to 3 are already built and verified (earlier brief: /tmp/claude-0/s/926375762468/scratchpad/ch3b/BRIEF.md, notes in ch3b/part1/art3/NOTES.md, ch3b/part2/NOTES.md, ch3b/part3/NOTES.md; read them). Do NOT change the Blubber Bay cutscene art, words or layering (js/blubberbay.js, assets/stills): the creator approved the painted pictures. Fix only these leftovers: (1) while a replay button is armed on the title with all three replays and the Hat toggle showing, Dive in is pushed off screen (worst at 667x375 and 1280x720 with chapter two armed): keep the layout from re-flowing, and add an armed-state case to the title fit test; (2) at 667x375 the check badge on a map card covers part of its name now that three cards share the row; (3) the chapter three replay confirm text should say the hat, saddle, bridle and ribbon stay; (4) while a stills cutscene plays, warm.js's title-time drawing must stop (no WebGL draws during the cutscene) and the stills images should be preloaded while the title is idle so panel 1 has no long tasks.",
+   "exit": "with any replay armed, Dive in stays fully on screen at 667x375, 844x390 and 1280x720; no badge covers a card name; the confirm text names the bridle; zero WebGL draws in the first 1.5 s of the cutscene and no long task over 100 ms in panel 1 on --mobile; the stills tests in ch3b/part1/art3 still pass."
+  },
+  {
+   "n": 4,
+   "title": "Cowboys and talking",
+   "scope": "Doc sections 'Arriving at Waterville', 'Talking', 'The Coral Derby is coming up', 'Characters', 'HUD': speech marks over folk, the BUBBLE context word, talk cards, Ma Hattie, Dusty, Hollis, the kids, the riders out training, the rules board, the arrival beats and first hello. The folk are penguins in the same pudgy proportions as the approved cutscene art (tall egg body, big round head flowing into a wide belly, one continuous white face and belly, wide-set solid black oval eyes, small flat orange beak, big orange feet, cowboy hats and bandanas), drawn in the game's 3D ink look and within budget. Tom Finley sent you: folk react to 'Tom sent you' as the doc says. Story state goes in ch3 as the doc's save shape says.",
+   "exit": "one thumb can talk; no card opens untapped except Ma Hattie's first hello; talking never moves the camera or the penguin; every line of copy comes from the doc; works on --mobile and keyboard; under the perf budget with all folk in view."
+  },
+  {
+   "n": 5,
+   "title": "Grapes, stallions, sneak and catch",
+   "scope": "Doc sections 'Sea grapes' and 'Sneak and catch' and the relevant Build notes: sea grape flats with ripe and unripe clusters that regrow, picking and carrying grapes, the wild tide stallions (seahorse-like, original design, graceful and appealing: this is the creature the creator's daughter will care most about, so give its model, idle motion, ears/fins, eyes and reactions real love within about 2k triangles each), their herd behaviour, alertness and spooking, hiding in tall weed, creeping, offering grapes, the catch, HUD cues. Tune so a child can succeed and it feels gentle, never scary.",
+   "exit": "a careful player catches one in under 3 minutes; swimming in at full speed always spooks it; a hidden, creeping player can always reach it; unripe clusters can't be picked and the flats never run dry; done on the snorkel without an air warning; a bot scenario proves each of these on desktop and --mobile."
+  },
+  {
+   "n": 6,
+   "title": "Taming, riding and care",
+   "scope": "Doc sections 'Taming', 'Riding back, and looking after your stallion', 'Care, chores and choices', 'HUD', and the saddle and bridle relics from the trade: the taming mini-game, naming or not as the doc says, mounting with the red saddle and bridle with teal shell trim, riding controls (two fingers, and the keyboard keys in the doc), riding speed and feel (camera, bob, trail, sound), air while riding as the doc says, the stall at the Wet Barn and the three stall jobs, tiredness and recovery, the stallion's mood shown in its body. The first ride should feel like a reward: joyful, faster than swimming, smooth camera. The player is a full-size penguin sitting properly in the saddle, never clipping through the stallion.",
+   "exit": "first-time testers tame within three tries (prove with a bot that plays imperfectly); riding is measurably faster than swimming; two-finger controls only (and the keyboard keys in the doc); the three stall jobs work one-handed; a tired stallion is visibly slower and a cared-for one is back to full speed; ranch state saves and reloads; snorkel-only works."
+  },
+  {
+   "n": 7,
+   "title": "Mending day",
+   "scope": "Doc section 'Mending day' and the life lesson in 'The heart of chapter 3': the whole mending day beat with every job, who asks, the copy, the rewards and how it leads to the derby, with no way to fail. It runs again on Replay (use part 3's replayChapter(3)).",
+   "exit": "done in under 3 minutes by a bot with no way to fail; it runs again on Replay; state saves mid-way and resumes; works on --mobile and snorkel; perf budget holds."
+  }
+ ]
+}

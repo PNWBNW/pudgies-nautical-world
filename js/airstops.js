@@ -32,6 +32,11 @@ export const AIR_STOPS = {
     // ch2: on the clam's ledge, behind the old clam (26 m): a snorkeller can take their time at the placing tray
     { name: 'Clam spring', x: 53.9, z: 0.8, h: 14 },
   ],
+  // ch3: Waterville is shallow; two springs: one by the Whisper Weed out west, one on the Blue Dip's floor (24 m)
+  waterville: [
+    { name: 'Weed spring', x: -150, z: 64, h: 8 },
+    { name: 'Dip spring', x: 118, z: 138, h: 16 },
+  ],
 };
 export const STOP_R = 2.6;      // how close to the column's middle you have to be
 export const STOP_BREATHE = 9;  // how far above the mouth the bubbles are thick enough to breathe
@@ -62,7 +67,7 @@ export function createAirStops(scene, world, floorY, mapId) {
     mat.customProgramCacheKey = () => 'airstop-' + key;
     return mat;
   };
-  const rockCol = mapId === 'rime' ? 0x6f7f9a : 0x8a7fa8;
+  const rockCol = mapId === 'rime' ? 0x6f7f9a : mapId === 'waterville' ? 0xb8a07a : 0x8a7fa8;   // ch3: (+ waterville: sandstone)
   const mounds = new THREE.InstancedMesh(moundGeo, new THREE.MeshLambertMaterial({ color: rockCol, emissive: 0x1c2440 }), Math.max(1, stops.length));
   const lips = new THREE.InstancedMesh(lipGeo, thinFog(new THREE.MeshBasicMaterial({ color: 0x8ff6ff }), 'lip'), Math.max(1, stops.length));
   const o = new THREE.Object3D();

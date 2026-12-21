@@ -138,7 +138,9 @@ h2 { margin: 0; font-size: 24px; font-weight: 700; }
 .outfit-card ul { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; line-height: 1.35; opacity: 0.9; }
 .outfit-card .tag { position: absolute; top: -9px; right: 10px; background: #a66bff; border-radius: 999px; font-size: 11px; font-weight: 700; padding: 1px 9px; letter-spacing: 0.08em; }
 /* the map picker: two small cards under the outfits; a locked map shakes its head */
-.maps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.maps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }   /* ch3: three maps (was 1fr 1fr, gap 10px) */
+.maps .map-card { padding-right: 6px; gap: 5px; } .maps .map-card .mico { width: 28px; height: 28px; } .maps .map-card .mname { font-size: 14px; } .maps .map-card .msub { font-size: 11px; line-height: 1.1; }   /* ch3 */
+@media (max-width: 480px) { .maps { gap: 6px; } .maps .map-card { flex-direction: column; justify-content: center; text-align: center; gap: 2px; padding: 5px 4px; } .maps .map-card .mtxt { align-items: center; } .maps .map-card .mico { width: 24px; height: 24px; } }   /* ch3: three cards on a narrow phone: the icon over the name */
 .map-card { position: relative; display: flex; align-items: center; gap: 7px; min-height: 48px; padding: 4px 10px 4px 6px; background: rgba(255, 255, 255, 0.06); border: 2px solid var(--line); border-radius: 16px; text-align: left; touch-action: manipulation; color: #fff; }
 .map-card.sel { background: rgba(255, 255, 255, 0.18); border-color: #fff; box-shadow: 0 4px 0 rgba(6, 34, 74, 0.4); }
 .map-card .mico { width: 32px; height: 32px; flex: none; }
@@ -166,6 +168,7 @@ h2 { margin: 0; font-size: 24px; font-weight: 700; }
 @keyframes nope { 20% { transform: translateX(-5px); } 45% { transform: translateX(5px); } 70% { transform: translateX(-3px); } }
 body.map-rime #quest:not(.ch2) { display: none; }   /* ch2: on the Rime Coast '?' shows once chapter two's story is here (chapter2.js / ch2story add .ch2 at the dive's start) */
 body.map-rime #story-ghost { display: none; }   /* ch2: no ghost on the Rime Coast */
+body.map-waterville #quest:not(.ch3), body.map-waterville #story-ghost { display: none; }   /* ch3: on Waterville '?' shows once the story part is here (js/ch3story.js adds .ch3 at the dive's start); no ghost */
 .go { margin-top: 16px; width: 100%; min-height: 58px; border-radius: 999px; background: linear-gradient(180deg, #ffc163, var(--orange)); border: 4px solid #fff; color: #fff;
   font-size: 24px; font-weight: 700; box-shadow: 0 6px 0 rgba(6, 34, 74, 0.45); text-shadow: 0 2px 0 rgba(120, 50, 0, 0.35); touch-action: manipulation; }
 .go:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(6, 34, 74, 0.45); }
@@ -300,6 +303,9 @@ html, body { height: 100dvh; }
 .z-flats { --zb: radial-gradient(circle at 50% 48%, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0) 60%), linear-gradient(165deg, #9fe6e8, #3fa7bf); }
 .z-ice { --zb: radial-gradient(circle at 50% 48%, rgba(240, 252, 255, 0.78), rgba(240, 252, 255, 0) 60%), linear-gradient(165deg, #d8f6ff 0 14%, #7cc9ea 15%, #2c7fb8); }
 .z-walls { --zb: radial-gradient(circle at 50% 48%, rgba(190, 225, 255, 0.6), rgba(190, 225, 255, 0) 60%), linear-gradient(165deg, #3a7fae, #1d4a78 70%, #3d4a62); }
+.z-shallows { --zb: radial-gradient(circle at 50% 48%, rgba(255, 255, 255, 0.84), rgba(255, 255, 255, 0) 60%), linear-gradient(165deg, #8ff0ee, #36c3d8); }   /* ch3: Waterville's three */
+.z-ranch { --zb: radial-gradient(circle at 50% 48%, rgba(255, 240, 220, 0.78), rgba(255, 240, 220, 0) 60%), linear-gradient(165deg, #6fdcd0, #2aa3b8 70%, #e0a080); }
+.z-blue { --zb: radial-gradient(circle at 50% 48%, rgba(190, 235, 255, 0.6), rgba(190, 235, 255, 0) 60%), linear-gradient(165deg, #2ab0d6, #1373b0); }
 .z-deep { --zb: radial-gradient(circle at 50% 48%, rgba(125, 255, 214, 0.32), rgba(125, 255, 214, 0) 58%), linear-gradient(165deg, #183a6a, #06122e); }
 
 .jbook { position: relative; width: min(1100px, 100%); height: min(720px, 100%); padding: 0; overflow: hidden; text-align: left; border-radius: 24px;
@@ -318,7 +324,7 @@ html, body { height: 100dvh; }
 .jbar i { display: block; height: 100%; min-width: 10px; border-radius: 999px; background: linear-gradient(90deg, #ffd23f, #ff9a2e); transition: width 0.4s ease; }
 .jbar.full i { background: linear-gradient(90deg, #8dffb0, #5fe6ff); }
 /* which map's creatures: the reef's or the Rime Coast's */
-#jmaps { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin-top: 8px; padding: 3px; border-radius: 14px; background: rgba(3, 14, 46, 0.45); }
+#jmaps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));   /* ch3: (was 1fr 1fr) */ gap: 3px; margin-top: 8px; padding: 3px; border-radius: 14px; background: rgba(3, 14, 46, 0.45); }
 .jmap { position: relative; display: flex; align-items: center; gap: 4px; min-height: 40px; padding: 2px 5px 2px 3px; border-radius: 11px; border: 0; background: transparent; color: #fff; text-align: left; transition: background 0.15s, color 0.15s; }
 .jmap .mi { width: 22px; height: 22px; flex: none; }
 .jmap span { display: flex; flex-direction: column; min-width: 0; line-height: 1.1; }
@@ -326,6 +332,13 @@ html, body { height: 100dvh; }
 .jmap small { font-size: 10.5px; font-weight: 600; opacity: 0.75; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .jmap.on { background: #fff; color: var(--ink); box-shadow: 0 2px 0 rgba(3, 14, 46, 0.5); }
 .jmap.on.m-rime { background: linear-gradient(180deg, #ffffff, #dff4ff); }
+.jmap.on.m-waterville { background: linear-gradient(180deg, #ffffff, #fff1d6); }   /* ch3 */
+/* ch3: three maps side by side: the icon over the name, which may wrap */
+#jmaps .jmap { flex-direction: column; justify-content: center; gap: 1px; padding: 3px 1px; text-align: center; }
+#jmaps .jmap span { align-items: center; }
+#jmaps .jmap .mi { width: 20px; height: 20px; }
+#jmaps .jmap b { font-size: 10.5px; letter-spacing: -0.01em; white-space: normal; overflow: visible; line-height: 1.05; }
+#jmaps .jmap small { font-size: 10px; }
 .jmap.fresh::after { content: ""; position: absolute; top: -3px; right: -2px; width: 10px; height: 10px; border-radius: 50%; background: var(--pink); border: 2px solid #fff; }
 #jall { display: block; margin-top: 3px; font-size: 11.5px; font-weight: 600; opacity: 0.7; font-variant-numeric: tabular-nums; }
 .away { display: inline-flex; align-items: center; gap: 3px; font-weight: 700; }
@@ -369,6 +382,7 @@ html, body { height: 100dvh; }
 .jtab.fresh::after { content: ""; position: absolute; top: -2px; right: -1px; width: 11px; height: 11px; border-radius: 50%; background: var(--pink); border: 2px solid #fff; }
 .t-all i { background: conic-gradient(#74e4f7 0 25%, #2f96dc 0 50%, #1b4a9c 0 75%, #1a2168 0); }
 .t-flats i { background: #9fe6e8; } .t-ice i { background: linear-gradient(#fff 0 35%, #7cc9ea 36%); } .t-walls i { background: #3a7fae; } .t-deep i { background: #06122e; box-shadow: inset 0 0 0 2px #2b6a6a; }
+.t-shallows i { background: #8ff0ee; } .t-ranch i { background: #e0a080; } .t-blue i { background: #1373b0; }   /* ch3 */
 .t-sunlit i { background: #74e4f7; } .t-twilight i { background: #2f96dc; } .t-dark i { background: #1b4a9c; } .t-midnight i { background: #1a2168; } .t-squid i { background: #ff8a5c; }
 #jscroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 2px 12px 12px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.3) transparent; }
 #jsection { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 2px 2px 8px; }
@@ -510,6 +524,7 @@ html, body { height: 100dvh; }
   #jhome svg { width: 18px; height: 18px; }
   .jside .go { grid-area: close; align-self: end; margin: 0; min-height: 42px; padding: 0 8px; font-size: 15px; line-height: 1.1; white-space: normal; }
   #jmaps { margin-top: 4px; } .jmap { min-height: 35px; }
+  #jmaps .jmap { min-height: 30px; padding: 2px 1px; } #jmaps .jmap .mi { display: none; }   /* ch3: three maps and no height to spare: the names and counts only */
   #jreplay { display: none !important; } #jreplay2:not(.hidden) { display: inline-flex; }   /* replay: by "Start the journal over" instead */
 }
 /* replay: a phone on its side (taller than 340 px): "Replay chapter ..." and "Main menu" share a row, each its icon over its words;
@@ -524,6 +539,11 @@ html, body { height: 100dvh; }
   .jside:has(#jreplay:not(.hidden)) #jhome { grid-area: home; align-self: stretch; flex-direction: column; gap: 1px; min-height: 46px; margin: 0; padding: 3px 6px; border-radius: 16px; font-size: 12.5px; }
   #jreplay { grid-area: rep; align-self: stretch; flex-direction: column; gap: 1px; min-height: 46px; margin: 0; padding: 3px 6px; border-radius: 16px; font-size: 12px; line-height: 1.15; }
   #jreplay.armed { padding: 3px 8px; font-size: 12px; } #jreplay.armed .ricon { display: none; }
+  /* ch3: asking, the button holds all its words (chapter three's run to five lines): its row grows to fit them and the
+     outfit row steps aside for the question's 4 seconds, so no word is cut off or runs behind "Back to the water" */
+  .jside:has(#jreplay.armed) { grid-template-rows: auto auto minmax(min-content, 1fr) auto; }
+  .jside:has(#jreplay.armed) #jtools #outfit { display: none; }
+  #jreplay.armed { text-wrap: balance; }
 }
 @media (max-height: 340px) and (orientation: landscape) {   /* replay: no height for another row: "Replay chapter ..." takes the controls line's place (a player who has a chapter to replay knows them) */
   #title .panel:has(#replays:not(.hidden)) { grid-template-areas: "k o" "h o" "l m" "r g"; }
@@ -601,3 +621,62 @@ html, body { height: 100dvh; }
 /* the clue card's own button: the only thing that spends a ghost hint */
 #story-ghost { pointer-events: auto; display: block; margin: 7px 0 1px; min-height: 40px; padding: 6px 14px; border-radius: 999px; border: 2px solid rgba(255, 215, 102, 0.85); background: rgba(255, 215, 102, 0.16); color: var(--sun); font: 700 14px/1.1 inherit; font-family: inherit; cursor: pointer; touch-action: manipulation; }
 #story-ghost.hidden { display: none; }
+
+/* ch3: the Hat toggle under the outfit cards (shown once the Shardbearer's hat is held): a small switch, on by default */
+.hat-toggle { grid-column: 1 / -1; justify-self: center; display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 2px 8px 2px 8px; border-radius: 999px; border: 2px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08); color: #fff; font-size: 13.5px; font-weight: 700; touch-action: manipulation; }
+.hat-toggle[hidden] { display: none; }
+.hat-toggle .hico { width: 26px; height: 26px; flex: none; }
+.hat-toggle .hsw { position: relative; width: 34px; height: 20px; border-radius: 999px; background: rgba(0, 10, 30, 0.45); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25); transition: background 0.15s; }
+.hat-toggle .hsw i { position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+.hat-toggle[aria-pressed="true"] .hsw { background: #ffb44d; }
+.hat-toggle[aria-pressed="true"] .hsw i { transform: translateX(14px); }
+.hat-toggle[aria-pressed="false"] .hico { opacity: 0.5; }
+.hat-toggle:active { transform: translateY(2px); }
+@media (max-height: 520px) and (orientation: landscape) { .hat-toggle { min-height: 32px; font-size: 12.5px; padding: 1px 7px; } .hat-toggle .hico { width: 22px; height: 22px; } }
+@media (prefers-reduced-motion: reduce) { .hat-toggle .hsw, .hat-toggle .hsw i { transition: none; } }
+/* ch3: all three chapters to replay: "Replay one / two / three", in one row */
+#replays.three .replay .rch { display: none; }
+/* ch3: a phone on its side with the hat held: the outfit cards keep their picture and name (whoever holds the hat knows
+   the outfits), so the Hat toggle fits under them */
+@media (max-height: 520px) and (orientation: landscape) {
+  #title .outfits:has(#hat-toggle:not([hidden])) { gap: 6px 8px; }
+  #title .outfits:has(#hat-toggle:not([hidden])) .outfit-card ul { display: none; }
+}
+#title .outfits:has(#hat-toggle:not([hidden])) { row-gap: 6px; }   /* ch3: (the toggle's row sits close under the cards) */
+#title .outfits:has(#hat-toggle:not([hidden])) + .maps { margin-top: 8px; }
+@media (max-height: 340px) and (orientation: landscape) {   /* ch3: three short replays beside Dive in, in one row */
+  #title #replays.three { gap: 4px; flex-wrap: nowrap; } #title #replays.three .replay.link { padding: 2px 7px 2px 5px; gap: 3px; font-size: 12px; }
+}
+/* ch3: a replay button asking "Tap again ..." on the title: the button keeps its place and its size (its label, unseen,
+   still holds it open) and the question lies over the row of replay buttons, growing upward over the map cards, so
+   nothing on the title moves and Dive in stays where it is. The question is part of its button: a tap on it counts. */
+#replays { position: relative; }
+#replays .replay.link.armed { flex-basis: auto; }
+#replays .replay.link.armed:active { transform: none; }   /* (a transform would make the button the question's anchor) */
+#replays .replay.armed::after { content: attr(data-label); visibility: hidden; }
+#replays.three .replay.armed::after { content: attr(data-short); }
+#replays .replay.armed .ricon { visibility: hidden; }
+#replays .replay.armed .rtxt { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; box-sizing: border-box; min-height: 100%; display: flex; align-items: center; justify-content: center;
+  padding: 5px 12px; border-radius: 17px; border: 2px solid #ffc163; background: #4a3f3a; color: #ffe2b8; font-size: 12.5px; font-weight: 600; line-height: 1.2; text-align: center; text-wrap: balance;
+  box-shadow: 0 3px 0 rgba(6, 34, 74, 0.45), 0 0 0 3px rgba(6, 34, 74, 0.35); }
+@media (min-height: 521px) { #replays .replay.armed .rtxt { font-size: 13px; padding: 6px 14px; } }
+/* ch3: a card's check or lock sits on the corner by its picture (three cards share the row now: on the other corner it
+   lay over the end of "Rime Coast" and "Waterville") */
+.map-card .mlock, .map-card .mdone { right: auto; left: -7px; }
+@media (max-height: 520px) and (orientation: landscape) { .map-card .mlock, .map-card .mdone { top: -7px; left: -6px; width: 19px; height: 19px; } }
+/* ch3: three cards in the narrow column of a small phone on its side: the picture small beside the name, the line under
+   both (so "Rime Coast" and "Waterville" stay inside their cards); narrower still, the name alone */
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 760px) {
+  #title .maps { gap: 6px; }
+  .maps .map-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: center; gap: 1px 4px; padding: 4px 3px 4px 5px; }
+  .maps .map-card .mtxt { display: contents; }
+  .maps .map-card .mico { width: 18px; height: 18px; }
+  .maps .map-card .mname { font-size: 13px; }
+  .maps .map-card .msub { grid-column: 1 / -1; font-size: 10.5px; }
+  .map-card .mlock, .map-card .mdone { top: -8px; left: -7px; width: 16px; height: 16px; }
+}
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 600px) {
+  .maps .map-card { padding: 7px 2px 4px 6px; } .maps .map-card .mico { display: none; } .maps .map-card .mname { grid-column: 1 / -1; font-size: 12.5px; }
+  .map-card .mlock, .map-card .mdone { top: -10px; left: -9px; }
+}

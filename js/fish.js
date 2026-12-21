@@ -92,13 +92,42 @@ const RIME_SPECIES = [
     place: 'den', hug: [1.6, 2.4], aware: 11, cruise: 1, rest: 45, sec: 'deep',
     blurb: 'An old grump with a face full of crooked teeth and a patch of trench floor it thinks it owns. It does not run from you: it charges.', habitat: 'The deep trench floor', tip: 'Let it lunge, slip aside, then dash it as it turns back home. Three good dashes.' },
 ];
+// ch3: Waterville's nine: warm-water creatures of the lagoon (eight to catch, and the Old Shellback, a sea turtle you
+// tag and let swim on: tagOnly). sec: the journal's section (hud.js). place 'skim': just under the surface.
+const WV_SPECIES = [
+  { id: 'sergeant', name: 'Sergeant Stripe', tier: 'S', band: [0.5, 5], size: 0.48, sprint: 7, tired: 4, pts: 10, rarity: 'Common', group: 9, groups: 2, quirk: 'split', main: '#ffe16a', accent: '#2a3350', wMin: 10, wMax: 40,
+    sec: 'shallows', blurb: 'A little yellow fish in black stripes, always in a crowd. Startle the crowd and it splits in two.', habitat: 'Sunny shallows', tip: 'Dash into the thick of the crowd before it splits.' },
+  { id: 'boxfish', name: 'Box Bumble', tier: 'S', band: [1, 6], size: 0.5, sprint: 6, tired: 3.5, pts: 15, rarity: 'Common', group: 3, groups: 2, quirk: 'jink', main: '#ffd23f', accent: '#3a6ad0', wMin: 40, wMax: 260,
+    sec: 'shallows', blurb: 'Shaped like a little yellow box with blue spots, and it paddles like one too. Chased, it jinks this way and that.', habitat: 'Sunny shallows and coral heads', tip: 'Keep after it until it tires of jinking, then dash.' },
+  { id: 'needle', name: 'Glint Needle', tier: 'M', band: [0.3, 3], size: 0.9, sprint: 12, tired: 5, pts: 45, rarity: 'Uncommon', group: 3, groups: 1, quirk: 'zip', main: '#d8f4ff', accent: '#2fb0c8', wMin: 60, wMax: 420,
+    place: 'skim', aware: 8.5, cruise: 4.5, wiggle: 0.05, rest: 10, sec: 'shallows',
+    blurb: 'Long and thin as a reed, it skims along right under the surface and glints in the sun.', habitat: 'Just under the surface', tip: 'Swim near the top and watch for the glint. It races in straight lines: meet it where it hovers to turn.' },
+  { id: 'parrot', name: 'Crunch Parrot', tier: 'M', band: [2, 7], size: 0.85, sprint: 8, tired: 4, pts: 35, rarity: 'Uncommon', group: 2, groups: 2, quirk: 'arc', main: '#4fd6a8', accent: '#ff8ac8', wMin: 300, wMax: 1800,
+    sec: 'ranch', blurb: 'A green-and-pink fish with a beak like a parrot, nibbling coral with a crunch you can hear. It runs in a big curve and comes right back.', habitat: 'Ranch reef and the coral corrals', tip: 'Wait where the chase began: it curves right back to you.' },
+  { id: 'prickle', name: 'Prickle Puff', tier: 'M', band: [2, 8], size: 0.8, sprint: 8, tired: 2.5, pts: 40, rarity: 'Uncommon', group: 1, groups: 2, quirk: 'puff', main: '#e8c27a', accent: '#7a5a3a', wMin: 200, wMax: 1200,
+    sec: 'ranch', blurb: 'A sandy porcupine fish with big kind eyes. Out of breath, it blows up round and prickly.', habitat: 'Ranch reef', tip: 'Chase it until it puffs up, out of breath.' },
+  { id: 'spotray', name: 'Polka Ray', tier: 'M', band: [2, 10], size: 1.3, sprint: 9, tired: 3, pts: 50, rarity: 'Uncommon', group: 1, groups: 2, quirk: 'bury', main: '#e9d6a0', accent: '#3a6ad0', wMin: 800, wMax: 5200,
+    place: 'sand', hug: [0, 0], aware: 4.2, sprintT: 1.0, tiredT: 1.7, wave: 0.03, wiggle: 0, sec: 'ranch',
+    blurb: 'A round little ray covered in blue polka dots. It lies under a dusting of sand with only its eyes showing.', habitat: 'Sand between the coral', tip: 'Spot the eyes and the dots, and dash from a distance before it feels you coming.' },
+  { id: 'turtle', name: 'Old Shellback', tier: 'L', band: [1, 10], size: 1.9, sprint: 6.5, tired: 5, pts: 0, rarity: 'Epic', group: 1, groups: 1, quirk: 'home', main: '#8a9a5a', accent: '#d8c48a', wMin: 60000, wMax: 140000,
+    tagOnly: true, aware: 10, cruise: 0.9, rest: 30, sec: 'ranch',
+    blurb: 'A sea turtle older than anyone on the ranch can remember. You do not catch the Old Shellback: you swim alongside and tag its shell three times, and it swims on.', habitat: 'Ranch reef', tip: 'Three gentle tags. It always swims back to its own coral head.' },
+  { id: 'lemon', name: 'Lemonade Shark', tier: 'L', band: [3, 18], size: 2.3, sprint: 10, tired: 5, pts: 260, rarity: 'Epic', group: 1, groups: 1, quirk: 'glide', main: '#e8d27a', accent: '#fff6d0', wMin: 20000, wMax: 70000,
+    place: 'sand', hug: [1.5, 2.5], aware: 7, cruise: 1.5, wiggle: 0.05, rest: 40, sec: 'blue',
+    blurb: 'A pale yellow shark, gentle as a summer afternoon. It cruises low over the sand in long slow loops.', habitat: 'Out by the blue edge', tip: 'Three good dashes. It runs round the same loop every time: cut across and meet it.' },
+  { id: 'wvsquid', name: 'Sunset Squid', tier: 'M', band: [3, 20], size: 1.1, sprint: 13, tired: 8.5, pts: 110, rarity: 'Rare', group: 1, groups: 2, quirk: 'squid', main: '#ff9a5c', accent: '#ffe08a', wMin: 300, wMax: 1600,
+    bait: true, inks: 2, inkSize: 2.2, hug: [1, 3], aware: 8, cruise: 1.1, stareT: 2.2, rest: 20, sec: 'blue',
+    blurb: 'A squid the colours of a sunset that can paint itself to match the sand. Squirts ink and jets off backwards. Squid is the best bait there is for rod fishing.',
+    habitat: 'Sand and coral near the blue', tip: 'Look for a shimmer with eyes. A bubble ring breaks its disguise. Dash while it glides between jets, or once both squirts of ink are spent.' },
+];
 REEF_SPECIES.forEach((s) => { s.map = 'reef'; });
 RIME_SPECIES.forEach((s) => { s.map = 'rime'; });
+WV_SPECIES.forEach((s) => { s.map = 'waterville'; });   // ch3
 // Every creature on both maps (index: its place in this list, and in the fish module's meshes), and the ones on the map being played.
-export const ALL_SPECIES = [...REEF_SPECIES, ...RIME_SPECIES];
+export const ALL_SPECIES = [...REEF_SPECIES, ...RIME_SPECIES, ...WV_SPECIES];   // ch3: (+ Waterville's, after the others: their indices are as they were)
 ALL_SPECIES.forEach((s, i) => { Object.assign(s, { ...TIER[s.tier], ...s }, { index: i }); });
 export const SPECIES = ALL_SPECIES.filter((s) => s.map === MAP_ID);
-export const MAP_NAME = { reef: 'the Reef', rime: 'the Rime Coast' };
+export const MAP_NAME = { reef: 'the Reef', rime: 'the Rime Coast', waterville: 'Waterville' };   // ch3: (+ waterville)
 // 12400 -> "12,400 g"
 export const fmtGrams = (g) => Math.round(g).toLocaleString('en-US') + ' g';
 
@@ -528,6 +557,94 @@ const SHAPES = {
     eyes(p, B, 0.83, 0.5, 0.055, { fine: true, lid: '#4a5866', look: 0.6 });
     for (const s of [-1, 1]) p.push({ geo: S(8, 5), color: '#3b4856', pos: [s * 0.07, 0.12, 0.34], rot: [0.2, 0, s * -0.45], scale: [0.085, 0.024, 0.05] });
   },
+  // ---- ch3: Waterville's nine ----
+  sergeant(p, sp) {
+    const B = body({ z0: -0.33, z1: 0.45, w: 0.12, h: 0.26, peak: 0.58, full: 0.58, n: 14, m: 14, color: tone(sp.main, '#fff8d6', '#ffcf3a') });
+    p.push({ geo: B.geo });
+    for (const t of [0.72, 0.52, 0.32]) p.push({ geo: band(B, t - 0.035, t + 0.035, sp.accent) });
+    p.push({ geo: tail(sp.main, '#fff2ae', -0.27, 0.2, 0.22, { fork: 0.4 }) });
+    p.push({ geo: fin({ y0: 0.2, y1: 0.4, color: sp.main, edge: '#fff2ae', lead: (u) => 0.12 - u * 0.2, trail: (u) => -0.22 - u * 0.04 }) });
+    pectorals(p, B, 0.6, -0.3, 0.12, sp.main, '#fff2ae');
+    eyes(p, B, 0.84, 0.3, 0.084);
+  },
+  boxfish(p, sp) {
+    const B = body({ z0: -0.28, z1: 0.38, w: 0.2, h: 0.2, peak: 0.55, full: 0.25, nose: 0.3, n: 12, m: 8, color: tone(sp.main, '#fff4c0', '#f0b820') });
+    p.push({ geo: B.geo });
+    for (const [t, ang, r] of [[0.6, 0.5, 0.04], [0.42, 0.9, 0.035], [0.5, 0.1, 0.035], [0.3, 0.4, 0.03], [0.7, 1.1, 0.03], [0.35, -0.3, 0.03]]) stud(p, B, t, ang, () => S(8, 4), sp.accent, [r * 2, r * 2, 0.012], 1.0);
+    p.push({ geo: tail(sp.main, '#fff2ae', -0.27, 0.12, 0.14, { fork: 0.05, sweep: 0.2 }) });
+    pectorals(p, B, 0.62, -0.1, 0.1, sp.main, '#fff2ae', { chord: 0.8 });
+    eyes(p, B, 0.82, 0.35, 0.09, { fine: true });
+    p.push({ geo: S(8, 6), color: '#ff9a5c', pos: [0, -0.03, 0.385], scale: [0.06, 0.045, 0.04] });
+  },
+  needle(p, sp) {
+    const B = body({ z0: -0.42, z1: 0.62, w: 0.032, h: 0.04, peak: 0.42, full: 0.7, nose: 1.8, n: 16, m: 8,
+      color: (t, ny) => (Math.abs(ny) < 0.25 ? C(sp.accent) : ny < 0 ? C('#ffffff') : tint(sp.main, '#7fd8e8', 0.55)) });
+    p.push({ geo: B.geo });
+    p.push({ geo: tail(sp.accent, '#cff6ff', -0.36, 0.09, 0.13, { fork: 0.3, n: 6, m: 8, thick: 0.01 }) });
+    for (const s of [-1, 1]) p.push({ geo: fin({ y0: s * 0.022, y1: s * 0.09, n: 4, m: 6, thick: 0.009, color: sp.accent, edge: '#cff6ff', lead: (u) => -0.18 - u * 0.08, trail: (u) => -0.32 - u * 0.02 }) });
+    eyes(p, B, 0.66, 0.3, 0.032);
+  },
+  parrot(p, sp) {
+    const B = body({ z0: -0.36, z1: 0.46, w: 0.17, h: 0.24, peak: 0.55, full: 0.55, n: 16, m: 14, color: (t, ny) => tint(sp.main, ny < -0.2 ? '#c8f5e0' : '#2aa88a', ny < 0 ? 0.5 : sstep(0.2, 1, ny) * 0.5) });
+    p.push({ geo: B.geo });
+    p.push({ geo: band(B, 0.55, 0.62, sp.accent) });
+    p.push({ geo: band(B, 0.3, 0.35, sp.accent) });
+    p.push({ geo: S(12, 8), color: '#f6f0dc', pos: [0, -0.01, 0.45], scale: [0.11, 0.1, 0.1] });   // the beak
+    p.push({ geo: tail(sp.accent, '#ffd0e8', -0.3, 0.22, 0.24, { fork: 0.2 }) });
+    p.push({ geo: fin({ y0: 0.2, y1: 0.34, color: sp.accent, edge: '#ffd0e8', lead: (u) => 0.22 - u * 0.1, trail: (u) => -0.28 - u * 0.02 }) });
+    pectorals(p, B, 0.6, -0.3, 0.15, sp.accent, '#ffd0e8');
+    eyes(p, B, 0.82, 0.42, 0.075, { fine: true });
+  },
+  prickle(p, sp) {
+    const B = body({ z0: -0.34, z1: 0.42, w: 0.3, h: 0.28, peak: 0.55, full: 0.5, low: 1.05, n: 16, m: 16, color: tone(sp.main, '#fff4dc', '#c89a5a') });
+    p.push({ geo: B.geo });
+    for (let i = 0; i < 16; i++) {
+      const t = 0.22 + ((i * 5) % 8) * 0.075, ang = ((i % 5) - 1.6) * 0.42 + (i % 2) * 0.15;
+      stud(p, B, t, ang, () => new THREE.ConeGeometry(0.03, 0.11, 8).rotateX(Math.PI / 2), sp.accent, 1, 1.03);
+    }
+    for (const [t, ang, r] of [[0.5, 0.7, 0.05], [0.36, 0.3, 0.04], [0.62, 0.15, 0.04]]) stud(p, B, t, ang, () => S(8, 4), sp.accent, [r * 2, r * 2, 0.012], 1.0);
+    p.push({ geo: tail(sp.main, '#fff4dc', -0.3, 0.13, 0.16, { fork: 0.1 }) });
+    pectorals(p, B, 0.52, -0.1, 0.14, sp.main, '#fff4dc', { back: 0.45, down: 0.1, chord: 0.8 });
+    eyes(p, B, 0.8, 0.4, 0.12, { fine: true });
+  },
+  spotray(p, sp) {
+    const lead = (s) => lerp(0.36, -0.02, s ** 1.6), trail = (s) => lerp(-0.3, -0.08, s ** 0.8), thick = (s) => 0.07 * (1 - s) ** 1.3 + 0.006;
+    const wing = skin(16, 10, (t) => {
+      const x = lerp(-0.42, 0.42, t), s = Math.abs(x) / 0.42, L = lead(s), T = trail(s);
+      return { c: [x, 0.02 * s * s, (L + T) / 2], a: [0, 0, (L - T) / 2], b: [0, thick(s), 0], low: 0.55 };
+    }, (t, th) => (Math.sin(th) < -0.05 ? C('#fff8e6') : C(sp.main)));
+    p.push({ geo: wing });
+    for (const [x, z] of [[0.1, 0.12], [0.22, 0.02], [0.3, -0.06], [0.12, -0.08], [0.2, -0.16], [0.04, 0.0], [0.08, -0.2]]) for (const s of [-1, 1]) p.push({ geo: S(10, 4), color: sp.accent, pos: [s * x, thick(x / 0.42) * 0.97 + 0.003, z], scale: [0.05, 0.012, 0.05] });
+    for (const s of [-1, 1]) {
+      p.push({ geo: S(10, 7), color: '#ffffff', pos: [s * 0.07, 0.07, 0.18], scale: 0.05 });
+      p.push({ geo: S(8, 5), color: '#141820', pos: [s * 0.08, 0.085, 0.19], scale: [0.03, 0.03, 0.03] });
+    }
+    p.push({ geo: body({ z0: -0.75, z1: -0.2, w: 0.016, h: 0.016, peak: 0.9, full: 1, n: 8, m: 5, color: () => C(sp.main) }).geo });
+  },
+  turtle(p, sp) {
+    const shellC = (t, ny, th) => { const h = Math.sin(t * 31.7 + th * 9.1) * 43758.5, k = h - Math.floor(h); return ny < -0.1 ? C('#f2e6b8') : tint(sp.main, '#5a6a3a', sstep(0.55, 0.85, k) * 0.6); };
+    const B = body({ z0: -0.34, z1: 0.34, w: 0.34, h: 0.16, peak: 0.52, full: 0.4, low: 0.45, n: 14, m: 16, color: shellC });
+    p.push({ geo: B.geo });
+    for (const [t, ang, r] of [[0.5, 1.5, 0.08], [0.32, 1.5, 0.065], [0.68, 1.5, 0.065], [0.42, 1.0, 0.06], [0.6, 1.0, 0.06]]) stud(p, B, t, ang, () => S(8, 4), sp.accent, [r * 2, r * 2, 0.015], 1.0);
+    p.push({ geo: S(14, 10), color: '#a8b47a', pos: [0, 0.01, 0.42], scale: [0.15, 0.12, 0.18] });   // the head
+    for (const s of [-1, 1]) {
+      p.push({ geo: S(10, 7), color: '#ffffff', pos: [s * 0.055, 0.04, 0.47], scale: 0.042 });
+      p.push({ geo: S(8, 5), color: '#141820', pos: [s * 0.065, 0.045, 0.485], scale: 0.026 });
+      p.push({ geo: S(10, 6), color: '#a8b47a', pos: [s * 0.3, -0.02, 0.15], rot: [0, s * 0.6, s * 0.2], scale: [0.3, 0.035, 0.1] });   // front flippers
+      p.push({ geo: S(8, 6), color: '#a8b47a', pos: [s * 0.2, -0.02, -0.28], rot: [0, -s * 0.5, 0], scale: [0.14, 0.03, 0.08] });       // back flippers
+    }
+  },
+  lemon(p, sp) {
+    const B = body({ z0: -0.38, z1: 0.6, w: 0.11, h: 0.12, peak: 0.6, full: 0.6, nose: 0.9, n: 18, m: 14, color: tone(sp.main, '#fffbe8', '#c8b25a') });
+    p.push({ geo: B.geo });
+    p.push({ geo: fin({ y0: 0.09, y1: 0.3, color: sp.main, edge: '#f6e6a0', lead: (u) => 0.18 - u * 0.2, trail: (u) => 0.0 - u * 0.12 }) });
+    p.push({ geo: fin({ y0: 0.07, y1: 0.16, color: sp.main, edge: '#f6e6a0', lead: (u) => -0.12 - u * 0.06, trail: (u) => -0.22 - u * 0.04 }) });
+    p.push({ geo: fin({ y0: -0.05, y1: 0.3, n: 8, color: sp.main, edge: '#f6e6a0', lead: (u) => -0.32 - u * 0.12, trail: (u) => -0.38 - u * 0.2 }) });   // the tail's tall top lobe
+    p.push({ geo: fin({ y0: -0.05, y1: -0.16, color: sp.main, edge: '#f6e6a0', lead: (u) => -0.32 - u * 0.05, trail: (u) => -0.38 - u * 0.08 }) });
+    pectorals(p, B, 0.62, -0.5, 0.24, sp.main, '#f6e6a0', { back: 0.5, down: 0.5, chord: 0.5, roll: 0.2 });
+    eyes(p, B, 0.82, 0.25, 0.036, { fine: true });
+  },
+  wvsquid(p, sp) { squidShape(p, sp, { fins: 0.3, tent: 0.5, dots: false }); },
   shiver(p, sp) { squidShape(p, sp, { fins: 0.36, tent: 0.52, dots: false, frost: true }); },
   squib(p, sp) { squidShape(p, sp, { fins: 0.2, tent: 0.46, dots: false }); },
   jetter(p, sp) { squidShape(p, sp, { fins: 0.3, tent: 0.6, dots: true }); },
@@ -994,12 +1111,16 @@ export function createFish(scene, world, fx) {
         for (const hb of world.habitats) { const q = (hb.x - x) ** 2 + (hb.z - z) ** 2; if (q < bd && -hb.y + 2 > sp.band[0]) { bd = q; best = hb; } }
         if (best) { const a2 = rng() * 6.283, r2 = best.r * (0.5 + rng() * 0.6); x = best.x + Math.cos(a2) * r2; z = best.z + Math.sin(a2) * r2; if (Math.hypot(x - px, z - pz) < minD * 0.8) continue; }
       }
-      if (Math.hypot(x, z) > WORLD.radius - 12) continue;
+      if (world.edge ? world.edge(x, z) < 8 : Math.hypot(x, z) > WORLD.radius - 12) continue;   // ch3: (a map with walls: inside them)
       const fd = floorDepth(x, z);
       let depth;
       if (sp.place === 'sand') {            // on, or just over, open sand at the right depth
         depth = fd - sp.hug[0];
         if (depth < sp.band[0] || depth > sp.band[1] || !openSand(x, z, sp.size + 2)) continue;
+      } else if (sp.place === 'skim') {     // ch3: just under the surface (Waterville's needlefish)
+        const hi = Math.min(sp.band[1], fd - 1);
+        if (hi < sp.band[0] + 0.2) continue;
+        depth = lerp(sp.band[0], hi, rng());
       } else if (sp.place === 'blue') {     // out in open water, well clear of the bottom
         const hi = Math.min(sp.band[1], fd - 7);
         if (hi < sp.band[0] + 2) continue;

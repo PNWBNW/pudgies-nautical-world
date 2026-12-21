@@ -1,0 +1,398 @@
+[
+ {
+  "n": 1,
+  "layers": 4,
+  "srcs": [
+   "p01.webp",
+   "p01-fore.webp",
+   "svg",
+   "svg"
+  ],
+  "par": [
+   "transform",
+   "transform",
+   "transform",
+   "transform"
+  ],
+  "fx": [],
+  "idle": [
+   "opacity",
+   "transform"
+  ],
+  "cam": [
+   "transform"
+  ],
+  "whos": []
+ },
+ {
+  "n": 2,
+  "layers": 4,
+  "srcs": [
+   "p02.webp",
+   "p02-brine.webp",
+   "svg",
+   "svg"
+  ],
+  "par": [
+   "transform",
+   "transform",
+   "transform",
+   "transform"
+  ],
+  "fx": [
+   "transform"
+  ],
+  "idle": [
+   "opacity",
+   "transform"
+  ],
+  "cam": [
+   "transform"
+  ],
+  "whos": [
+   "Brinewick"
+  ]
+ },
+ {
+  "n": 3,
+  "layers": 4,
+  "srcs": [
+   "p03.webp",
+   "p03-post.webp",
+   "key.webp",
+   "svg"
+  ],
+  "par": [
+   "transform",
+   "transform",
+   "transform",
+   "transform"
+  ],
+  "fx": [
+   "transform+opacity"
+  ],
+  "idle": [
+   "transform"
+  ],
+  "cam": [
+   "transform"
+  ],
+  "whos": []
+ },
+ {
+  "n": 4,
+  "layers": 4,
+  "srcs": [
+   "p04.webp",
+   "p04-bow.webp",
+   "p04-puff.webp",
+   "svg"
+  ],
+  "par": [
+   "transform",
+   "transform",
+   "transform",
+   "transform"
+  ],
+  "fx": [],
+  "idle": [
+   "transform"
+  ],
+  "cam": [
+   "transform"
+  ],
+  "whos": []
+ },
+ {
+  "n": 5,
+  "layers": 4,
+  "srcs": [
+   "p05.webp",
+   "p05-hat.webp",
+   "svg",
+   "svg"
+  ],
+  "par": [
+   "transform",
+   "transform",
+   "transform",
+   "transform"
+  ],
+  "fx": [],
+  "idle": [
+   "transform",
+   "opacity",
+   "transform"
+  ],
+  "cam": [
+   "transform"
+  ],
+  "whos": []
+ },
+ {
+  "n": 6,
+  "layers": 3,
+  "srcs": [
+   "p06.webp",
+   "p06-hat.webp",
+   "svg"
+  ],
+  "par": [
+   "transform",
+   "transform",
+   "transform"
+  ],
+  "fx": [],
+  "idle": [
+   "transform",
+   "transform"
+  ],
+  "cam": [
+   "transform"
+  ],
+  "whos": []
+ },
+ {
+  "n": 7,
+  "layers": 4,
+  "srcs": [
+   "p07.webp",
+   "p07-fold.webp",
+   "p07-open.webp",
+   "svg"
+  ],
+  "par": [
+   "transform",
+   "transform",
+   "transform",
+   "transform"
+  ],
+  "fx": [],
+  "idle": [
+   "transform"
+  ],
+  "cam": [
+   "transform"
+  ],
+  "whos": []
+ },
+ {
+  "n": 8,
+  "layers": 2,
+  "srcs": [
+   "p08.webp",
+   "p08-paper.webp"
+  ],
+  "par": [
+   "transform"
+  ],
+  "fx": [],
+  "idle": [],
+  "cam": [
+   "transform"
+  ],
+  "whos": []
+ },
+ {
+  "n": 9,
+  "layers": 4,
+  "srcs": [
+   "p09.webp",
+   "p09-you.webp",
+   "svg",
+   "svg"
+  ],
+  "par": [
+   "transform",
+   "transform",
+   "transform",
+   "transform"
+  ],
+  "fx": [
+   "transform",
+   "transform"
+  ],
+  "idle": [
+   "transform",
+   "transform"
+  ],
+  "cam": [
+   "transform"
+  ],
+  "whos": []
+ },
+ {
+  "n": 10,
+  "layers": 4,
+  "srcs": [
+   "p10.webp",
+   "p10-tom.webp",
+   "p10-boots.webp",
+   "svg"
+  ],
+  "par": [
+   "transform",
+   "transform",
+   "transform",
+   "transform"
+  ],
+  "fx": [
+   "transform",
+   "transform"
+  ],
+  "idle": [
+   "transform",
+   "opacity"
+  ],
+  "cam": [
+   "transform"
+  ],
+  "whos": [
+   "Tom"
+  ]
+ },
+ {
+  "n": 11,
+  "layers": 4,
+  "srcs": [
+   "p11.webp",
+   "p11-tom.webp",
+   "p11-you.webp",
+   "svg"
+  ],
+  "par": [
+   "transform",
+   "transform",
+   "transform",
+   "transform"
+  ],
+  "fx": [
+   "transform",
+   "transform",
+   "transform"
+  ],
+  "idle": [
+   "transform"
+  ],
+  "cam": [
+   "transform"
+  ],
+  "whos": [
+   "Tom"
+  ]
+ },
+ {
+  "n": 12,
+  "layers": 4,
+  "srcs": [
+   "p12.webp",
+   "p12-tom.webp",
+   "p12-saddle.webp",
+   "svg"
+  ],
+  "par": [
+   "transform",
+   "transform",
+   "transform",
+   "transform"
+  ],
+  "fx": [
+   "transform",
+   "transform"
+  ],
+  "idle": [
+   "transform",
+   "opacity"
+  ],
+  "cam": [
+   "transform"
+  ],
+  "whos": [
+   "Tom"
+  ]
+ },
+ {
+  "n": 13,
+  "layers": 3,
+  "srcs": [
+   "p13-a.webp",
+   "p13-b.webp",
+   "svg"
+  ],
+  "par": [],
+  "fx": [],
+  "idle": [
+   "opacity"
+  ],
+  "cam": [],
+  "whos": []
+ },
+ {
+  "n": 14,
+  "layers": 4,
+  "srcs": [
+   "p14.webp",
+   "svg",
+   "p14-pier.webp",
+   "p14-you.webp"
+  ],
+  "par": [
+   "transform",
+   "transform",
+   "transform",
+   "transform"
+  ],
+  "fx": [
+   "transform"
+  ],
+  "idle": [
+   "transform"
+  ],
+  "cam": [
+   "transform"
+  ],
+  "whos": [
+   "Tom"
+  ]
+ },
+ {
+  "n": 15,
+  "layers": 3,
+  "srcs": [
+   "p15.webp",
+   "p15-you.webp",
+   "svg"
+  ],
+  "par": [],
+  "fx": [],
+  "idle": [
+   "transform",
+   "opacity"
+  ],
+  "cam": [],
+  "whos": []
+ },
+ {
+  "n": 16,
+  "layers": 3,
+  "srcs": [
+   "p16.webp",
+   "p16-you.webp",
+   "svg"
+  ],
+  "par": [
+   "transform",
+   "transform",
+   "transform"
+  ],
+  "fx": [],
+  "idle": [
+   "transform",
+   "transform"
+  ],
+  "cam": [
+   "transform"
+  ],
+  "whos": []
+ }
+]

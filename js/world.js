@@ -7,36 +7,44 @@ import { buildCave, caveDefs, meshCave, castToWall } from './cave.js';
 import { dressMaze } from './maze.js';
 import { createReef, createShells, forestAt, meadowAt, gardenAt, rubbleAt } from './reef.js';
 import { RIME_WORLD, RIME_ZONES, RIME_SHEET, rimeFloorDepth, rimeWaterColor, createRimeWorld } from './rime.js';
+import { WV_WORLD, WV_ZONES, WV_SHEET, wvFloorDepth, wvWaterColor, createWatervilleWorld } from './waterville.js';   // ch3: Waterville (its module does nothing as it loads)
 
 // Which sea this page shows, decided once as it loads: the one picked on the title screen last time (saved under
 // MAP_KEY), else the reef. The Rime Coast is chapter two: it opens only once chapter one is finished in the save
 // (SAVE_KEY), and nothing in the address can open it. Everything below is that map's: the reef's code is as it was.
 export const MAP_KEY = 'deep-breath-map';
 export const SAVE_KEY = 'deep-breath-v1';
-export const MAPS = ['reef', 'rime'];
+export const MAPS = ['reef', 'rime', 'waterville'];   // ch3: (was ['reef', 'rime'])
 // Chapter one is finished (the reef's story saved as done): the Rime Coast is open.
 export const chapterOneDone = (st) => !!st && typeof st === 'object' && (st.done === true || (Number.isInteger(st.step) && st.step >= 5));
 // replay: the Rime Coast stays open once chapter one has been finished, even while it is being played again (saved.completed.ch1)
 export const chapterOneOpen = (s) => !!s && typeof s === 'object' && (chapterOneDone(s.story) || !!(s.completed && typeof s.completed === 'object' && s.completed.ch1));
 export const savedChapterOne = () => { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return chapterOneOpen(s); } catch (_) { return false; } };   // replay: (was chapterOneDone(s.story))
+// ch3: chapter two is finished (or has been, and is being played again): Waterville is open
+export const chapterTwoOpen = (s) => chapterOneOpen(s) && ((!!s.ch2 && typeof s.ch2 === 'object' && s.ch2.done === true) || !!(s.completed && typeof s.completed === 'object' && s.completed.ch2));
+export const savedChapterTwo = () => { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return chapterTwoOpen(s); } catch (_) { return false; } };
 export const MAP_ID = (() => {
-  try { const m = localStorage.getItem(MAP_KEY); return m === 'rime' ? (savedChapterOne() ? 'rime' : 'reef') : 'reef'; } catch (_) { return 'reef'; }
+  try {
+    const m = localStorage.getItem(MAP_KEY);
+    return m === 'rime' ? (savedChapterOne() ? 'rime' : 'reef') : m === 'waterville' ? (savedChapterTwo() ? 'waterville' : 'reef') : 'reef';   // ch3: (+ waterville)
+  } catch (_) { return 'reef'; }
 })();
 const RIME = MAP_ID === 'rime';
+const WV = MAP_ID === 'waterville';   // ch3
 
-export const WORLD = RIME ? RIME_WORLD : {
+export const WORLD = RIME ? RIME_WORLD : WV ? WV_WORLD : {   // ch3: (+ WV)
   radius: 240,        // soft edge: a current turns you back
   shallowDepth: 12,   // the snorkel zone ends here
   maxDepth: 100,      // the bottom of the trench
 };
 // The water in four layers. `at` is the depth (metres) where each begins.
-export const ZONES = RIME ? RIME_ZONES : [
+export const ZONES = RIME ? RIME_ZONES : WV ? WV_ZONES : [   // ch3: (+ WV)
   { id: 'sunlit', name: 'Sunlit shallows', at: 0 },
   { id: 'twilight', name: 'Twilight', at: 15 },
   { id: 'dark', name: 'The dark', at: 45 },
   { id: 'midnight', name: 'Midnight', at: 75 },
 ];
-export const zoneAt = (depth) => (depth >= 75 ? 3 : depth >= 45 ? 2 : depth >= 15 ? 1 : 0);
+export const zoneAt = WV ? (depth) => (depth >= 15 ? 2 : depth >= 6 ? 1 : 0) : (depth) => (depth >= 75 ? 3 : depth >= 45 ? 2 : depth >= 15 ? 1 : 0);   // ch3: (Waterville's three)
 
 // Depth of the sea floor (metres, positive) at a point: a sunny shelf, the reef slope, a wall that
 // falls to a dark terrace, a second drop to the abyssal plain, and a trench cut through it all.
@@ -61,10 +69,10 @@ function reefFloorDepth(x, z) {
   d += (noise2(x * 0.21, z * 0.21) - 0.5) * 0.9;
   return clamp(d, 3.5, WORLD.maxDepth);
 }
-export const floorDepth = RIME ? rimeFloorDepth : reefFloorDepth;
+export const floorDepth = RIME ? rimeFloorDepth : WV ? wvFloorDepth : reefFloorDepth;   // ch3: (+ WV)
 export const floorY = (x, z) => -floorDepth(x, z);
 // The sea floor is drawn as one sheet of SEG x SEG cells over SIZE metres (fish.js lays the buried flatfish on it exactly).
-export const FLOOR_SHEET = RIME ? RIME_SHEET : { SIZE: 600, SEG: 272 };
+export const FLOOR_SHEET = RIME ? RIME_SHEET : WV ? WV_SHEET : { SIZE: 600, SEG: 272 };   // ch3: (+ WV)
 
 const WATER_STOPS = [
   [0, new THREE.Color('#3cc6e4')],
@@ -77,6 +85,7 @@ const WATER_STOPS = [
 ];
 export function waterColor(depth, out) {
   if (RIME) return rimeWaterColor(depth, out);
+  if (WV) return wvWaterColor(depth, out);   // ch3
   for (let i = 1; i < WATER_STOPS.length; i++) {
     const [d1, c1] = WATER_STOPS[i];
     if (depth <= d1 || i === WATER_STOPS.length - 1) {
@@ -94,6 +103,7 @@ function ramp(depth, stops) {
 
 export function createWorld(scene) {
   if (RIME) return createRimeWorld(scene);
+  if (WV) return createWatervilleWorld(scene);   // ch3
   const time = { value: 0 };
   const rand = mulberry32(20261213);
   const group = new THREE.Group();

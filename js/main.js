@@ -1,7 +1,7 @@
 // Deep Breath: the game loop. Rules and tuning numbers live in the block below.
 import * as THREE from '../vendor/three.module.min.js';
 import { clamp, lerp, damp, smoothstep } from './util.js';
-import { createWorld, floorY, WORLD, ZONES, zoneAt, MAP_ID, MAP_KEY, MAPS, SAVE_KEY, chapterOneDone, chapterOneOpen } from './world.js';   // replay: chapterOneOpen
+import { createWorld, floorY, WORLD, ZONES, zoneAt, MAP_ID, MAP_KEY, MAPS, SAVE_KEY, chapterOneDone, chapterOneOpen, chapterTwoOpen } from './world.js';   // replay: chapterOneOpen; ch3: chapterTwoOpen
 import { createPenguin } from './penguin.js';
 import { createFish, SPECIES, ALL_SPECIES, fmtGrams } from './fish.js';
 import { createFx } from './fx.js';
@@ -11,10 +11,14 @@ import { createPortraits } from './portrait.js';
 import { createHud } from './hud.js';
 import { createStory } from './story.js';
 import { createChapter2, ch2Subtitle } from './chapter2.js';   // ch2: (+ the Rime card's subtitle)
+// ch3: chapter three's code loads on Waterville only (the reef and the Rime Coast never fetch it)
+const CH3 = MAP_ID === 'waterville' ? await import('./chapter3.js') : null;
+const ch3Subtitle = (s) => (s && s.completed && typeof s.completed === 'object' && s.completed.ch3 ? 'Chapter three complete' : 'Chapter three');   // ch3: (as chapter3.js's)
 import { createAirStops } from './airstops.js';
 import { createTopside } from './surface.js';
 import { createInk, INK_ON } from './inkstyle.js';   // ink: the hand-inked style (js/inkstyle.js; localStorage 'ink'='0' turns it off)
 import { warmShaders } from './warm.js';   // hfix: every shader built ahead (js/warm.js)
+import { createSatchel, setSatchelSave, hasHat, wearsHat } from './satchel.js';   // ch3: the satchel on every map, and the hat
 
 const DEG = Math.PI / 180;
 export const TUNE = {
@@ -53,7 +57,8 @@ export const TUNE = {
   LEAP_DEPTH: 2.2, LEAP_RISE: 1.2, LEAP_PITCH: 0.25, LEAP_G: 13, LEAP_H: [1.9, 3.1], LEAP_D: [6, 8.5],
 };
 // Each map keeps its own picked-up shells (their ids are counted per map); points, fish, records and bait are shared.
-const SHELL_FIELD = MAP_ID === 'rime' ? 'rimeShellIds' : 'shellIds';
+const SHELL_FIELDS = { reef: 'shellIds', rime: 'rimeShellIds', waterville: 'watervilleShellIds' };   // ch3: (was a ternary on the Rime)
+const SHELL_FIELD = SHELL_FIELDS[MAP_ID];
 
 // ---------- renderer ----------
 const canvas = document.getElementById('game');
@@ -125,6 +130,7 @@ function load() {
       G.score = num(s.score);
       G.shells = num(s.shells);
       if (Array.isArray(s[SHELL_FIELD])) world.shellSystem.load(s[SHELL_FIELD].map(num));
+      G.chapterTwo = chapterTwoOpen(s);   // ch3: Waterville is open
       G.chapterOne = chapterOneOpen(s);   // replay: (was chapterOneDone(s.story)): a chapter one being replayed keeps the Rime Coast open
       markCompleted(saved);   // replay: an older save with chapter one (or two) finished gets its badge
       // a save from before the journal kept these: no first depths, and every page already found counts as looked at
@@ -149,18 +155,21 @@ function save() {
   if (G.replayed) return;   // replay: the replayed save is written and the page is reloading; nothing may write over it
   const s = snapshot();
   saved = s;
+  setSatchelSave(saved);   // ch3: the satchel reads the save as written
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (_) { /* storage unavailable: play on without saving */ }
   // finishing chapter one opens the Rime Coast there and then (and starting the journal over closes it again)
   const one = chapterOneOpen(s);   // replay: (was chapterOneDone(s.story))
-  if (one !== !!G.chapterOne) { G.chapterOne = one; refreshMaps(); }
+  const two = chapterTwoOpen(s);   // ch3: (and finishing chapter two opens Waterville)
+  if (one !== !!G.chapterOne || two !== !!G.chapterTwo) { G.chapterOne = one; G.chapterTwo = two; refreshMaps(); }
 }
-// replay: the chapters finished, kept apart from the progress Replay chapter resets: saved.completed = { ch1, ch2 }
+// replay: the chapters finished, kept apart from the progress Replay chapter resets: saved.completed = { ch1, ch2, ch3 }
 function markCompleted(s) {
   if (!s || typeof s !== 'object') return;
   const c = s.completed && typeof s.completed === 'object' ? { ...s.completed } : {};
   if (chapterOneDone(s.story)) c.ch1 = true;
   if (s.ch2 && typeof s.ch2 === 'object' && s.ch2.done) c.ch2 = true;
-  if (c.ch1 || c.ch2) s.completed = c;
+  if (s.ch3 && typeof s.ch3 === 'object' && s.ch3.done) c.ch3 = true;   // ch3:
+  if (c.ch1 || c.ch2 || c.ch3) s.completed = c;   // ch3: (+ ch3)
 }
 
 function setFwd() {
@@ -270,13 +279,31 @@ function takeShell(sh) {
 
 function tagIt(f) {
   const done = fish.tagFish(f, P);
+  if (done && f.sp.tagOnly) { taggedFree(f); return; }   // ch3: the Old Shellback is tagged, never caught: it swims on
   if (done) { catchIt(f, true); return; }
-  G.score += TUNE.TAG_POINTS;
+  if (!f.sp.tagOnly) G.score += TUNE.TAG_POINTS;   // ch3: (a tag-only creature is never scored)
   fx.spark(f.pos, 16, f.sp.accent, 6);
   audio.tag(); vibrate(30);
   G.hitStop = 0.05; G.fovKick = 5;
-  hud.toast(`+${TUNE.TAG_POINTS} <small>${f.sp.name} &middot; ${f.tags} of 3</small>`);
+  hud.toast(f.sp.tagOnly ? `Tag! <small>${f.sp.name} &middot; ${f.tags} of 3</small>` : `+${TUNE.TAG_POINTS} <small>${f.sp.name} &middot; ${f.tags} of 3</small>`);   // ch3: (tagOnly)
   P.dashHits++;
+}
+
+// ch3: a creature you only tag (sp.tagOnly: Waterville's sea turtle): the third tag puts it in the journal (its count,
+// where it was first met, a new page) and it swims on. No points, no weight, nothing to take home.
+function taggedFree(f) {
+  const sp = f.sp, isNew = !G.counts[sp.id];
+  G.counts[sp.id]++;
+  if (isNew) { G.firstDepth[sp.id] = Math.max(1, Math.round(-f.pos.y)); G.seen[sp.id] = false; hud.setMenuNew(true); }
+  f.tags = 0; f.immune = 20; f.state = 'bolt'; f.t = 1; f.origin.copy(f.pos);
+  fx.spark(f.pos, 22, sp.accent, 6);
+  audio.tag(); vibrate(40);
+  G.hitStop = 0.05; G.fovKick = 6;
+  if (G.lock === f) G.lock = null;
+  if (isNew) { hud.renderCards(G.counts, P.outfit); hud.flipCard(sp.id); hud.toast(`Tagged! <small>${sp.name} swims on</small>`, 'new'); audio.newCard(); }
+  else hud.toast(`Tagged again <small>${sp.name} swims on</small>`);
+  P.dashHits++;
+  save();
 }
 
 // A dash knocked a Suckerplum off its rock: now it can be caught, until it gets back.
@@ -365,10 +392,13 @@ function updatePlayer(dt) {
   P.kelp = world.kelpAround(P.pos);
   const cruise = TUNE.CRUISE[P.outfit] * (1 - 0.22 * P.kelp);   // thick kelp drags a little
   P.cool = Math.max(0, P.cool - dt); P.bubbleCd = Math.max(0, P.bubbleCd - dt); P.shakeCd = Math.max(0, P.shakeCd - dt);
+  const yaw0 = P.yaw;   // ch3: (moved up: the story's control turns too)
+  const ctrl = story.control?.(dt, P, inp) || null;   // ch3: the story steers this frame (the jump onto a stallion; later taming, riding): it has set P.yaw, P.pitch, P.vel itself
+  if (ctrl && ctrl.move) { G.lock = null; P.charging = false; P.dashT = 0; setFwd(); }
+  else {   // ch3: (everything a swimmer does, up to the air: skipped while the story steers)
 
   // look and turn
   const dashing = P.dashT > 0;
-  const yaw0 = P.yaw;
   const ctl = P.stunT > 0 ? 0 : 1;
   P.yaw -= inp.lookDX * TUNE.LOOK_SENS * ctl;
   P.pitch -= inp.lookDY * TUNE.LOOK_SENS * ctl;
@@ -378,7 +408,7 @@ function updatePlayer(dt) {
   setFwd();
 
   // what a dash would go for
-  G.lock = (canAct() || dashing) && P.inkT < TUNE.INK_BLIND * 0.5 ? fish.findLock(P.pos, P.fwd, G.lock, TUNE.LOCK_RANGE, TUNE.LOCK_CONE) : null;   // (nothing to aim at with ink in your eyes)
+  G.lock = (canAct() || dashing) && P.inkT < TUNE.INK_BLIND * 0.5 && !story.noLock?.(P) ? fish.findLock(P.pos, P.fwd, G.lock, TUNE.LOCK_RANGE, TUNE.LOCK_CONE) : null;   // (nothing to aim at with ink in your eyes) ch3: (nor a fish by a grazing stallion: its ring is the only one)
 
   // the view leans toward the locked fish while you swim at it; otherwise it levels out when you let go
   if (TUNE.CAM_ASSIST > 0 && G.lock && !dashing && inp.lookIdle > 0.7 && Math.abs(inp.moveX) < 0.35 && inp.moveY > 0.15) {
@@ -402,6 +432,7 @@ function updatePlayer(dt) {
     else if (inp.a.released || !inp.a.down) {
       const c = P.charge < 0.25 ? 0 : P.charge;
       P.charging = false;
+      if (story.takeDash?.(P, c)) { P.charge = 0; return; }   // ch3: the dash was the story's (the jump onto a stallion)
       if (tryLeap(c)) { P.charge = 0; return; }   // rising near open air: out of the water in an arc instead
       P.dashT = lerp(TUNE.TAP_TIME, TUNE.CHARGE_DASH_TIME, c);
       P.dashSpeed = lerp(TUNE.TAP_SPEED, TUNE.CHARGE_SPEED, c);
@@ -417,7 +448,8 @@ function updatePlayer(dt) {
   }
 
   // bubble ring
-  if (inp.b.pressed && canAct() && P.bubbleCd <= 0) {
+  const acted = inp.b.pressed && canAct() && !!story.act?.(P, inp);   // ch3: BUBBLE was used as its context word (TALK, ...): no ring, no air (not while stunned or floating up)
+  if (!acted && inp.b.pressed && canAct() && P.bubbleCd <= 0) {
     P.bubbleCd = TUNE.BUBBLE_COOLDOWN;
     P.air = Math.max(0, P.air - TUNE.BUBBLE_AIR);
     beak.copy(P.pos).addScaledVector(P.head, 1.1);
@@ -425,6 +457,8 @@ function updatePlayer(dt) {
     fx.fireRing(beak, v1, G.lock);
     audio.bubble();
   }
+
+  }   // ch3: (the story's control ends here: air, the surface, moving and colliding are as ever)
 
   // air
   const atSurface = P.surf !== null && P.surf - P.pos.y < TUNE.SURFACE_BAND;
@@ -452,7 +486,7 @@ function updatePlayer(dt) {
     if (Math.random() < 0.5) fx.bubbles(P.pos, 1, 0.2, 0.6);
   } else {
     P.atVent = false;
-    P.air = Math.max(0, P.air - dt);
+    if (!story.noAir?.()) P.air = Math.max(0, P.air - dt);   // ch3: (a talk card is open: the breath is held, not spent)
     if (P.air <= 0 && !P.floatUp) {
       P.floatUp = true; P.charging = false; P.dashT = 0; G.combo = 0; hud.setCombo(0);
       hud.toast('Out of air! <small>Floating up</small>', 'warn');
@@ -482,7 +516,7 @@ function updatePlayer(dt) {
   } else { G.surfUp = 0; G.surfStill = 0; }
 
   // swim
-  if (P.dashT > 0) {
+  if (ctrl && ctrl.move) { /* ch3: the story has set P.vel */ } else if (P.dashT > 0) {
     const t = P.dashTarget;
     if (t && !t.dead) {
       v1.copy(t.pos).sub(P.pos);
@@ -530,10 +564,11 @@ function updatePlayer(dt) {
     let thr = inp.moveY > 0 ? inp.moveY : inp.moveY * 0.35;
     if (inp.moveY === 0 && inp.moveX !== 0) thr = 0.3 * Math.abs(inp.moveX);
     if (P.charging) thr *= 0.6;
+    const ss = story.swimSpeed?.(P, inp, cruise * thr);   // ch3: the creep zone (a number replaces cruise x stick)
     if (P.surfaced) {   // along the top, held at the surface
-      v1.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)).multiplyScalar(cruise * thr * 0.8);
+      v1.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)).multiplyScalar(ss ?? cruise * thr * 0.8);   // ch3: (ss)
       v1.y = clamp((-0.35 - P.pos.y) * 3, -1, 2.5);
-    } else v1.copy(P.fwd).multiplyScalar(cruise * thr);
+    } else v1.copy(P.fwd).multiplyScalar(ss ?? cruise * thr);   // ch3: (ss)
     P.vel.lerp(v1, damp(3.2, dt));
     if (story.hold?.() && !inp.moving) P.vel.multiplyScalar(1 - damp(3, dt));   // ch2: the clam's placing tray: a still hover
   }
@@ -777,7 +812,8 @@ function placePenguin(dt) {
     G.bob += dt;
     penguin.root.position.y = lerp(P.pos.y, topside.waveY(P.pos.x, P.pos.z) - 0.18 + Math.sin(G.bob * 2.1) * 0.035, k);
   }
-  penguin.update(dt, { speed: P.vel.length(), turn: P.turnRate, dashing: P.dashing, charge: P.charging ? P.charge : 0, lampOn: P.lampOn, stunned: P.stunT > 0, lampPower: 1 + 0.9 * smoothstep(30, 80, -P.pos.y), tread: k, leap: G.leapK });
+  const sp = story.pose?.() || null;   // ch3: the story's pose (in a saddle): { ride, lean }
+  penguin.update(dt, { speed: P.vel.length(), turn: P.turnRate, dashing: P.dashing, charge: P.charging ? P.charge : 0, lampOn: P.lampOn, stunned: P.stunT > 0, lampPower: 1 + 0.9 * smoothstep(30, 80, -P.pos.y), tread: k, leap: G.leapK, ride: sp?.ride || 0, lean: sp?.lean || 0 });   // ch3: (ride, lean)
 }
 
 // The sea floor hides the view as surely as rock does (a cave's water runs under it, and does not).
@@ -830,7 +866,14 @@ function topCamera(dt, portrait, out, look) {
   const lift = 1.3;
   eyeOver(0.55);
   // the swing round goes whichever way ends clear of ice and rock (and not at all if neither does)
-  const idle = P.surfaced && G.surfStill > 2.5;
+  const busy = !!story.busy?.();   // ch3: somebody is in talking range, or a card is open
+  const idle = P.surfaced && G.surfStill > 2.5 && !busy;   // ch3: (no idle swing round while somebody is in talking range or a card is open: they stay in view)
+  // ch3: ... and the view holds as it is, swung round or not, until you touch something (talking never moves the camera):
+  // taken when they come into range while you are still, or once you have been still a moment and any swing has settled
+  // (the camera has caught up with you by then); let go at the first touch
+  if (!busy || !P.surfaced || G.surfStill <= 0) G.camHold = null;
+  else if (!G.camHold && G.surfStill > 0.4 && (!G.wasBusy || Math.abs(G.orbit) < 0.02)) G.camHold = { lookY: wy + 0.5 };
+  G.wasBusy = busy;
   if (idle && Math.abs(G.orbit) < 0.05) {
     G.orbitDir = 0;
     for (const sgn of [1, -1]) {
@@ -840,7 +883,7 @@ function topCamera(dt, portrait, out, look) {
       if (!iced && viewClear(vHead, vTry, 0.42) >= 1) { G.orbitDir = sgn; break; }
     }
   }
-  G.orbit = idle && G.orbitDir ? clamp(G.orbit + dt * 0.45 * G.orbitDir, -2.5, 2.5) : G.orbit * (1 - damp(3.5, dt));
+  G.orbit = idle && G.orbitDir ? clamp(G.orbit + dt * 0.45 * G.orbitDir, -2.5, 2.5) : G.camHold ? G.orbit : G.orbit * (1 - damp(3.5, dt));   // ch3: (held)
   const yaw = P.yaw + G.orbit, near = 1 - 0.28 * Math.abs(G.orbit) / 2.5;   // (swung round, it comes in a little closer)
   let best = -1;
   for (const [b, u] of [[1, 0], [0.85, 1.3], [0.7, 2.6], [0.3, 3.2]]) {   // straight behind; if ice or rock is in the way, higher and closer (last: almost overhead)
@@ -853,7 +896,7 @@ function topCamera(dt, portrait, out, look) {
   if (tt < 1) out.lerpVectors(vHead, out, Math.max(0.2, tt - 0.04));
   out.y = Math.max(out.y, wy + 0.4);
   const ahead = 2.2 * (1 - Math.abs(G.orbit) / 2.5);
-  look.set(P.pos.x + Math.sin(P.yaw) * ahead, (P.leap ? P.pos.y + 0.3 : wy + 0.5) + (portrait ? 0.6 : 0), P.pos.z + Math.cos(P.yaw) * ahead);
+  look.set(P.pos.x + Math.sin(P.yaw) * ahead, (P.leap ? P.pos.y + 0.3 : G.camHold ? G.camHold.lookY : wy + 0.5) + (portrait ? 0.6 : 0), P.pos.z + Math.cos(P.yaw) * ahead);   // ch3: (held: not riding the waves)
 }
 function updateCamera(dt) {
   const portrait = camera.aspect < 1;
@@ -879,7 +922,7 @@ function updateCamera(dt) {
   const top = P.surfaced || P.leap ? 1 : 0;
   G.topK = lerp(G.topK, top, damp(P.leap ? 9 : top ? 4 : 6, dt)); if (Math.abs(G.topK - top) < 0.003 || (!top && P.pos.y < -4)) G.topK = top;   // (well under: no more of the view from the top)
   if (G.topK > 0) { topCamera(dt, portrait, vTop, vLook); v1.lerp(vTop, G.topK); v2.lerp(vLook, G.topK); }
-  camPos.lerp(v1, damp(t < 1 || P.leap ? 14 : 9, dt));
+  if (!(G.camHold && G.topK >= 1)) camPos.lerp(v1, damp(t < 1 || P.leap ? 14 : 9, dt));   // ch3: (held: the camera stays put)
   const pivot = G.topK > 0 ? vHead : P.pos;   // (coming up, the camera is kept out of ice and rock from over the diver's head)
   if (SOL.dist(camPos.x, camPos.y, camPos.z) < 0.3 || underGround(camPos.x, camPos.y, camPos.z, 0.3)) camPos.lerpVectors(pivot, camPos, Math.max(0.16, viewClear(pivot, camPos, 0.36) - 0.03));
   camera.position.copy(camPos);
@@ -900,7 +943,7 @@ function updateHud(dt) {
   if (G.combo > 1 && G.time - G.lastCatch > TUNE.COMBO_WINDOW) { G.combo = 0; hud.setCombo(0); }
   hud.setAir(P.air / airMax, P.air, P.air < (P.outfit === 'snorkel' ? 6 : 30) && -P.pos.y >= TUNE.SURFACE_BAND);
   hud.setDepth(depth, WORLD.maxDepth);
-  hud.setButtons({ charge: P.charging ? P.charge : 0, dashReady: true, bubbleReady: P.bubbleCd <= 0, canAct: canAct() });
+  hud.setButtons({ charge: P.charging ? P.charge : 0, dashReady: true, bubbleReady: P.bubbleCd <= 0 || !!story.word?.(), canAct: canAct() });   // ch3: (a context word is never cooling)
   const airEdge = P.floatUp ? 0.9 : P.stunT > 0 ? 0.7 : 0;
   G.vig = lerp(G.vig, airEdge, damp(5, dt));
   hud.setVignette(G.vig, airEdge > 0);
@@ -986,6 +1029,7 @@ function frame(now) {
   // The journal covers the game and the game stands still behind it: the last picture stays on the canvas, so there is no
   // need to draw the whole sea again every frame (only once after a resize, which clears the canvas).
   if (G.journal && !G.redraw) return;
+  if (G.mode === 'cutscene') return;   // ch3: a still-picture cutscene covers the game, which stands still behind it
   G.redraw = false;
   step(real);
   if (inkStyle) inkStyle.render(); else renderer.render(scene, camera);   // ink:
@@ -1048,12 +1092,12 @@ function switchMap(id) {
 }
 function refreshMaps() {
   for (const c of document.querySelectorAll('.map-card')) {
-    const id = c.dataset.map, locked = id === 'rime' && !G.chapterOne;
+    const id = c.dataset.map, locked = id === 'rime' ? !G.chapterOne : id === 'waterville' ? !G.chapterTwo : false;   // ch3: (+ waterville)
     c.classList.toggle('sel', id === MAP_ID); c.classList.toggle('locked', locked);
     c.setAttribute('aria-pressed', String(id === MAP_ID));
     const sub = c.querySelector('.msub');
-    if (sub) sub.textContent = id === 'reef' ? 'Chapter one' : locked ? 'Finish chapter one to unlock' : ch2Subtitle(saved, refreshMaps);   // ch2: 'Chapter two complete' / 'Chapter two', by the save
-    c.classList.toggle('done', !locked && !!saved.completed?.[id === 'reef' ? 'ch1' : 'ch2']);   // replay: a finished chapter keeps its check
+    if (sub) sub.textContent = id === 'reef' ? 'Chapter one' : id === 'waterville' ? (locked ? 'Finish chapter two to unlock' : ch3Subtitle(saved)) : locked ? 'Finish chapter one to unlock' : ch2Subtitle(saved, refreshMaps);   // ch2: 'Chapter two complete' / 'Chapter two', by the save; ch3: (+ waterville)
+    c.classList.toggle('done', !locked && !!saved.completed?.[id === 'reef' ? 'ch1' : id === 'waterville' ? 'ch3' : 'ch2']);   // replay: a finished chapter keeps its check (ch3: + waterville)
   }
   refreshReplays();   // replay
 }
@@ -1063,19 +1107,20 @@ function setupMaps() {
   for (const c of document.querySelectorAll('.map-card')) {
     c.addEventListener('click', () => {
       const id = c.dataset.map;
-      if (id === 'rime' && !G.chapterOne) { c.classList.remove('nope'); void c.offsetWidth; c.classList.add('nope'); audio.start(); audio.miss?.(); return; }
+      if ((id === 'rime' && !G.chapterOne) || (id === 'waterville' && !G.chapterTwo)) { /* ch3: (+ waterville) */ c.classList.remove('nope'); void c.offsetWidth; c.classList.add('nope'); audio.start(); audio.miss?.(); return; }
       if (id !== MAP_ID) switchMap(id);
     });
   }
   if (MAP_ID === 'rime') document.querySelector('#title .lede').innerHTML = '<b>The Rime Coast.</b> A cold shore, a deep trench, and some pups who should know better.';
+  if (MAP_ID === 'waterville') document.querySelector('#title .lede').innerHTML = '<b>Waterville.</b> Warm water, rolling shores, and cowboys who look after their seahorses.';   // ch3
   // the Rime Coast was picked, then the journal was started over: world.js opened the reef instead; remember that
-  try { if (MAP_ID === 'reef' && localStorage.getItem(MAP_KEY) === 'rime') localStorage.setItem(MAP_KEY, 'reef'); } catch (_) { /* stay */ }
+  try { if (MAP_ID === 'reef' && MAPS.includes(localStorage.getItem(MAP_KEY)) && localStorage.getItem(MAP_KEY) !== 'reef') localStorage.setItem(MAP_KEY, 'reef'); } catch (_) { /* stay */ }   // ch3: (any locked map, was === 'rime')
   // chapter one finished in another tab: open the card here too
   addEventListener('storage', (e) => {
     if (e.key !== SAVE_KEY) return;
-    let one = false;
-    try { const s = JSON.parse(e.newValue || 'null'); one = chapterOneOpen(s); } catch (_) { /* unreadable: leave it */ return; }   // replay: (was chapterOneDone(s.story))
-    if (one !== !!G.chapterOne) { G.chapterOne = one; refreshMaps(); }
+    let one = false, two = false;
+    try { const s = JSON.parse(e.newValue || 'null'); one = chapterOneOpen(s); two = chapterTwoOpen(s); } catch (_) { /* unreadable: leave it */ return; }   // replay: (was chapterOneDone(s.story)); ch3: + two
+    if (one !== !!G.chapterOne || two !== !!G.chapterTwo) { G.chapterOne = one; G.chapterTwo = two; refreshMaps(); }
   });
 }
 
@@ -1106,6 +1151,56 @@ document.getElementById('brine-go')?.addEventListener('click', () => {
 });
 document.getElementById('brine-later')?.addEventListener('click', () => { saved.brinewick = saved.brinewick === 'went' ? 'went' : 'later'; save(); showBrinewick(false); });
 
+// ---------- ch3: the hat, and Waterville's first Dive in ----------
+// The Shardbearer's hat: worn once it is held (relics.hat), on every map, unless the Hat toggle under the outfit cards
+// took it off (saved.look = { hat: false }; no look in the save: on). The toggle shows only once the hat is held.
+const hatBtn = document.getElementById('hat-toggle');
+function applyHat() {
+  penguin.setHat(wearsHat(saved));
+  if (!hatBtn) return;
+  hatBtn.hidden = !hasHat(saved);
+  hatBtn.setAttribute('aria-pressed', String(wearsHat(saved)));
+  hatBtn.querySelector('.htxt').textContent = wearsHat(saved) ? 'Hat on' : 'Hat off';
+}
+function saveFromTitle() { P.outfit = G.chosen; save(); }   // (on the title the outfit picked is the one to keep)
+hatBtn?.addEventListener('click', (e) => {
+  e.preventDefault(); audio.start();
+  if (!hasHat(saved)) return;
+  saved.look = { hat: !wearsHat(saved) };
+  saveFromTitle(); applyHat(); audio.swap?.();
+});
+// Waterville's first Dive in (and the first after Replay chapter three) plays the Blubber Bay opening, then starts in
+// the water. Panel 13 is the trade (the compass to Tom; the hat, saddle and bridle to you): granted and saved there;
+// the last panel marks it seen. Closing the page before panel 13 changes nothing. Skip is offered once the hat is held
+// (it has been seen through the trade before). The game stands still behind it (frame() returns early).
+const ch3s = () => (MAP_ID === 'waterville' ? story.ch3 : null);
+let stills = null;
+// ch3: a picture story is on screen (the opening: G.mode; the dev entry plays over the title: its overlay is in the page).
+// While one is, nothing draws with WebGL: frame() stands still, and so do the title's warm-up drawing and the portraits.
+const stillsUp = () => G.mode === 'cutscene' || !!document.querySelector('#stills:not([hidden]):not(.st-gone)');
+const loadStills = () => Promise.all([import('./stills.js'), import('./blubberbay.js')]);
+async function diveIn() {
+  const c3 = ch3s();
+  if (!c3 || c3.s.seenOpening) { startDive(); return; }
+  if (G.mode !== 'title') return;
+  audio.start(); goLandscape();
+  G.mode = 'cutscene';
+  hud.el.title.classList.add('hidden');
+  input.state.enabled = false; input.reset();
+  const skippable = hasHat(saved);
+  let m;
+  try { m = await loadStills(); } catch (err) {   // (the pictures would not load: straight into the water, nothing traded)
+    console.warn('the opening did not load', err); G.mode = 'title'; startDive(); return;
+  }
+  const [{ createStills }, { BLUBBER_BAY }] = m;
+  stills ||= createStills();
+  await stills.play(BLUBBER_BAY, {
+    skippable, label: 'Blubber Bay',
+    onGrant: () => { c3.grantTrade(); saveFromTitle(); applyHat(); },
+    onDone: () => { c3.seeOpening(); saveFromTitle(); G.mode = 'title'; G.redraw = true; lastT = performance.now(); startDive(); },
+  });
+}
+
 // ---------- menus ----------
 function pickOutfit(name) {
   G.chosen = name;
@@ -1113,7 +1208,7 @@ function pickOutfit(name) {
   penguin.setOutfit(name);
 }
 document.querySelectorAll('.outfit-card').forEach((c) => c.addEventListener('click', () => { pickOutfit(c.dataset.outfit); audio.start(); audio.swap(); }));
-document.getElementById('start').addEventListener('click', startDive);
+document.getElementById('start').addEventListener('click', diveIn);   // ch3: (was startDive: Waterville's first Dive in plays the Blubber Bay opening first)
 hud.el.outfit.addEventListener('pointerdown', (e) => { e.preventDefault(); setOutfit(P.outfit === 'snorkel' ? 'scuba' : 'snorkel'); });
 hud.el.sound.addEventListener('pointerdown', (e) => { e.preventDefault(); audio.start(); audio.setMuted(!audio.muted); hud.setSound(!audio.muted); save(); });
 function openJournal(open) {
@@ -1167,28 +1262,33 @@ document.getElementById('ending-home')?.addEventListener('click', goHome);   // 
 const CHAPTERS = {
   1: { map: 'reef', key: 'ch1', label: 'Replay chapter one', confirm: 'Tap again to replay chapter one: its story and the reef\'s fish start over' },
   2: { map: 'rime', key: 'ch2', label: 'Replay chapter two', confirm: 'Tap again to replay chapter two: its story and the Rime Coast\'s fish start over (relics stay, as keepsakes)' },
+  3: { map: 'waterville', key: 'ch3', label: 'Replay chapter three', confirm: 'Tap again to replay chapter three: its story, your stallion and Waterville\'s fish start over (the hat, saddle, bridle and ribbon stay)' },   // ch3:
 };
+const CHAPTER_HERE = { reef: '1', rime: '2', waterville: '3' };   // ch3: each map's chapter (the journal's replay button)
 function chapterStates() {
-  const s = snapshot(), c = s.completed || {}, st = s.story && typeof s.story === 'object' ? s.story : null, c2 = s.ch2 && typeof s.ch2 === 'object' ? s.ch2 : null;
+  const s = snapshot(), c = s.completed || {}, st = s.story && typeof s.story === 'object' ? s.story : null, c2 = s.ch2 && typeof s.ch2 === 'object' ? s.ch2 : null, c3 = s.ch3 && typeof s.ch3 === 'object' ? s.ch3 : null;   // ch3: + c3
   return {
     1: { done: !!c.ch1, started: !!c.ch1 || !!(st && ((st.step | 0) > 0 || st.done || (st.hints | 0) > 0)) },
     2: { done: !!c.ch2, started: chapterOneOpen(s) && (!!c.ch2 || !!(c2 && (c2.done || c2.met || c2.key || (c2.step && c2.step !== 'intro') || c2.clues?.length || c2.held?.length || c2.wrong > 0))) },
+    3: { done: !!c.ch3, started: chapterTwoOpen(s) && (!!c.ch3 || !!s.ranch || !!(c3 && (c3.seenOpening || c3.traded || (c3.step && c3.step !== 'arrive') || c3.done))) },   // ch3:
   };
 }
 const replayBtns = [...document.querySelectorAll('.replay')];
 const replayArm = { btn: null, t: 0 };
+for (const b of replayBtns) { b.dataset.label = CHAPTERS[b.dataset.ch].label; b.dataset.short = b.dataset.label.replace(/^Replay chapter /, 'Replay '); }   // ch3: on the title an asking button keeps its label's size (style.css: .armed::after)
 function armReplay(btn) {
   clearTimeout(replayArm.timer); if (btn) replayArm.timer = setTimeout(() => armReplay(null), 4000);   // the question stands for 4 s
-  for (const b of replayBtns) { const on = b === btn; b.classList.toggle('armed', on); b.querySelector('.rtxt').textContent = on ? CHAPTERS[b.dataset.ch].confirm : CHAPTERS[b.dataset.ch].label; }
+  for (const b of replayBtns) { const on = b === btn; b.classList.toggle('armed', on); if (on) b.querySelector('.rtxt').textContent = CHAPTERS[b.dataset.ch].confirm; else b.querySelector('.rtxt').innerHTML = CHAPTERS[b.dataset.ch].label.replace(/^Replay chapter /, 'Replay <span class="rch">chapter </span>'); }   // ch3: ("chapter" in a span: with three on the title it goes, "Replay three")
   replayArm.btn = btn; replayArm.t = btn ? performance.now() : 0;
 }
 function refreshReplays() {
-  const st = chapterStates(), here = MAP_ID === 'reef' ? '1' : '2';
+  const st = chapterStates(), here = CHAPTER_HERE[MAP_ID];   // ch3: (was a ternary on the reef)
   for (const b of replayBtns) {
     if (b.closest('#journal')) b.dataset.ch = here;   // the journal offers this map's chapter
     b.classList.toggle('hidden', !st[b.dataset.ch].started);
   }
-  document.getElementById('replays')?.classList.toggle('hidden', !(st[1].started || st[2].started));
+  document.getElementById('replays')?.classList.toggle('hidden', !(st[1].started || st[2].started || st[3].started));   // ch3: (+ 3)
+  document.getElementById('replays')?.classList.toggle('three', st[1].started && st[2].started && st[3].started);   // ch3: (all three: short labels, one row)
   armReplay(null);
 }
 function replayChapter(n) {
@@ -1199,7 +1299,11 @@ function replayChapter(n) {
   s.counts = { ...G.counts }; s.records = { ...G.records }; s.firstDepth = { ...G.firstDepth }; s.seen = { ...G.seen };
   for (const sp of ALL_SPECIES) if (sp.map === ch.map) { s.counts[sp.id] = 0; s.records[sp.id] = 0; s.firstDepth[sp.id] = 0; s.seen[sp.id] = false; }
   if (n === 1) { s.story = { step: 0, done: false, hints: 0 }; delete s.brinewick; }   // echo 1, three hints; Brinewick comes again once it is done
-  else { delete s.ch2; delete s.ch2clam; }   // chapter two from its start (its key card and ending to come again); s.relics stays
+  else if (n === 2) { delete s.ch2; delete s.ch2clam; }   // chapter two from its start (its key card and ending to come again); s.relics stays
+  // ch3: chapter three from its start, as a new player would see it: the story (and with it the trade, so the compass is
+  // back in the satchel for Tom), the stallion and the ranch's records go; the hat, saddle, bridle, ribbon (relics), the
+  // look, the snails already paid (ch3paid) and Waterville's shells stay, as do shells, bait, points and other maps' fish
+  else { delete s.ch3; delete s.ranch; }
   G.replayed = true; saved = s;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (_) { /* storage unavailable: nothing to replay from */ }
   audio.swap?.();
@@ -1208,6 +1312,12 @@ function replayChapter(n) {
 for (const b of replayBtns) b.addEventListener('click', (e) => {
   e.preventDefault(); e.stopPropagation(); audio.start();
   const since = performance.now() - replayArm.t;
+  // ch3: on the title the question lies over the other replay buttons: a tap where another one sits asks about that one
+  // (as it did when each button kept its own place), it never confirms this one
+  if (replayArm.btn === b && e.detail > 0) for (const o of replayBtns) {
+    if (o === b || o.parentNode !== b.parentNode || o.classList.contains('hidden')) continue;
+    const r = o.getBoundingClientRect(); if (r.width > 0 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { armReplay(o); return; }
+  }
   if (replayArm.btn !== b || since > 4000) { armReplay(b); return; }
   if (since < 450) return;   // review: a quick double tap is one tap; the question has to be on screen a moment before it counts
   replayChapter(+b.dataset.ch);
@@ -1216,7 +1326,7 @@ let resetArmed = 0;
 function armReset(on) {
   const b = document.getElementById('jreset');
   resetArmed = on ? performance.now() : 0;
-  b.textContent = on ? 'Tap again to clear every fish, all points and both chapters' : 'Start the journal over';
+  b.textContent = on ? 'Tap again to clear every fish, all points and every chapter' : 'Start the journal over';   // ch3: (was "both chapters")
   b.classList.toggle('armed', on);
 }
 document.getElementById('jreset').addEventListener('click', () => {
@@ -1225,14 +1335,18 @@ document.getElementById('jreset').addEventListener('click', () => {
   armReset(false);
   for (const sp of ALL_SPECIES) { G.counts[sp.id] = 0; G.records[sp.id] = 0; G.firstDepth[sp.id] = 0; G.seen[sp.id] = false; }
   G.score = 0; hud.setScore(0); G.shells = 0; G.bait = 0; world.shellSystem.reset(); hud.setShells(0); hud.setBait(0); story.restart();
-  for (const m of MAPS) delete saved[m === 'rime' ? 'rimeShellIds' : 'shellIds'];   // (the other map's shells come back too)
+  for (const m of MAPS) delete saved[SHELL_FIELDS[m]];   // (the other maps' shells come back too) ch3: (was a ternary on the Rime)
   delete saved.completed;   // replay: the finished-chapter checks go too, so the Rime Coast closes again as before
   // merge: a full fresh start: chapter two's progress, the clam's and the relics go too (on the Rime its live state is
   // emptied as well, so save() below writes a fresh chapter two and no relics; on the reef they are simply gone)
   delete saved.ch2; delete saved.relics; delete saved.ch2clam;
+  // ch3: and chapter three's: its story, the ranch, the Hat toggle, and the snails paid (every pearl shell comes back
+  // with the reset, so the snails' pay does too)
+  delete saved.ch3; delete saved.ranch; delete saved.look; delete saved.ch3paid;
   story.loadSave?.({});
+  applyHat();   // ch3: (no hat any more)
   save();
-  if (MAP_ID === 'rime') { leave('reef'); return; }   // the Rime Coast is locked again: back to the title, on the reef
+  if (MAP_ID !== 'reef') { leave('reef'); return; }   // the Rime Coast (and Waterville) is locked again: back to the title, on the reef (ch3: was === 'rime')
   refreshReplays();   // replay
   renderJournal(); hud.renderCards(G.counts, P.outfit);
 });
@@ -1243,7 +1357,7 @@ document.getElementById('how').textContent = touch
   ? 'Left thumb swims forward and back. Right thumb steers: side to side, up and down. Tap DASH, or hold it to charge.'
   : 'W swims, A and D turn, drag the mouse (or arrow keys) to look. Space dashes: tap, or hold to charge. Shift blows a bubble ring.';
 
-story = (MAP_ID === 'rime' ? createChapter2 : createStory)(scene, world, fish, fx, audio, hud, {
+story = (MAP_ID === 'rime' ? createChapter2 : MAP_ID === 'waterville' ? CH3.createChapter3 : createStory)(scene, world, fish, fx, audio, hud, {   // ch3: (+ waterville)
   addScore(n) { G.score += n; }, save, player: P, shells: () => G.shells,
   sting(from) {
     if (P.stunT > 0 || G.time - (G.stungAt || -99) < TUNE.STUN_TIME + TUNE.STUN_GRACE) return;
@@ -1254,8 +1368,17 @@ story = (MAP_ID === 'rime' ? createChapter2 : createStory)(scene, world, fish, f
   },
   pause(on) { G.paused = on; input.state.enabled = !on; if (on) { input.reset(); P.charging = false; } },
   slowMo(t) { G.slowT = Math.max(G.slowT, t); },   // ch2: pups (an intercepted pass: a moment of slow motion)
+  topside: MAP_ID === 'waterville' ? topside : undefined,   // ch3: the derby spike clears the sea (topside.setClear)
+  input: input.state, time: () => G.time, playing: () => G.mode === 'play' && !G.paused && !rotateUp(),   // ch3: for the story's parts (talking: the marks hide when the game stands still)
+  penguin, renderer, rewarm: () => warmShaders(renderer, scene, camera, inkStyle, penguin.root),   // ch3: (part 5: the rider's seat; a mesh made mid-dive is built at once)
 });
 load();
+setSatchelSave(saved);   // ch3: the satchel reads the save (relics, ch3.traded, look)
+if (MAP_ID !== 'rime') createSatchel(hud, () => saved, MAP_ID);   // ch3: (the Rime Coast keeps chapter two's satchel page, which reads the same)
+applyHat();
+// ch3: while the title waits, the opening's pictures start on their way (only when it is going to play)
+// (every picture fetched, the first three panels' decoded, the player and its style sheet made: panel 1 opens with no long task)
+if (ch3s() && !ch3s().s.seenOpening) setTimeout(() => { if (G.mode === 'title') loadStills().then(([st, bb]) => { if (G.mode === 'title') stills ||= st.createStills(); return st.preload?.(bb.BLUBBER_BAY, { decode: 3 }); }).catch(() => {}); }, 2500);
 pickOutfit(G.chosen);
 hud.setSound(!audio.muted);
 hud.setShells(G.shells);
@@ -1268,7 +1391,10 @@ const portraits = createPortraits(fish.meshes);
 hud.setPortraits(portraits);
 {
   const idle = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 80));   // (in the gaps between frames, where the browser can say)
-  const warm = () => { if (portraits.next()) idle(warm); };
+  const warm = () => {
+    if (stillsUp()) { setTimeout(() => idle(warm), 300); return; }   // ch3: not while a picture story plays (each portrait is a WebGL draw and a long task)
+    if (portraits.next()) idle(warm);
+  };
   setTimeout(() => idle(warm), 700);
 }
 resize();
@@ -1276,8 +1402,15 @@ resize();
 fish.populate(SPAWN.x, SPAWN.z, SPAWN.yaw);
 setupMaps();
 requestAnimationFrame(frame);
-setTimeout(() => warmShaders(renderer, scene, camera, inkStyle, penguin.root, () => G.mode === 'title'), 300);   // hfix: behind the title, once it has drawn
+setTimeout(() => warmShaders(renderer, scene, camera, inkStyle, penguin.root, () => (stillsUp() ? 'wait' : G.mode === 'title')), 300);   // hfix: behind the title, once it has drawn
 
 // For tests and tuning from the console.
-window.__dive = { story, P, G, TUNE, fish, fx, hud, portraits, audio, input, world, camera, renderer, scene, step, startDive, setOutfit, SPECIES, ALL_SPECIES, fmtGrams, save, mapId: MAP_ID, showBrinewick, BERG, airStops,
+window.__dive = { penguin, applyHat, replayChapter, armReplay, stills: () => stills, ink: inkStyle, story, P, G, TUNE, fish, fx, hud, portraits, audio, input, world, camera, renderer, scene, step, startDive, setOutfit, SPECIES, ALL_SPECIES, fmtGrams, save, mapId: MAP_ID, showBrinewick, BERG, airStops,
   topside, surface: { at: surfaceNow, onStill: onSurfaceStill }, tryLeap, leapClear };
+
+// ch3: a dev entry for the still-picture cutscenes, before the map exists: ?stills=blubber plays the Blubber Bay opening
+// over the title (&skip=1 allows Skip). It stores nothing; nothing of it loads without the parameter.
+{
+  const q = new URLSearchParams(location.search);
+  if (q.get('stills')) import('./stills.js').then((m) => m.devPlay(q.get('stills'), { skippable: q.get('skip') === '1' }));
+}

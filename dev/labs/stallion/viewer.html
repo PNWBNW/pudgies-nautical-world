@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tide stallion</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #4fd8e2; font: 13px/1.3 system-ui, sans-serif; color: #063a44; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+  #ui { position: fixed; left: 8px; top: 8px; background: #ffffffcc; border-radius: 10px; padding: 8px 10px; display: grid; gap: 4px; max-width: 220px; }
+  #ui label { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  #ui input[type=range] { width: 110px; }
+  body.auto #ui { display: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui"></div>
+<script type="module">
+// Served with the game's own files beside it: ./vendor/three.module.min.js, ./js/inkstyle.js (the game's ink pass, so
+// this is the look it will have in the game), ./js/penguin.js (the game's own penguin, read only: the rider in the
+// pictures is the real one) and ./js/stallion.js (this folder's module). shots.js maps them.
+import * as THREE from './vendor/three.module.min.js';
+import { createInk } from './js/inkstyle.js';
+import { createStallion, COAT_NAMES, MOOD_NAMES, TELLS, RIDER_ACCENTS } from './js/stallion.js';
+import { createPenguin, RIDE_SEAT } from './js/penguin.js';
+
+const AUTO = new URLSearchParams(location.search).has('auto');
+document.body.classList.toggle('auto', AUTO);
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(62, 1, 0.15, 260);
+scene.add(camera);
+// Waterville's light (waterville.js): bright, shallow, a little murky
+scene.fog = new THREE.FogExp2(0x4fd8e2, 0.017);
+scene.background = new THREE.Color(0x4fd8e2);
+const hemi = new THREE.HemisphereLight(0xe8fbff, 0x3a7a8a, 1.3);
+const sun = new THREE.DirectionalLight(0xffe7b8, 1.55);
+sun.position.set(-0.5, 0.8, -0.45);
+scene.add(hemi, sun);
+const floorMat = new THREE.MeshLambertMaterial({ color: 0xeadfae });
+floorMat.userData.inkSoft = true;
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), floorMat);
+floor.rotation.x = -Math.PI / 2; floor.position.y = -3.4;
+scene.add(floor);
+const ink = createInk(renderer, scene, camera);
+
+function size() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', size); size();
+const draw = () => { if (ink) ink.render(); else renderer.render(scene, camera); };
+
+// the rider. 'penguin': the game's own model (the pudgy egg), sat with its own seated pose as penguin-lab's MERGE.md
+// says ("The seated pose": the root RIDE_SEAT above the saddle's top, stood upright, update with ride: 1). Nothing else
+// is done to it. 'capsule': a stand-in the size of the penguin's box (2 m long, 0.8 m through), for comparison.
+const SEAT = { up: RIDE_SEAT, back: 0.03, lean: 0, pose: { ride: 1, speed: 0, lean: 0 } };   // INTEGRATION.md, "The seat"
+// (The satchel: js/penguin.js turns it round the egg by itself in the saddle now (0.62 rad, 3% looser), so the viewer no
+// longer does it from outside; INTEGRATION.md, "The satchel".)
+function makeRider(kind, seat = {}) {
+  const S = { ...SEAT, ...seat, pose: { ...SEAT.pose, ...(seat.pose || {}) } };
+  const g = new THREE.Group();
+  if (kind === 'capsule') {
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 1.2, 8, 20), new THREE.MeshLambertMaterial({ color: 0x2b3a67 }));
+    body.position.y = 1.0;
+    const tummy = new THREE.Mesh(new THREE.SphereGeometry(0.33, 16, 12), new THREE.MeshLambertMaterial({ color: 0xfbfaf3 }));
+    tummy.position.set(0, 0.9, 0.17); tummy.scale.set(1, 1.7, 0.7);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.26, 12), new THREE.MeshLambertMaterial({ color: 0xffa02e }));
+    beak.position.set(0, 1.62, 0.45); beak.rotation.x = Math.PI / 2;
+    g.add(body, tummy, beak);
+    g.rotation.x = 0.04;
+    g.userData.inkHero = true;
+    return g;
+  }
+  const p = createPenguin(S.look || {});
+  p.setHat(S.hat ?? true);
+  if (S.outfit) p.setOutfit(S.outfit);
+  p.root.position.set(0, S.up, -S.back);
+  p.root.rotation.x = -Math.PI / 2 + S.lean;      // upright: its crown up the seat's +Y, its belly to the seat's +Z
+  g.userData.pose = S.pose;
+  p.root.traverse((o) => { if (o.isLight) o.visible = false; });
+  for (let i = 0; i < 40; i++) p.update(1 / 30, S.pose);
+  g.add(p.root);
+  g.userData.penguin = p;
+  return g;
+}
+function makeGrape() {
+  const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color: 0x8a4fd0, emissive: 0x3a1a70, emissiveIntensity: 0.5 });
+  for (const [x, y, z] of [[0, 0, 0], [0.07, -0.02, 0.03], [-0.07, -0.02, 0.02], [0, -0.08, 0.05], [0.02, 0.05, 0.06]]) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), m); b.position.set(x, y, z); g.add(b); }
+  g.userData.inkHero = true;
+  return g;
+}
+
+let herd = [];
+function clear() { for (const h of herd) { scene.remove(h.s.group); h.s.dispose(); } herd = []; }
+const riderKind = (r) => (r === true ? 'penguin' : r);
+function add(cfg = {}) {
+  const s = createStallion({ coat: cfg.coat || 'seagrass', saddled: !!cfg.saddled, seed: cfg.seed ?? herd.length, scale: cfg.scale, accent: cfg.accent });
+  s.group.position.set(cfg.x || 0, cfg.y || 0, cfg.z || 0);
+  s.group.rotation.y = cfg.ry || 0;
+  if (cfg.mood) s.setMood(cfg.mood);
+  if (cfg.tell) s.setTell(cfg.tell);
+  let rider = null;
+  if (cfg.rider) { rider = makeRider(riderKind(cfg.rider), cfg.seat); s.seatAnchor.add(rider); }
+  if (cfg.grape) s.mouthAnchor.add(makeGrape());
+  scene.add(s.group);
+  s.group.updateMatrixWorld(true);
+  if (cfg.lookAt) s.lookAt(new THREE.Vector3(...cfg.lookAt));
+  const h = { s, state: { speed: 0, turn: 0, alert: 0, tired: 0, eating: false, spooked: false, ...(cfg.state || {}) } };
+  herd.push(h);
+  const steps = Math.round((cfg.simulate ?? 2) * 60);
+  if (cfg.spookAfter != null) { const st0 = { ...h.state, spooked: false }; for (let i = 0; i < Math.round(cfg.spookAfter * 60); i++) s.update(1 / 60, st0); }
+  const ride = () => { const p = rider && rider.userData.penguin; if (p) { p.update(1 / 60, { ...rider.userData.pose, speed: (h.state.speed || 0) * 14, lean: -(h.state.turn || 0) * 0.5 }); } };
+  for (let i = 0; i < steps; i++) { s.update(1 / 60, h.state); ride(); }
+  h.rider = rider;
+  if (cfg.blink) { for (let i = 0; i < 4000 && !(s.mesh.material.userData.uniforms.uMorph2.value.x < 0.03); i++) s.update(1 / 240, h.state); }   // (for the pictures: step on to the middle of a blink)
+  return h;
+}
+function view(cam) {
+  camera.up.set(...(cam.up || [0, 1, 0]));
+  if (cam.head) {   // a camera that goes with the first stallion's head: `head` is where it stands from the head, in the stallion's own axes
+    const s0 = herd[0].s; s0.group.updateMatrixWorld(true);
+    const hp = s0.bones.head.getWorldPosition(new THREE.Vector3()), at = hp.clone().add(new THREE.Vector3(...(cam.headAt || [0, 0.1, 0.25])));
+    camera.position.copy(at).add(new THREE.Vector3(...cam.head)); camera.lookAt(at);
+    if (cam.fov) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
+    return;
+  }
+  camera.position.set(...cam.pos);
+  camera.lookAt(...(cam.at || [0, 0.4, 0.2]));
+  if (cam.fov) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
+}
+window.__lab = {
+  THREE, scene, camera, renderer, ink, COAT_NAMES, MOOD_NAMES, RIDER_ACCENTS,
+  shot({ items = [{}], cam }) { clear(); size(); items.forEach(add); view(cam); if (ink) ink.patchScene(); draw(); draw(); return { triangles: herd[0].s.triangles, body: herd[0].s.trianglesBody, tack: herd[0].s.trianglesTack, vertices: herd[0].s.vertices, calls: renderer.info.render.calls, bones: Object.keys(herd[0].s.bones).length }; },
+  get herd() { return herd; },
+  ready: true,
+};
+
+if (!AUTO) {
+  // ---------- by hand: drag to orbit, wheel to zoom ----------
+  const h = add({ coat: 'pearl', saddled: true, rider: true, simulate: 0 });
+  const capsule = makeRider('capsule'); capsule.visible = false; h.s.seatAnchor.add(capsule);
+  const grape = makeGrape(); grape.visible = false; h.s.mouthAnchor.add(grape);
+  const ui = document.getElementById('ui');
+  const row = (label, el) => { const l = document.createElement('label'); l.append(label, el); ui.append(l); return el; };
+  const sel = (label, list, v, fn) => { const s = document.createElement('select'); for (const n of list) s.add(new Option(n, n)); s.value = v; s.onchange = () => fn(s.value); return row(label, s); };
+  const rng = (label, key, min = 0) => { const r = document.createElement('input'); r.type = 'range'; r.min = min; r.max = 1; r.step = 0.01; r.value = 0; r.oninput = () => { h.state[key] = +r.value; }; return row(label, r); };
+  const chk = (label, v, fn) => { const c = document.createElement('input'); c.type = 'checkbox'; c.checked = v; c.onchange = () => fn(c.checked); return row(label, c); };
+  sel('coat', COAT_NAMES, 'pearl', (v) => h.s.setColor(v));
+  sel('mood', MOOD_NAMES, 'calm', (v) => h.s.setMood(v));
+  sel('accent', ['none', ...RIDER_ACCENTS.map((c) => '#' + c.toString(16).padStart(6, '0'))], 'none', (v) => h.s.setAccent(v === 'none' ? null : v));
+  sel('tell', ['none', ...TELLS], 'none', (v) => h.s.setTell(v));
+  rng('speed', 'speed'); rng('turn', 'turn', -1); rng('alert', 'alert'); rng('tired', 'tired');
+  chk('eating', false, (v) => { h.state.eating = v; grape.visible = v; });
+  chk('spooked', false, (v) => { h.state.spooked = v; });
+  chk('saddle', true, (v) => h.s.setSaddled(v));
+  const rider = h.s.seatAnchor.children[0];
+  sel('rider', ['penguin', 'capsule', 'none'], 'penguin', (v) => { rider.visible = v === 'penguin'; capsule.visible = v === 'capsule'; });
+  chk('look at camera', false, (v) => { lookCam = v; if (!v) h.s.lookAt(null); });
+  let lookCam = false, az = 1.1, el = 0.15, dist = 8, drag = null;
+  canvas.addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', (e) => { if (!drag) return; az -= (e.clientX - drag[0]) * 0.008; el = Math.max(-1.2, Math.min(1.5, el + (e.clientY - drag[1]) * 0.006)); drag = [e.clientX, e.clientY]; });
+  canvas.addEventListener('pointerup', () => { drag = null; });
+  canvas.addEventListener('wheel', (e) => { dist = Math.max(3, Math.min(40, dist * (1 + Math.sign(e.deltaY) * 0.1))); });
+  let last = performance.now();
+  const tick = (now) => {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    view({ pos: [Math.sin(az) * Math.cos(el) * dist, 0.5 + Math.sin(el) * dist, Math.cos(az) * Math.cos(el) * dist], at: [0, 0.5, 0.2] });
+    if (lookCam) h.s.lookAt(camera.position);
+    h.s.update(dt, h.state);
+    rider.userData.penguin.update(dt, { ...SEAT.pose, speed: h.state.speed * 14, lean: -h.state.turn * 0.5 });
+    draw();
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>

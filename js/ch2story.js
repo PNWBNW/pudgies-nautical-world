@@ -17,6 +17,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { OBJECTS, OBJECT_INFO } from './ch2state.js';
 import { treasureInline } from './treasures.js';
+import { compassTraded, keptExtras, keptItem, keyLine } from './satchel.js';   // ch3: the satchel shared by every map (the trade, chapter three's keepsakes)
 
 export const SUNSET = new THREE.Vector3(-1, 0, 0);   // where the sun goes down on the Rime Coast: the west
 
@@ -400,7 +401,8 @@ export function createCh2Story(scene, world, fx, audio, hud, ch2, opts = {}) {
 
   function keptRow(kept) {   // keyfix: compact, one line each
     return '<section class="ch2-kept" aria-label="Kept treasures"><h4>Kept treasures <small>for later chapters</small></h4><div class="ch2-krow">'
-      + kept.map((o) => `<div class="ch2-kt${o === 'key' ? ' key' : ''}"><span class="ch2-ki">${OBJECT_SVG[o] || ''}</span><span class="ch2-kn"><b>${esc(o === 'key' ? 'The Shardbearer\'s key' : OBJECT_INFO[o].name)}</b><small>${esc(KEPT_LINE[o])}</small></span></div>`).join('')
+      + kept.map((o) => (o === 'compass' && compassTraded() ? keptItem('compass') : o === 'key' && keyLine() ? keptItem('key', keyLine()) : `<div class="ch2-kt${o === 'key' ? ' key' : ''}"><span class="ch2-ki">${OBJECT_SVG[o] || ''}</span><span class="ch2-kn"><b>${esc(o === 'key' ? 'The Shardbearer\'s key' : OBJECT_INFO[o].name)}</b><small>${esc(KEPT_LINE[o])}</small></span></div>`)).join('')   // ch3: the compass greyed once traded to Tom
+      + keptExtras().map((k) => keptItem(k)).join('')   // ch3: and chapter three's keepsakes (js/satchel.js)
       + '</div></section>';
   }
 
