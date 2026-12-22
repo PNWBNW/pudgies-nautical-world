@@ -819,8 +819,8 @@ diff -ruN base/js/wvfish.js sea/build/js/wvfish.js
 +}
 diff -ruN base/js/wvlife.js sea/build/js/wvlife.js
 --- base/js/wvlife.js	1970-01-01 00:00:00.000000000 +0000
-+++ sea/build/js/wvlife.js	2026-12-22 17:50:54.335541384 +0000
-@@ -0,0 +1,767 @@
++++ sea/build/js/wvlife.js	2026-12-22 20:16:01.496726451 +0000
+@@ -0,0 +1,810 @@
 +// Waterville's small life and set dressing (the "sea" lane): things that make the lagoon and the ranch look lived in.
 +//   dressing: tack, lanterns, crates, barrels, nets, painted picture signs and a long table round the ranch, pier, barn,
 +//     corrals and Saddle Key; wagon wheels, anchors, baskets, driftwood, starfish, urchins, anemones and sea fans out in
@@ -846,7 +846,9 @@ diff -ruN base/js/wvlife.js sea/build/js/wvlife.js
 +  const { scene, world, fx } = C, L = C.L || {}, T = C.parts;
 +  const api = { anchors: [], chunks: [], kinds: {}, log: { eels: 0, worms: 0, clams: 0, crabs: 0, gulls: 0, pelicans: 0 } };
 +  if (!L.pier || !L.wetBarn || !L.derby) return Object.assign(api, { begin() {}, end() {}, update() {} });
-+  const r = mulberry32(90210), pick = (l) => l[(r() * l.length) | 0], span = (a, b) => a + (b - a) * r();
++  // (each place and each kind of creature throws its own dice, so a change to one doesn't move the others)
++  let dice = mulberry32(90210); const r = () => dice(), roll = (name) => { let h = 90210; for (let i = 0; i < name.length; i++) h = Math.imul(h ^ name.charCodeAt(i), 16777619); dice = mulberry32(h >>> 0); };
++  const pick = (l) => l[(r() * l.length) | 0], span = (a, b) => a + (b - a) * r();
 +  const v = new THREE.Vector3(), v2 = new THREE.Vector3(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e3 = new THREE.Euler(), s3 = new THREE.Vector3(1, 1, 1), m4 = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
 +
 +  // ---------- the ground: exactly as it is drawn ----------
@@ -906,6 +908,14 @@ diff -ruN base/js/wvlife.js sea/build/js/wvlife.js
 +  // ---------- where nothing may stand ----------
 +  const COURSE = L.derby.course, WEED = world.weedDensity;
 +  const courseD = (x, z) => { let b = 1e9; for (const p of COURSE) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < b) b = d; } return Math.sqrt(b); };
++  // the derby's two kelp shortcuts: straight lines across from one place on the course to another (metres round it). The
++  // derby's own (js/derby.js) if they are here, else where the design has them
++  const CUTS = T.derby?.LANES?.[0]?.ch ? T.derby.LANES : [[75, 225], [330, 465]].map(([s0, s1]) => {
++    let len = 0; for (let i = 0; i < COURSE.length; i++) { const a = COURSE[i], b = COURSE[(i + 1) % COURSE.length]; len += Math.hypot(b.x - a.x, b.z - a.z); }
++    const at = (s) => { const f = s / len * COURSE.length, i = Math.floor(f), a = COURSE[i % COURSE.length], b = COURSE[(i + 1) % COURSE.length]; return [lerp(a.x, b.x, f - i), lerp(a.z, b.z, f - i)]; }, a = at(s0), b = at(s1), ch = Math.hypot(b[0] - a[0], b[1] - a[1]);
++    return { ax: a[0], az: a[1], ux: (b[0] - a[0]) / ch, uz: (b[1] - a[1]) / ch, ch };
++  }), CUT = 4;                  // (metres each side of a shortcut's middle to keep free; its clear water is 1.7, its kelp starts to count at 3.2)
++  const cutD = (x, z) => { let b = 1e9; for (const c of CUTS) { const u = clamp((x - c.ax) * c.ux + (z - c.az) * c.uz, 0, c.ch); b = Math.min(b, Math.hypot(x - c.ax - c.ux * u, z - c.az - c.uz * u)); } return b; };
 +  const LANE = 8.4;             // metres from the course's middle line to keep free (its ropes are at 7)
 +  const keep = [];              // [x, z, metres]
 +  for (const s of world.shells || []) keep.push([s.home.x, s.home.z, 1.5]);
@@ -922,15 +932,15 @@ diff -ruN base/js/wvlife.js sea/build/js/wvlife.js
 +  const GC = 8, near = new Map();   // (the two lists by 8 m squares)
 +  for (const list of [keep, grown]) for (const k of list) { const c = Math.floor(k[0] / GC) * 1000 + Math.floor(k[1] / GC); if (!near.has(c)) near.set(c, []); near.get(c).push([k[0], k[1], k[2], list === grown]); }
 +  function clear(x, z, R = 0.4, { plants = true, rock = true, weed = 0.02, ring = true } = {}) {
-+    if (courseD(x, z) < LANE + R || world.edge(x, z) < 3 || WEED(x, z) > weed) return false;
++    if (courseD(x, z) < LANE + R || cutD(x, z) < CUT + R || world.edge(x, z) < 3 || WEED(x, z) > weed) return false;
 +    const ix = Math.floor(x / GC), iz = Math.floor(z / GC);
 +    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const k of near.get((ix + a) * 1000 + iz + b) || []) if ((plants || !k[3]) && Math.hypot(k[0] - x, k[1] - z) < k[2] + R) return false;
 +    if (ring) for (const c of L.corrals) if (Math.abs(Math.hypot(c.x - x, c.z - z) - c.r) < 1.3 + R) return false;
 +    return !rock || solidD(x, sand(x, z) + 0.25, z) > R + 0.1;
 +  }
 +  // the nearest clear floor to a wished-for spot (or null)
-+  function spot(x, z, R = 0.5, o = {}, reach = 7) {
-+    for (let d = 0; d <= reach; d += 0.6) for (let k = 0, n = Math.max(1, Math.round(d * 6)); k < n; k++) { const a = (k / n) * TAU + d, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (clear(px, pz, R, o)) { near.get(Math.floor(px / GC) * 1000 + Math.floor(pz / GC))?.push([px, pz, R, false]); return [px, pz]; } }
++  function spot(x, z, R = 0.5, o = {}, reach = 7, own = R) {   // (own: how much of it is then taken)
++    for (let d = 0; d <= reach; d += 0.6) for (let k = 0, n = Math.max(1, Math.round(d * 6)); k < n; k++) { const a = (k / n) * TAU + d, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (clear(px, pz, R, o)) { near.get(Math.floor(px / GC) * 1000 + Math.floor(pz / GC))?.push([px, pz, own, false]); return [px, pz]; } }
 +    return null;
 +  }
 +
@@ -1027,8 +1037,8 @@ diff -ruN base/js/wvlife.js sea/build/js/wvlife.js
 +  // a chunk: a place's dressing. how: 'under' (in the water), 'deck' (the pier: seen from both), 'top' (on the islands: only from above)
 +  const GROWN = /^(star|urchin|anemone|cup coral|leaves|tuft|planter)$/;
 +  const all = kit();
-+  function chunk(name, how = 'under', see = SEE) {
-+    const K = all, from = all.out.idx.length, v0 = all.out.pos.length, a = { K, name, how };
++  function chunk(name, how = 'under', see = SEE, over = 0.4) {   // (over: what is under the water, seen from over it: this much of its reach)
++    roll(name); const K = all, from = all.out.idx.length, v0 = all.out.pos.length, a = { K, name, how };
 +    const note = (kind, x, y, z, n = UP, on = how === 'top' ? 'land' : 'sand') => { soft = GROWN.test(kind); return api.anchors.push({ kind, at: name, x, y, z, nx: n.x, ny: n.y, nz: n.z, on }); };
 +    let soft = false;
 +    const frame = (x, y, z, up, yaw, s) => { K.frame.compose(v.set(x, y, z), q.setFromUnitVectors(UP, up).multiply(q2.setFromAxisAngle(UP, yaw)), s3.setScalar(s)); K.ph = (soft ? -1 : 1) * (r() * TAU + 0.01); };
@@ -1043,7 +1053,7 @@ diff -ruN base/js/wvlife.js sea/build/js/wvlife.js
 +    a.close = () => {   // (one place at a time: close one before the next is begun)
 +      const P = all.out.pos, n = all.out.idx.length - from; if (!n) return;
 +      let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = v0; i < P.length; i += 3) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); z0 = Math.min(z0, P[i + 2]); z1 = Math.max(z1, P[i + 2]); }
-+      api.chunks.push({ name, how, see, from, n, v0: v0 / 3, v1: P.length / 3, x: (x0 + x1) / 2, z: (z0 + z1) / 2, r: Math.hypot(x1 - x0, z1 - z0) / 2, tris: n / 3, on: false });
++      api.chunks.push({ name, how, see, over, from, n, v0: v0 / 3, v1: P.length / 3, x: (x0 + x1) / 2, z: (z0 + z1) / 2, r: Math.hypot(x1 - x0, z1 - z0) / 2, tris: n / 3, on: false });
 +    };
 +    return a;
 +  }
@@ -1051,7 +1061,7 @@ diff -ruN base/js/wvlife.js sea/build/js/wvlife.js
 +  // ---------- the props: each drawn round its own foot (y up, facing +z) ----------
 +  const P = {
 +    crate: (w = 0.62, c = WOOD) => (K) => { const h = w * 0.82, e = w / 2, d = '#7d5c3e'; K.box(w * 0.93, h, w * 0.93, c, [0, h / 2, 0]); for (const y of [0.07, 0.93]) K.box(w, h * 0.14, w, d, [0, h * y, 0]); for (const x of [-1, 1]) for (const z of [-1, 1]) K.box(0.08, h * 0.98, 0.08, d, [x * (e - 0.035), h / 2, z * (e - 0.035)]); for (const [x, z, ry] of [[0, e - 0.02, 0], [0, -e + 0.02, 0], [e - 0.02, 0, 1], [-e + 0.02, 0, 1]]) K.box(w * 0.98, 0.07, 0.03, d, [x, h / 2, z], [0, ry * Math.PI / 2, ry ? 0 : 0.62], ry ? { r: [0, Math.PI / 2, 0.62] } : null); },
-+    barrel: (c = '#a8784a', hoop = IRON) => (K) => { K.cyl(0.24, 0.31, 0.38, 10, c, [0, 0.19, 0], null, { open: true }).cyl(0.31, 0.24, 0.38, 10, c, [0, 0.57, 0], null, { open: true }); K.cyl(0.24, 0.24, 0.03, 10, DARK, [0, 0.745, 0]); for (const [y, R] of [[0.12, 0.275], [0.38, 0.322], [0.64, 0.275]]) K.cyl(R, R, 0.06, 10, hoop, [0, y, 0], null, { open: true }); },
++    barrel: (c = '#a8784a', hoop = IRON) => (K) => { K.cyl(0.24, 0.31, 0.38, 10, c, [0, 0.19, 0], null, { open: true }).cyl(0.31, 0.24, 0.38, 10, c, [0, 0.57, 0], null, { open: true }); K.cyl(0.24, 0.24, 0.03, 10, DARK, [0, 0.745, 0]).flat(poly(10, 0.24), DARK, [0, 0.03, 0], [Math.PI / 2, 0, 0]); for (const [y, R] of [[0.12, 0.275], [0.38, 0.322], [0.64, 0.275]]) K.cyl(R, R, 0.06, 10, hoop, [0, y, 0], null, { open: true }); },
 +    coil: (c = ROPE) => (K) => { for (let i = 0; i < 3; i++) K.ring(0.27 - i * 0.02, 0.045, c, [0, 0.045 + i * 0.075, 0], [Math.PI / 2, 0, i], { seg: 12 }); K.rope([[0.25, 0.04, 0.1], [0.42, 0.03, 0.22], [0.56, 0.03, 0.14]], 0.035, 4, c); },
 +    bucket: (c = TEAL) => (K) => { K.cyl(0.14, 0.19, 0.3, 9, c, [0, 0.15, 0], null, { open: true }); K.cyl(0.14, 0.14, 0.02, 9, NAVY, [0, 0.06, 0]); K.ring(0.19, 0.015, CREAM, [0, 0.3, 0], [Math.PI / 2, 0, 0], { seg: 9, side: 3 }); K.ring(0.18, 0.012, IRON, [0, 0.3, 0], [0.5, 0, 0], { seg: 8, side: 3, arc: Math.PI }); },
 +    basket: (c = '#d9ac68') => (K) => { K.cyl(0.24, 0.34, 0.3, 10, (x, y) => (Math.floor(y * 14) % 2 ? c : '#b98544'), [0, 0.15, 0], null, { open: true }); for (const [y, R] of [[0.02, 0.25], [0.15, 0.3], [0.3, 0.345]]) K.ring(R, 0.025, '#b98544', [0, y, 0], [Math.PI / 2, 0, 0], { seg: 10, side: 3 }); K.cyl(0.24, 0.24, 0.02, 10, '#8a6236', [0, 0.05, 0]); K.ring(0.33, 0.024, c, [0, 0.29, 0], null, { seg: 10, side: 3, arc: Math.PI }); K.box(0.3, 0.05, 0.3, RED, [0.05, 0.2, 0], [0.1, 0.5, 0.12]); },
@@ -1079,7 +1089,12 @@ diff -ruN base/js/wvlife.js sea/build/js/wvlife.js
 +    arrow: (K, c, x, y, z, s = 1) => { K.flat([[-0.3, -0.045], [0.1, -0.045], [0.1, 0.045], [-0.3, 0.045]], c, [x, y, z], null, { s }); K.flat([[0.08, -0.13], [0.3, 0], [0.08, 0.13]], c, [x, y, z], null, { s }); },
 +    dot: (K, c, x, y, z, R = 0.05) => K.flat(poly(8, R), c, [x, y, z]),
 +    leaf: (K, c, x, y, z, s = 1) => { K.flat([[0, -0.16], [0.08, -0.04], [0.07, 0.08], [0, 0.18], [-0.07, 0.08], [-0.08, -0.04]], c, [x, y, z], [0, 0, -0.35], { s }); K.box(0.012 * s, 0.3 * s, 0.006, CREAM, [x, y - 0.02 * s, z + 0.004], [0, 0, -0.35]); },
-+    mill: (K, x, y, z, s = 1) => { K.flat([[-0.09, -0.2], [0.09, -0.2], [0.05, 0.1], [-0.05, 0.1]], CREAM, [x, y, z], null, { s }); for (let k = 0; k < 4; k++) K.box(0.05 * s, 0.2 * s, 0.006, RED, [x + Math.sin(k * 1.571 + 0.5) * 0.12 * s, y + (0.09 + Math.cos(k * 1.571 + 0.5) * 0.12) * s, z + 0.006], [0, 0, -k * 1.571 - 0.5]); },
++    // a white windmill with a red cap, its four sails turning, on a round of blue sky
++    mill: (K, x, y, z, s = 1) => {
++      const f = (pts, c, d) => K.flat(pts, c, [x, y, z + d], null, { s }); f(poly(14, 0.3), '#4fa9d6', 0); f([[-0.24, -0.18], [-0.12, -0.275], [0.12, -0.275], [0.24, -0.18]], '#8fc45c', 0.004); f([[-0.125, -0.23], [0.125, -0.23], [0.065, 0.08], [-0.065, 0.08]], '#ffffff', 0.008); f([[-0.09, 0.07], [0.09, 0.07], [0, 0.2]], RED, 0.011); f([[-0.032, -0.23], [0.032, -0.23], [0.032, -0.13], [-0.032, -0.13]], NAVY, 0.011);
++      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.2, cs = Math.cos(a), sn = Math.sin(a), at = (u, w) => [cs * u - sn * w, 0.08 + sn * u + cs * w], bar = (u0, u1, w0, w1) => [at(u0, w0), at(u1, w0), at(u1, w1), at(u0, w1)]; f(bar(0, 0.2, -0.012, 0.012), NAVY, 0.015); f(bar(0.055, 0.2, 0, 0.062), NAVY, 0.015); f(bar(0.068, 0.188, 0.014, 0.05), '#fff3c8', 0.019); }
++      f(poly(8, 0.028), GOLD, 0.022);
++    },
 +    hat: (K, c, x, y, z, s = 1) => { K.flat([[-0.24, -0.02], [-0.12, -0.06], [0.12, -0.06], [0.24, -0.02], [0.12, 0], [-0.12, 0]], c, [x, y, z], null, { s }); K.flat([[-0.12, -0.02], [0.12, -0.02], [0.1, 0.13], [0.03, 0.1], [-0.04, 0.14], [-0.1, 0.12]], c, [x, y, z + 0.003], null, { s }); K.box(0.23 * s, 0.03 * s, 0.006, GOLD, [x, y + 0.01 * s, z + 0.006]); },
 +  };
 +  const poly = (n, R) => Array.from({ length: n }, (_, i) => [Math.cos((i / n) * TAU) * R, Math.sin((i / n) * TAU) * R]);
@@ -1101,16 +1116,28 @@ diff -ruN base/js/wvlife.js sea/build/js/wvlife.js
 +  const bulbs = (K, a, b, d, n) => { const at = sag(a, b, d); line(K, at); for (let i = 0; i < n; i++) { const p = at((i + 0.5) / n); K.ball(0.055, 5, 4, [GLASS, '#ffb0a0', '#a8f0e0'][i % 3], [p[0], p[1] - 0.06, p[2]], null, { glow: true }); } };
 +  const lamp = (ch, x, y, z, big = 1) => glows.push([x, y, z, big, ch.how === 'top' || y > 0]);
 +
-+  // what grows on a rock: a scatter over its faces, seen from above and all round
++  // what grows on a rock: a scatter over its faces, seen from above and all round. All of it stays under the waves (TOP):
++  // near the surface things are smaller, and highest up there are only starfish. TALL: how high and how wide each is at s 1
++  const TOP = -0.17, TALL = { star: [0.1, 0.27], urchin: [0.4, 0.3], anemone: [0.54, 0.3], 'cup coral': [0.34, 0.26], leaves: [0.6, 0.26] };
++  const fits = (name, h, s) => Math.min(s, (TOP - h.p.y) / (TALL[name][0] + TALL[name][1] * Math.sqrt(Math.max(0, 1 - h.n.y * h.n.y))));
++  // the rock goes on under the whole of its foot (not half over an edge)
++  const ta = new THREE.Vector3(), tb = new THREE.Vector3();
++  const firm = (h, R) => {
++    ta.set(Math.abs(h.n.y) > 0.8 ? 1 : 0, Math.abs(h.n.y) > 0.8 ? 0 : 1, 0).cross(h.n).normalize(); tb.crossVectors(h.n, ta);
++    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, t = R * Math.cos(a), w = R * Math.sin(a), x = h.p.x + ta.x * t + tb.x * w, y = h.p.y + ta.y * t + tb.y * w, z = h.p.z + ta.z * t + tb.z * w; if (y > sand(x, z) - 0.03 && !rockAt(x + h.n.x * 0.3, y + h.n.y * 0.3, z + h.n.z * 0.3, -h.n.x, -h.n.y, -h.n.z, 0.39)) return false; }
++    return true;
++  };
 +  function growOn(ch, x, z, R, n, kinds, { minY = -9, maxY = -0.35 } = {}) {
 +    const seen = [];
 +    for (let i = 0, k = 0; i < n * 14 && k < n; i++) {
 +      const a = r() * TAU, d = Math.sqrt(r()) * R, side = r() < 0.45, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
 +      const h = side ? rockAt(x + Math.cos(a) * (R + 2), sand(x + Math.cos(a) * R, z + Math.sin(a) * R) + 0.25 + r() * 1.1, z + Math.sin(a) * (R + 2), -Math.cos(a), -0.15, -Math.sin(a), R * 1.6) : rockDown(px, pz);
 +      if (!h || h.n.y < -0.1 || h.p.y > maxY || h.p.y < minY || h.p.y < sand(h.p.x, h.p.z) + 0.08 || seen.some((s) => s.distanceTo(h.p) < 0.5)) continue;
-+      if (!clear(h.p.x, h.p.z, 0.15, { rock: false, plants: false })) continue;
-+      seen.push(h.p); k++;
-+      const [name, fn, tilt = 1, s = 1] = pick(kinds)(); ch.stick(name, h, fn, { tilt, s: s * (0.85 + r() * 0.4) });
++      if (!clear(h.p.x, h.p.z, 0.15, { rock: false, plants: false }) || !firm(h, 0.26)) continue;
++      let [name, fn, tilt = 1, s = 1] = pick(kinds)(); s *= 0.85 + r() * 0.4;
++      if (fits(name, h, s) < 0.6 * s) [name, fn, tilt, s] = STAR();
++      s = fits(name, h, s); if (s < 0.6) continue;
++      seen.push(h.p); k++; ch.stick(name, h, fn, { tilt, s });
 +    }
 +  }
 +  const STAR = () => ['star', P.star(pick(['#ff8a4c', '#ffc044', '#ff6f8c', '#c78cf0'])), 1, 1.1], URCHIN = () => ['urchin', P.urchin(pick(['#9a6ad0', '#6a86d8', '#d0689c'])), 1, 1.1], NEM = () => ['anemone', P.nem(...pick([['#ff9ec2', '#fff4d8'], ['#7fe0d0', '#fffbe6'], ['#ffb46a', '#fff2dc'], ['#cda8f8', '#ffffff']])), 0.7, 1.25], CUPS = () => ['cup coral', P.cups(pick(['#ffb347', '#ff8468', '#ffd75c'])), 1, 1.2], LEAF = () => ['leaves', P.leaves(pick(['#5cc4a8', '#e88aa8', '#d8a868'])), 0.6, 1.15];
@@ -1170,7 +1197,7 @@ diff -ruN base/js/wvlife.js sea/build/js/wvlife.js
 +
 +  // ---------- the Wet Barn: outside its door, and within ----------
 +  {
-+    const ch = chunk('barn', 'under', 50), K = ch.K, out = B.x0, W = (n) => ({ n });
++    let ch = chunk('barn', 'under', 50); const K = ch.K, out = B.x0, W = (n) => ({ n });
 +    const face = { W: W(new THREE.Vector3(-1, 0, 0)), N: W(new THREE.Vector3(0, 0, -1)), S: W(new THREE.Vector3(0, 0, 1)), E: W(new THREE.Vector3(-1, 0, 0)), w: W(new THREE.Vector3(1, 0, 0)) };
 +    // over the door: a painted board with a stallion between two stars
 +    ch.set('sign', out, -2.5, pz, -Math.PI / 2, (k) => { board(k, 2.5, 0.86, 0, (_, z) => { pic.stallion(k, TEAL, 0, -0.01, z, 0.95); pic.star(k, RED, -0.62, 0, z, 1.7); pic.star(k, GOLD, 0.68, 0, z, 1.7); pic.dot(k, BLUE, -1, 0, z, 0.07); pic.dot(k, BLUE, 1.04, 0, z, 0.07); }, { n: 3, z: 0.06, both: false }); k.box(2.66, 0.07, 0.1, DARK, [0, 0.45, 0.05]); k.box(2.66, 0.07, 0.1, DARK, [0, -0.45, 0.05]); }, face.W);
@@ -1183,6 +1210,7 @@ diff -ruN base/js/wvlife.js sea/build/js/wvlife.js
 +    ch.stand('barrel', out - 0.45, -54.75, P.barrel('#8c6a94', BRASS), { up: 0.5 }); ch.stand('crate', out - 1.2, -54.7, P.crate(0.62), { yaw: 0.2, up: 0.5 }); ch.stand('rope coil', out - 1.95, -54.9, P.coil());
 +    // a hitching rail on the sand north of the way in? no: the way in stays clear. South of it, a trough of kelp
 +    { const s = spot(out - 4.6, -55.6, 0.9, { rock: false }, 4); if (s) ch.stand('trough', s[0], s[1], (k) => { k.box(1.7, 0.08, 0.5, WOOD, [0, 0.22, 0]); for (const d of [-1, 1]) { k.box(1.7, 0.3, 0.06, d > 0 ? WOOD : '#a07a54', [0, 0.36, d * 0.26], [d * 0.15, 0, 0]); k.box(0.07, 0.42, 0.56, DARK, [d * 0.82, 0.2, 0]); } for (let i = 0; i < 6; i++) k.ball(0.17, 6, 4, i % 2 ? '#4f8f62' : '#3f7f6a', [-0.6 + i * 0.24, 0.42, (i % 2 - 0.5) * 0.12], [1, 0.6, 0.9]); }, { yaw: 0.5 }); }
++    ch.close(); ch = chunk('barn inside', 'under', 50, 0.02);   // (under its roof: nothing of it shows from up at the surface)
 +    // inside. The north wall: a board of tack, saddle blankets on a rail; the south: a shelf over the bench, brushes, a broom
 +    const n = B.z1 - 0.3, s = B.z0 + 0.3, east = B.x1 - 0.3, west = B.x0 + 0.3;
 +    ch.set('tack', -47.6, -3.9, n, Math.PI, tack(BLUE, BRASS), face.N); ch.set('tack', -46.7, -3.9, n, Math.PI, tack(RED, '#cfd6dc'), face.N);
@@ -1230,8 +1258,11 @@ diff -ruN base/js/wvlife.js sea/build/js/wvlife.js
 +    const top = chunk('saddle porch', 'top');
 +    top.set('hung lantern', S.x - 2.4, 3.2, S.z - 1.9, 0, (k) => P.lantern(k, -0.32, 1.2), { on: 'land', n: new THREE.Vector3(0, -1, 0) }); lamp(top, S.x - 2.4, 2.88, S.z - 1.9);
 +    top.free((k) => bunting(k, [S.x - 2.9, 3.1, S.z - 2.2], [S.x + 0.9, 3.1, S.z - 2.2], 0.25, 9));
-+    top.set('rocking chair', S.x - 0.2, 1.1, S.z - 1.5, Math.PI, (k) => { k.box(0.55, 0.05, 0.5, '#c79a68', [0, 0.42, 0]); k.box(0.55, 0.65, 0.05, '#c79a68', [0, 0.78, -0.27], [-0.18, 0, 0]); for (const s of [-1, 1]) { k.ring(0.62, 0.025, DARK, [s * 0.25, 0.62, 0], [0, Math.PI / 2, 0], { seg: 6, side: 3, arc: 1.5, r: [0, Math.PI / 2, 0] }); k.box(0.05, 0.4, 0.05, DARK, [s * 0.25, 0.22, 0.2]); k.box(0.05, 0.4, 0.05, DARK, [s * 0.25, 0.22, -0.2]); k.box(0.05, 0.05, 0.5, DARK, [s * 0.27, 0.66, 0]); } k.box(0.46, 0.06, 0.4, RED, [0, 0.47, 0]); }, { on: 'land' });
-+    top.set('crate', S.x + 0.6, 1.1, S.z - 1.2, 0.2, P.crate(0.5), { on: 'land' });
++    // (the island's grass has grown over the old porch: a low deck of fresh planks stands level on it, with the chair and a crate)
++    const DX = S.x + 0.1, DZ = S.z - 1.62, under = [[0, 0], [-0.95, -0.55], [0.95, -0.55], [-0.95, 0.55], [0.95, 0.55]].map(([x, z]) => landTop(DX + x, DZ + z, 2.6, null) ?? 1.1), deckY = Math.max(...under) + 0.05;
++    top.set('low deck', DX, under[0], DZ, 0, (k) => { const h = deckY - under[0], lo = Math.min(...under) - 0.12 - under[0]; for (let i = 0; i < 6; i++) k.box(0.305, 0.06, 1.14, i % 2 ? '#c99e6c' : '#bb8e5e', [(i - 2.5) * 0.315, h - 0.03, 0]); for (const z of [-0.5, 0.5]) k.box(1.8, h - 0.06 - lo, 0.08, DARK, [0, (h - 0.06 + lo) / 2, z]); for (const x of [-0.86, 0.86]) k.box(0.08, h - 0.06 - lo, 1, DARK, [x, (h - 0.06 + lo) / 2, 0]); }, { on: 'land' });
++    top.set('rocking chair', S.x - 0.2, deckY, S.z - 1.62, Math.PI, (k) => { k.box(0.55, 0.05, 0.5, '#c79a68', [0, 0.42, 0]); k.box(0.55, 0.65, 0.05, '#c79a68', [0, 0.78, -0.27], [-0.18, 0, 0]); for (const s of [-1, 1]) { k.ring(0.72, 0.028, DARK, [s * 0.25, 0.745, -0.03], [0, Math.PI / 2, -Math.PI / 2 - 0.75], { seg: 8, side: 4, arc: 1.5 }); k.box(0.05, 0.4, 0.05, DARK, [s * 0.25, 0.22, 0.2]); k.box(0.05, 0.4, 0.05, DARK, [s * 0.25, 0.22, -0.2]); k.box(0.05, 0.05, 0.5, DARK, [s * 0.27, 0.66, 0]); } k.box(0.46, 0.06, 0.4, RED, [0, 0.47, 0]); }, { on: 'prop' });
++    top.set('crate', S.x + 0.68, deckY, S.z - 1.5, 0.2, P.crate(0.5), { on: 'prop' });
 +    top.land('barrel', S.x + 2.2, S.z - 1.6, P.barrel('#6c8fa8', BRASS)); top.land('rope coil', S.x + 2.9, S.z - 2.4, P.coil());
 +    // a net drying on a frame
 +    { const y = landY(S.x + 4.2, S.z - 3.2, true); if (y !== null) { const x = S.x + 4.2, z = S.z - 3.2; for (const d of [-1.1, 1.1]) top.land('post', x + d, z, (k) => k.box(0.09, 1.7, 0.09, DARK, [0, 0.75, 0]), { yaw: 0 }); top.free((k) => { net(k, [x - 1.1, y + 1.5, z], [x + 1.1, y + 1.5, z], 1.1, { n: 6, m: 4, belly: 0.1 }); }); } }
@@ -1273,7 +1304,8 @@ diff -ruN base/js/wvlife.js sea/build/js/wvlife.js
 +    const ch = chunk('flat ' + f.id), o = { rock: true, plants: false };
 +    growOn(ch, f.x, f.z, f.r * 0.95, 18, [STAR, URCHIN, CUPS, NEM, NEM, STAR]);
 +    const toward = Math.atan2(-f.z, -f.x);
-+    let s = spot(f.x + Math.cos(toward) * f.r * 0.98, f.z + Math.sin(toward) * f.r * 0.98, 0.4, o); if (s) ch.stand('garden board', s[0], s[1], signpost(0.85, 0.62, 0.85, (k, z) => { pic.leaf(k, '#3f8a5c', -0.14, 0, z, 1.25); pic.leaf(k, '#3f8a5c', 0.12, 0, z, 1.25); pic.star(k, GOLD, 0.32, 0.17, z, 0.6); }), { yaw: Math.PI / 2 - toward, up: 0, sink: 0 });
++    const bx = f.x + Math.cos(toward) * f.r * 0.98, bz = f.z + Math.sin(toward) * f.r * 0.98;
++    let s = spot(bx, bz, 1.3, o, 6, 0.4) || spot(bx, bz, 0.4, o); if (s) ch.stand('garden board', s[0], s[1], signpost(0.85, 0.62, 0.85, (k, z) => { pic.leaf(k, '#3f8a5c', -0.14, 0, z, 1.25); pic.leaf(k, '#3f8a5c', 0.12, 0, z, 1.25); pic.star(k, GOLD, 0.32, 0.17, z, 0.6); }), { yaw: Math.PI / 2 - toward, up: 0, sink: 0 });
 +    s = spot(f.x + Math.cos(toward + 0.35) * f.r * 0.85, f.z + Math.sin(toward + 0.35) * f.r * 0.85, 0.4, o); if (s) ch.stand('basket', s[0], s[1], P.basket());
 +    s = spot(f.x + Math.cos(toward + 0.42) * f.r * 0.9, f.z + Math.sin(toward + 0.42) * f.r * 0.9, 0.4, o); if (s) ch.stand('basket', s[0], s[1], P.basket('#c9b27a'), { s: 0.8 });
 +    s = spot(f.x + Math.cos(toward - 0.3) * f.r * 0.9, f.z + Math.sin(toward - 0.3) * f.r * 0.9, 0.4, o); if (s) ch.stand('rake', s[0], s[1], (k) => { k.box(0.05, 1.5, 0.05, WOOD, [0, 0.55, 0], [0.12, 0, 0.08]); k.box(0.5, 0.06, 0.05, DARK, [-0.06, 1.27, 0.09]); for (let i = 0; i < 5; i++) k.box(0.025, 0.16, 0.03, DARK, [-0.26 + i * 0.1, 1.36, 0.09]); }, { up: 0, sink: 0 });
@@ -1297,13 +1329,13 @@ diff -ruN base/js/wvlife.js sea/build/js/wvlife.js
 +    crates: (ch, x, z) => { ch.stand('crate', x, z, P.crate(0.62)); ch.stand('barrel', ...near2(x, z, 0.8), (k) => { k.frame.multiply(m4.makeTranslation(0, 0.27, 0)).multiply(m4.makeRotationX(Math.PI / 2)).multiply(m4.makeTranslation(0, -0.38, 0)); P.barrel()(k); }, { sink: 0.03 }); skirt(ch, x, z, 1.15, 3); },
 +    garden: (ch, x, z) => { ch.stand('stones', x, z, P.stones(5, 0.5)); skirt(ch, x, z, 0.8, 5); },
 +  };
-+  const near2 = (x, z, d) => { const a = r() * TAU; return [x + Math.cos(a) * d, z + Math.sin(a) * d]; };
++  const near2 = (x, z, d) => { const a = r() * TAU; for (let k = 0; k < 7; k++) { const px = x + Math.cos(a + k * 0.9) * d, pz2 = z + Math.sin(a + k * 0.9) * d; if (solidD(px, sand(px, pz2) + 0.25, pz2) > 0.4) return [px, pz2]; } return [x + Math.cos(a) * d, z + Math.sin(a) * d]; };
 +  function skirt(ch, x, z, R, n) { for (let i = 0; i < n; i++) { const a = (i / n) * TAU + r() * 0.7, d = R * (0.75 + r() * 0.5), px = x + Math.cos(a) * d, pz2 = z + Math.sin(a) * d; if (!clear(px, pz2, 0.12, { plants: false })) continue; const [name, fn, , sc] = pick([STAR, URCHIN, NEM, CUPS, LEAF, () => ['stones', P.stones(4, 0.25), 1, 1]])(); ch.stand(name, px, pz2, fn, { s: sc * 0.9 }); } }
 +  {
 +    const sp = L.spawn, ch = chunk('arrival'), toMill = Math.atan2(L.windmill.x - sp.x, L.windmill.z - sp.z);
 +    const ahead = (d, side) => [sp.x + Math.sin(toMill) * d + Math.cos(toMill) * side, sp.z + Math.cos(toMill) * d - Math.sin(toMill) * side];
 +    let s = spot(sp.x + 6.4, sp.z + 2.6, 0.5, {}, 3);   // a signpost: the windmill, that way
-+    if (s) ch.stand('signpost', s[0], s[1], (k) => { k.cyl(0.08, 0.06, 2.5, 6, DARK, [0, 0.85, -0.07]); const plank = (y, w, ry, paint) => { const f = k.frame.clone(); k.frame.multiply(m4.makeRotationY(ry)); board(k, w, 0.42, y, (_, z) => paint(z), { n: 2, both: false }); k.frame.copy(f); }; plank(1.72, 1.35, 0.12, (z) => { pic.mill(k, -0.36, 0, z, 0.85); pic.arrow(k, RED, 0.2, 0, z, -1.05); }); plank(1.2, 1.15, -0.18, (z) => { pic.stallion(k, TEAL, -0.28, 0, z, 0.5); pic.arrow(k, BLUE, 0.18, 0, z, -0.95); }); k.ring(0.13, 0.03, BRASS, [0, 0.8, 0.02], [0, 0, 2.1], { seg: 9, arc: TAU - 1.1 }); }, { yaw: toMill + Math.PI / 2 + 0.5, up: 0, sink: 0 });
++    if (s) ch.stand('signpost', s[0], s[1], (k) => { k.cyl(0.08, 0.06, 2.5, 6, DARK, [0, 0.85, -0.07]); const plank = (y, w, tall, ry, paint) => { const f = k.frame.clone(); k.frame.multiply(m4.makeRotationY(ry)); board(k, w, tall, y, (_, z) => paint(z), { n: 2, both: false }); k.frame.copy(f); }; plank(1.78, 1.45, 0.62, 0.12, (z) => { pic.mill(k, -0.38, 0, z); pic.arrow(k, NAVY, 0.28, 0, z, -1.15); }); plank(1.2, 1.15, 0.42, -0.18, (z) => { pic.stallion(k, TEAL, -0.28, 0, z, 0.5); pic.arrow(k, BLUE, 0.18, 0, z, -0.95); }); k.ring(0.13, 0.03, BRASS, [0, 0.8, 0.02], [0, 0, 2.1], { seg: 9, arc: TAU - 1.1 }); }, { yaw: toMill + Math.PI / 2 + 0.5, up: 0, sink: 0 });
 +    for (const [d, side, what] of [[13, 4.5, 'wheel'], [19, -6, 'crates'], [6, 6.5, 'garden'], [25, 5, 'log'], [15, -10, 'garden'], [31, -3, 'jar'], [22, 13, 'garden'], [4, -8, 'log']]) { s = spot(...ahead(d, side), 0.8); if (s) finds[what](ch, s[0], s[1]); }
 +    ch.close();
 +  }
@@ -1319,7 +1351,7 @@ diff -ruN base/js/wvlife.js sea/build/js/wvlife.js
 +    for (let gx = -148; gx <= 148; gx += 19) for (let gz = -140; gz <= 140; gz += 19) {
 +      const x = gx + (r() - 0.5) * 9, z = gz + (r() - 0.5) * 9;
 +      if (api.anchors.some((a) => Math.hypot(a.x - x, a.z - z) < 8)) continue;
-+      const s = spot(x, z, 0.9, {}, 4); if (!s || sand(s[0], s[1]) > -1.7) continue;
++      const s = spot(x, z, 1.3, {}, 4, 0.9) || spot(x, z, 0.9, {}, 4); if (!s || sand(s[0], s[1]) > -1.7) continue;
 +      const ch = chunk('find ' + k, 'under', 58); finds[WHAT[k++ % WHAT.length]](ch, s[0], s[1]); ch.close();
 +    }
 +    const D = L.blueDip, dip = chunk('dip'); dip.stand('anchor', D.x + 3, D.z - 2.5, (g) => { g.frame.multiply(m4.makeRotationX(0.42)); P.anchor('#7a8794')(g); }, { yaw: 2.2, sink: 0.3, s: 2 }); for (let i = 0; i < 9; i++) { const a = i * 0.7 + 1, d = 4 + r() * 6; finds[i % 3 ? 'garden' : 'jar'](dip, D.x + Math.cos(a) * d, D.z + Math.sin(a) * d); } dip.close();
@@ -1330,7 +1362,7 @@ diff -ruN base/js/wvlife.js sea/build/js/wvlife.js
 +  live.setUsage(THREE.DynamicDrawUsage); dressGeo.setIndex(live);
 +  const dress = new THREE.Mesh(dressGeo, dressMat); dress.name = 'wv-dress'; dress.frustumCulled = false; scene.add(dress);
 +  api.tris = IDX.length / 3; api.verts = all.out.pos.length / 3; all.out.pos.length = all.out.col.length = all.out.sw.length = all.out.set.length = all.out.idx.length = 0;
-+  const CAP = 27000, order = [], nearer = (a, b) => a.gap - b.gap;   // (triangles of dressing at once: the nearest places first)
++  const CAP = 26000, order = [], nearer = (a, b) => a.gap - b.gap;   // (triangles of dressing at once: the nearest places first)
 +  function layOut() {
 +    order.length = 0; for (const c of api.chunks) if (c.on) order.push(c); order.sort(nearer);
 +    let n = 0; for (const c of order) if (n + c.n <= CAP * 3) { live.array.set(IDX.subarray(c.from, c.from + c.n), n); n += c.n; }
@@ -1340,6 +1372,7 @@ diff -ruN base/js/wvlife.js sea/build/js/wvlife.js
 +  // =====================================================================================================================
 +  // ---------- the life: one instanced mesh a kind; `list` is everybody, only those near enough are drawn ----------
 +  function kindOf(name, K, cap, reach) {
++    roll(name);
 +    const geo = K.done(), mesh = new THREE.InstancedMesh(geo, lifeMat, cap), k = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
 +    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); k.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('aK', k);
 +    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
@@ -1383,7 +1416,7 @@ diff -ruN base/js/wvlife.js sea/build/js/wvlife.js
 +  const worms = kindOf('worms', wormK, 120, 30);
 +  {
 +    const COLS = ['#ff7f9e', '#ff9d4d', '#b98cf5', '#6fd8d0', '#ffd057', '#f2668b'];
-+    const group = (x, z, c, rock) => { for (let i = 0, n = 3 + ((r() * 3) | 0); i < n; i++) { const a = i * 2.4, d = 0.27 * Math.sqrt(i), px = x + Math.cos(a) * d, pz2 = z + Math.sin(a) * d; let y = sand(px, pz2), nrm = UP, on = 'sand'; if (rock) { const h = rockDown(px, pz2); if (!h || h.n.y < 0.6 || h.p.y < y) continue; y = h.p.y; nrm = h.n; on = 'rock'; } add(worms, px, y, pz2, { s: 0.95 + r() * 0.6, c: new THREE.Color(c), shy: 1.5 + r() * 0.5 }, on, nrm); } };
++    const group = (x, z, c, rock) => { for (let i = 0, n = 3 + ((r() * 3) | 0); i < n; i++) { const a = i * 2.4, d = 0.27 * Math.sqrt(i), px = x + Math.cos(a) * d, pz2 = z + Math.sin(a) * d; let y = sand(px, pz2), nrm = UP, on = 'sand'; if (rock) { const h = rockDown(px, pz2); if (!h || h.n.y < 0.6 || h.p.y < y || !firm(h, 0.05)) continue; y = h.p.y; nrm = h.n; on = 'rock'; } const s = Math.min(0.95 + r() * 0.6, (TOP - y) / 0.57); if (s < 0.8) continue; add(worms, px, y, pz2, { s, c: new THREE.Color(c), shy: 1.5 + r() * 0.5 }, on, nrm); } };
 +    // on the rocks of the flats, the pools and the islands' feet
 +    for (const [x0, z0, R, n] of [...L.flats.map((f) => [f.x, f.z, f.r, 9]), ...L.pools.map((p) => [p.x, p.z, p.r + 1.5, 10]), [L.saddleKey.x, L.saddleKey.z, 9.5, 11], [L.marlow.x - 20, L.marlow.z + 6, 8, 8], [L.marlow.x - 14, L.marlow.z - 12, 8, 6], [L.marlow.x + 14, L.marlow.z - 12, 8, 6]]) for (let i = 0, k = 0; i < 160 && k < n; i++) { const a = r() * TAU, d = Math.sqrt(r()) * R, x = x0 + Math.cos(a) * d, z = z0 + Math.sin(a) * d, h = rockDown(x, z); if (!h || h.n.y < 0.7 || h.p.y > -0.75 || h.p.y < sand(x, z) + 0.06 || !clear(x, z, 0.35, { rock: false, plants: false })) continue; group(x, z, pick(COLS), true); k++; }
 +    // and by the finds and the corrals, on the sand
@@ -1422,8 +1455,17 @@ diff -ruN base/js/wvlife.js sea/build/js/wvlife.js
 +  {
 +    const COL = ['#ffffff', '#ffc9b8', '#ffe08a', '#e8b8ff'], homes = [[-94, -118], [-83, -104], [-104, -108], [-64, -66], [-60, -44.5], [-42, -74], [-33, -78], [37, -74], [49, -79], [-50, -116], [-60, -128], [38, -118], [44, -136], [-9, 27], [8, 29], [-14, 38], [13, 46], [-116, -24], [-122, -44], [-108, 90], [-104, 80], [112, 58], [106, 74], [-88, 104], [-101, 106], [-116, 8], [-114, 24], [114, 22], [122, 46], [-40, 40], [40, 62], [70, -60], [-10, -92], [15, -100], [-75, -90], [90, -100], [-60, 130], [60, 130], [-140, -70], [140, 0]];
 +    for (const [x, z] of homes) { const h = spot(x, z, 0.5, {}, 5); if (!h) continue; const way = []; for (let i = 0; i < 40 && way.length < 6; i++) { const a = r() * TAU, d = 0.7 + r() * 1.8, px = h[0] + Math.cos(a) * d, pz2 = h[1] + Math.sin(a) * d; let ok = clear(px, pz2, 0.3); for (let u = 0.2; u < 1 && ok; u += 0.2) ok = clear(lerp(h[0], px, u), lerp(h[1], pz2, u), 0.25); if (ok) way.push([px, pz2]); } if (way.length > 1) add(crabs, h[0], sand(h[0], h[1]), h[1], { s: 0.75 + r() * 0.4, c: new THREE.Color(pick(COL)), way, hx: h[0], hz: h[1], tx: h[0], tz: h[1], home: true, gait: 0, scare: 0, still: 0, set: 1, shore: false }); }
-+    // (on the beaches: their run is a straight one, its height read off the island's own faces every 12 cm)
-+    for (const [x, z] of [[-21, -55], [-20, -66], [-16, -69.5], [-5, -74], [-3, 34.6], [4.5, 34.8], [7.5, 38], [-7.4, 39.5], [9, -45], [-14, -45.8]]) { const a = r() * TAU, L2 = 1.5, ys = []; let ok = true; for (let i = 0; i <= 12; i++) { const y = landY(x + Math.cos(a) * L2 * (i / 12), z + Math.sin(a) * L2 * (i / 12), true); if (y === null || y > 2.4) { ok = false; break; } ys.push(y); } if (ok) add(crabs, x, ys[0], z, { s: 0.85, c: new THREE.Color('#ffb09a'), run: { x, z, cx: Math.cos(a), cz: Math.sin(a), ys, L: L2 }, u: 0, tu: 0, gait: 0, scare: 0, still: 0, set: 0, shore: true }, 'land'); }
++    // on the beaches: their run is a straight one, its height read off the island's own faces every 12 cm. It keeps to the
++    // ground: no step up on to anything (a tank, a rock, the porch), nobody's feet and none of the things above in the way
++    const STEP = 0.07, busy = (x, z) => api.anchors.some((a) => a.on === 'land' && a.y < 3 && Math.hypot(a.x - x, a.z - z) < (a.kind === 'boat' ? 1.7 : a.kind === 'crabs' ? 0.9 : 0.6)) || (T.cowboys?.list || []).some((f) => f.spot && Math.hypot(f.spot.x - x, f.spot.z - z) < 0.8);
++    for (const [hx, hz] of [[-21, -55], [-20, -66], [-16, -69.5], [-5, -74], [0, 34.6], [4.5, 34.8], [7.5, 38], [-7.4, 39.5], [9, -45], [-14, -45.8]]) {
++      const a0 = r() * TAU, L2 = 1.5;
++      for (let k = 0; k < 64; k++) {   // (sixteen ways from the spot itself, then from a little beside it)
++        const a = a0 + k * TAU / 16, off = (k >> 4) * 0.8, x = hx + Math.cos(a * 3) * off, z = hz + Math.sin(a * 3) * off, ys = [];
++        for (let i = 0; i <= 12; i++) { const px = x + Math.cos(a) * L2 * (i / 12), pz2 = z + Math.sin(a) * L2 * (i / 12), y = landY(px, pz2, true); if (y === null || y > 1.6 || (i && Math.abs(y - ys[i - 1]) > STEP) || busy(px, pz2)) break; ys.push(y); }
++        if (ys.length === 13) { add(crabs, x, ys[0], z, { s: 0.85, c: new THREE.Color('#ffb09a'), run: { x, z, cx: Math.cos(a), cz: Math.sin(a), ys, L: L2 }, u: 0, tu: 0, gait: 0, scare: 0, still: 0, set: 0, shore: true }, 'land'); break; }
++      }
++    }
 +  }
 +
 +  // gulls: on the pier's rail and the roofs, up and away in a circle when you come close; a few far off over the windmill
@@ -1488,7 +1530,7 @@ diff -ruN base/js/wvlife.js sea/build/js/wvlife.js
 +    const k = thin ? 0.6 : 1; let changed = false;
 +    for (const c of api.chunks) {
 +      const dx = c.x - cam.x, dz = c.z - cam.z, gap = Math.hypot(dx, dz) - c.r, ahead = dx * fwd.x + dz * fwd.z, side = Math.abs(dx * fwd.z - dz * fwd.x);
-+      const reach = (c.how === 'top' ? (above ? c.see * 1.7 : -1e9) : above ? c.see * (c.how === 'under' ? 0.4 : 1.9) : c.see) * k + (c.on ? 1.5 : 0), pad = c.r + (c.on ? 5 : 3);   // (a little slack, so a place on the edge doesn't come and go)
++      const reach = (c.how === 'top' ? (above ? c.see * 1.7 : -1e9) : above ? c.see * (c.how === 'under' ? c.over : 1.9) : c.see) * k + (c.on ? 1.5 : 0), pad = c.r + (c.on ? 5 : 3);   // (a little slack, so a place on the edge doesn't come and go)
 +      const on = gap < reach && (gap < 2 || (ahead > -pad && side < Math.max(0, ahead) * 1.9 + pad + 2));
 +      c.gap = gap;
 +      if (on !== c.on) { c.on = on; changed = true; }
@@ -1536,10 +1578,11 @@ diff -ruN base/js/wvlife.js sea/build/js/wvlife.js
 +      if (there && d < 3.4 && o.scare <= 0 && o.still <= 0) {   // a dash to the far side, then it stops dead: just a tuft of weed
 +        o.scare = 1.1; o.wait = 0; api.log.crabs++;
 +        if (o.shore) o.tu = o.u > 0.5 ? 0 : 1;
-+        else { let b = -1; for (const w of o.way) { const f = Math.hypot(w[0] - px, w[1] - pz2); if (f > b) { b = f; o.tx = w[0]; o.tz = w[1]; } } if (o.tx !== o.hx && Math.hypot(o.x - o.hx, o.z - o.hz) > 0.05) { o.tx = o.hx; o.tz = o.hz; } }
++        else if (o.at && Math.hypot(o.x - o.hx, o.z - o.hz) > 0.05) { const w = Math.hypot(o.x - o.hx, o.z - o.hz) > Math.hypot(o.x - o.at[0], o.z - o.at[1]) ? null : o.at; o.tx = w ? w[0] : o.hx; o.tz = w ? w[1] : o.hz; }   // (on its way between home and a place: to the end that is farther)
++        else { let b = -1; for (const w of o.way) { const f = Math.hypot(w[0] - px, w[1] - pz2); if (f > b) { b = f; o.at = w; } } o.tx = o.at[0]; o.tz = o.at[1]; }
 +      }
 +      if (o.scare > 0) { o.scare -= dt; going = 2.6; if (o.scare <= 0) o.still = 2.2; } else if (o.still > 0) { if (!there || d > 3.4) o.still -= dt; }
-+      else { going = calm ? 0 : 0.42; if ((o.wait -= dt) <= 0 && !calm) { o.wait = 1.4 + r2() * 4; if (o.shore) o.tu = r2(); else if (Math.hypot(o.x - o.hx, o.z - o.hz) > 0.05) { o.tx = o.hx; o.tz = o.hz; } else { const w = o.way[(r2() * o.way.length) | 0]; o.tx = w[0]; o.tz = w[1]; } } }
++      else { going = calm ? 0 : 0.42; if ((o.wait -= dt) <= 0 && !calm) { o.wait = 1.4 + r2() * 4; if (o.shore) o.tu = r2(); else if (Math.hypot(o.x - o.hx, o.z - o.hz) > 0.05) { o.tx = o.hx; o.tz = o.hz; } else { const w = o.at = o.way[(r2() * o.way.length) | 0]; o.tx = w[0]; o.tz = w[1]; } } }
 +      let moved = false;
 +      if (o.shore) {
 +        const R = o.run, gap = o.tu - o.u, st = clamp(gap, -going * dt / R.L, going * dt / R.L); if (Math.abs(st) > 1e-5) { o.u += st; moved = true; o.yaw = turn(o.yaw, Math.atan2(R.cx, R.cz) + Math.PI / 2, damp(9, dt)); }
@@ -1585,7 +1628,7 @@ diff -ruN base/js/wvlife.js sea/build/js/wvlife.js
 +  return Object.assign(api, {
 +    begin() { active = true; }, end() { active = false; },
 +    update(dt, Pl, now, camera) { if (active && Pl) update(dt, Pl, now, camera); },
-+    setThin, get thin() { return thin; }, dress, move: uMove, IDX, sand, landY, courseD, LANE, glows, meshes: () => [dress, ...kindList.map((kd) => kd.mesh), glow],
++    setThin, get thin() { return thin; }, dress, move: uMove, IDX, sand, landY, courseD, cutD, LANE, CUT, glows, meshes: () => [dress, ...kindList.map((kd) => kd.mesh), glow],
 +  });
 +}
 diff -ruN base/js/wvshoals.js sea/build/js/wvshoals.js

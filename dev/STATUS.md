@@ -57,6 +57,9 @@ changes once the whole chapter passes.
   3. Fix, verify, full regression, one bot through all of chapter 3 on the snorkel.
   4. Ship (steps at the bottom).
 
+## Waiting on Joshua: the player's weight
+Dec 22, about 18:45 UTC: "The players pudgy still needs to be 10% lighter". The pictures sent since then showed the old body (slim isn't merged yet). Sent him ch3c/release/slim/option/compare.png: A before, B 10% lighter (built, passed), C about 20% lighter by volume, 10% narrower to the eye (RH 0.437, RX 0.4985, RF 0.5105, RB 0.451 in penguin.js; a render only, gear fit not checked). No answer: merge B. If he picks C: refit and verify as for slim, then merge.
+
 ## Small things to come back to
 - Fish nits: some shoals should pass closer to the swimmer; Kite Skippers leap for fun too often and are met too soon for a Rare; Sweetheart Flutter's portrait has a stray yellow sliver and a frayed streamer.
 - `ch3c/part6/care-test --mobile` (stall jobs) fails 7 of 16 on the labs' frozen base (taken mid-7c): recheck on the final build.

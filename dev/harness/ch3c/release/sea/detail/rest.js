@@ -19,7 +19,7 @@ module.exports = async (page, h) => {
     for (const c of crabs.filter((_, i) => i % 2 === 0)) { const up = c.shore; for (let k = 0; k < 5; k++) { P.pos.set(c.x + (up ? 0 : 3), up ? -0.3 : Math.max(c.y + 1.4, -30), c.z + (up ? -9 : 0)); if (up) P.dived = true; P.yaw = Math.atan2(c.x - P.pos.x, c.z - P.pos.z); st(20); const g = gap(c.x, c.y, c.z, 0, 1, 0); steps++; worst = Math.max(worst, g); if (g > 0.05) off++; } }
     // the barn: nothing inside its walls' planks deeper than 3 cm, or through them
     const B = d.world.landmarks.wetBarn, G = l.dress.geometry.attributes.position; let poke = 0, seen = 0, eg = null; const T = 0.3;
-    for (const c of l.chunks) if (c.name === 'barn') for (let i = c.v0; i < c.v1; i++) { const x = G.getX(i), y = G.getY(i), z = G.getZ(i); seen++; const inX = Math.min(x - B.x0, B.x1 - x), inZ = Math.min(z - B.z0, B.z1 - z), w = Math.min(inX, inZ); if (w > 0.03 && w < T - 0.03 && y > -6 && y < -1.9 && !(inX === w && x < B.x0 + T && z > -51.9 && z < -48.1 && y < -3.2)) { poke++; eg = eg || [x, y, z].map((v) => +v.toFixed(2)); } }
+    for (const c of l.chunks) if (/^barn/.test(c.name)) for (let i = c.v0; i < c.v1; i++) { const x = G.getX(i), y = G.getY(i), z = G.getZ(i); seen++; const inX = Math.min(x - B.x0, B.x1 - x), inZ = Math.min(z - B.z0, B.z1 - z), w = Math.min(inX, inZ); if (w > 0.03 && w < T - 0.03 && y > -6 && y < -1.9 && !(inX === w && x < B.x0 + T && z > -51.9 && z < -48.1 && y < -3.2)) { poke++; eg = eg || [x, y, z].map((v) => +v.toFixed(2)); } }
     return { n: l.anchors.length, by, bad: bad.length, eg: bad.slice(0, 14), steps, worst: +worst.toFixed(3), off, poke, seen, pokeAt: eg };
   });
   console.log(JSON.stringify(r.by)); if (r.bad) console.log(JSON.stringify(r.eg));

@@ -1,0 +1,2 @@
+const L=require('../lib.js');
+module.exports=async(page,h)=>{await L.gotoWV(page,h,L.seed7({},'grapes'));console.log(JSON.stringify(await page.evaluate(()=>{const l=window.__ch3.parts.life,o={};for(const [x,z]of[[-0.2,38.5],[-0.45,38.3],[0.05,38.3],[-0.45,38.75],[0.05,38.75],[-0.2,37.9],[-0.2,39.1],[0.6,38.8],[2.2,38.4],[-0.2,37],[1,37.5]])o[x+','+z]=[l.landY(x,z,true),l.landY(x,z)];o.S=window.__dive.world.landmarks.saddleKey;return o})));L.summary(h)};

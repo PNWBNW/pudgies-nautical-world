@@ -1,0 +1,6 @@
+const L=require('../lib.js');
+module.exports=async(page,h)=>{await page.setViewportSize({width:1280,height:720});await L.count(page);await L.gotoWV(page,h,L.seed7({mended:3},'mend'));await L.dive(page);await L.setup(page);
+for(const[n,x,y,z]of[['pier W',-33,0,-60],['pier N up',-38,0,-62],['pier E',-44,0,-46],['town S',-6,0,-80]])for(const a of [0,6,7,1]){const yaw=a*Math.PI/4;await L.stand(page,[x,y,z,x+Math.sin(yaw)*10,y,z+Math.cos(yaw)*10],45);await page.evaluate(()=>{window.__dive.G.paused=true});const w=await L.perFrame(page);
+const each=await page.evaluate(()=>{const l=window.__ch3.parts.life;window.__m=l.meshes();return[l.shown,...Object.values(l.kinds).map(k=>k.name+' '+k.n*k.tris),l.chunks.filter(c=>c.on).sort((a,b)=>a.gap-b.gap).map(c=>c.name+':'+c.tris+'@'+c.gap.toFixed(0)).join(' ')]});
+await page.evaluate(()=>window.__m.forEach(q=>{q.__v=q.visible;q.visible=false}));const o=await L.perFrame(page);await page.evaluate(()=>{window.__m[0].visible=window.__m[0].__v});const d=await L.perFrame(page);await page.evaluate(()=>{window.__m.forEach(q=>q.visible=q.__v);window.__dive.G.paused=false});
+console.log(n,a,'card',w.tri-o.tri,'dress',d.tri-o.tri,JSON.stringify(each))}L.summary(h)};
