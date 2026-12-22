@@ -102,6 +102,11 @@ export function createRide(C) {
   // (a rest just finished: it stays out of its stall till you ride it or leave the barn, so the jobs never reset under you)
   let restDone = false;
   const api = { TUNE, log: [], laps: 0 };
+  // ch3 part 8: what the Coral Derby asks of the ride this frame (js/derby.js sets them; all at rest otherwise): mul and
+  // add on the speed it heads for (a current ring, grapes, a kelp brush, a wobble), hold (stand still: the countdown,
+  // helping Abe), flat (no diving: a race stays at the top), noUse (no energy spent: the race costs its own at the end),
+  // noOff (no hopping off mid-race), roll (a wobble's sway)
+  const mods = api.mods = { mul: 1, add: 0, hold: false, flat: false, noUse: false, noOff: false, roll: 0, kick: 0 };
   const say = (ev, o = {}) => api.log.push({ ev, t: +now.toFixed(2), ...o });
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), seat = new THREE.Vector3(), seatQ = new THREE.Quaternion();
   const rx = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
@@ -172,7 +177,7 @@ export function createRide(C) {
   }
   function toggle() {
     if (!active || hooks.playing?.() === false) return;
-    if (mode === 'ridden') dismount('pill');
+    if (mode === 'ridden') { if (!mods.noOff) dismount('pill'); }   // ch3 part 8: (not mid-race)
     else if (canMount(C.P)) mount();
   }
   function bodyDist(p) {
@@ -240,7 +245,7 @@ export function createRide(C) {
   function control(dt, P, inp) {
     if (!active || !mine || (mode !== 'ridden' && mode !== 'hop')) return null;
     const h = mine;
-    if (inp.b.pressed) C.act.press?.(P, inp);   // (BUBBLE's word, if one is showing: TALK to a rider, ...)
+    if (inp.b.pressed) { if (!C.parts.story?.press?.()) C.act.press?.(P, inp); }   // (BUBBLE's word, if one is showing: TALK to a rider, ...; ch3 part 8: a card that is up is read on first, as on foot)
     if (mode === 'hop') {
       hopT += dt;
       seatPoint(h);
@@ -274,8 +279,9 @@ export function createRide(C) {
     const turnRate = TUNE.TURN + (TUNE.TURN_FAST - TUNE.TURN) * clamp((speed - 4) / 10, 0, 1);
     yaw -= steer * turnRate * dt + (inp.lookDX || 0) * TUNE.LOOK_SENS;
     steerK += (steer - steerK) * damp(5, dt);
-    const tilting = Math.abs(inp.lookY || 0) > 0 || Math.abs(inp.lookDY || 0) > 0;
-    pitch += (inp.lookY || 0) * TUNE.TILT * dt - (inp.lookDY || 0) * TUNE.LOOK_SENS;
+    const tilting = !mods.flat && (Math.abs(inp.lookY || 0) > 0 || Math.abs(inp.lookDY || 0) > 0);
+    if (!mods.flat) pitch += (inp.lookY || 0) * TUNE.TILT * dt - (inp.lookDY || 0) * TUNE.LOOK_SENS;
+    else pitch = 0;   // ch3 part 8: (racing: at the top, no diving)
     const under = h.pos.y < TUNE.SURF - 0.4;
     const tk = tiredK(), surfY = TUNE.SURF - TUNE.TIRED_SINK * tk;   // (tired: it rides lower, its head nearer the water)
     if (P.floatUp) pitch += (TUNE.PITCH_UP - pitch) * damp(4, dt);   // (out of air: it carries you up)
@@ -284,7 +290,7 @@ export function createRide(C) {
     // speed (left thumb, W/S); DASH gallops
     const thr = Math.max(0, inp.moveY || 0);
     if (inp.a.pressed && gallopT <= 0 && pips > 0 && energy >= TUNE.WORN && !card) {
-      gallopT = TUNE.GALLOP_T; pips--; pipT = 0; energy = Math.max(0, energy - TUNE.GALLOP_USE);
+      gallopT = TUNE.GALLOP_T; pips--; pipT = 0; if (!mods.noUse) energy = Math.max(0, energy - TUNE.GALLOP_USE);
       whoosh(); whinny(); fx.bubbles?.(v1.copy(h.pos).addScaledVector(fwd.set(Math.sin(yaw), 0, Math.cos(yaw)), -1.5), 12, 0.16, 1);
       say('gallop', { pips, energy: +energy.toFixed(3) });
     }
@@ -294,13 +300,15 @@ export function createRide(C) {
     else if (energy < TUNE.WORN) want = TUNE.WALK * thr;
     else want = TUNE.CRUISE * k * thr;
     if (inp.moveY < 0) want = 0;
+    if (mods.hold) want = 0; else if (want > 0 || mods.add > 0) want = want * mods.mul + mods.add;   // ch3 part 8: the derby's boosts and slows
     const acc = gallopT > 0 ? TUNE.GALLOP_ACCEL : want < speed ? (inp.moveY < 0 ? TUNE.BRAKE * 1.6 : thr > 0.5 && !card ? TUNE.EASE : TUNE.BRAKE) : TUNE.ACCEL;
     speed = speed < want ? Math.min(want, speed + acc * dt) : Math.max(want, speed - acc * dt);
+    if (mods.kick) { speed += mods.kick; mods.kick = 0; }   // ch3 part 8: (a ring's or the grapes' push, at once)
     if (gallopT > 0) gallopT -= dt;
     // the pips come back, one every 3 s (6 s tired)
     if (pips < TUNE.PIPS) { pipT += dt; if (pipT >= (energy < TUNE.TIRED ? TUNE.PIP_BACK_TIRED : TUNE.PIP_BACK)) { pipT = 0; pips++; } } else pipT = 0;
     // energy: riding uses it slowly
-    if (speed > 1) energy = Math.max(0, energy - TUNE.USE * dt * (speed / TUNE.CRUISE));
+    if (speed > 1 && !mods.noUse) energy = Math.max(0, energy - TUNE.USE * dt * (speed / TUNE.CRUISE));
     // the way it goes
     const cp = Math.cos(pitch);
     v2.set(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp).multiplyScalar(speed);
@@ -347,7 +355,7 @@ export function createRide(C) {
     // its body
     h.yaw = yaw;
     h.pitch += ((-pitch * 0.75 + (leapV !== null ? -0.25 : atTop && pitch > -0.12 ? TUNE.TOP_NOSE + (TUNE.TIRED_NOSE - TUNE.TOP_NOSE) * tk : tk * 0.12)) - h.pitch) * damp(6, dt);   // (at the top: head up, out of the water; tired, it hangs)
-    h.roll = 0;
+    h.roll = mods.roll;   // ch3 part 8: (0 but in a derby wobble)
     h.speed = clamp(speed / TUNE.GALLOP, 0, 1);
     h.turn = clamp(-steerK * clamp(speed / 4, 0.3, 1), -1, 1);
     // worn out: it can only walk now; off you hop, and a kind word about the Wet Barn
@@ -405,12 +413,13 @@ export function createRide(C) {
     }
     cam.tick(dt, camera);
     // the pill
-    const on = mode === 'ridden', can = on || canMount(P);
+    const on = mode === 'ridden', can = (on && !mods.noOff) || canMount(P);   // ch3 part 8: (no hopping off mid-race)
     pill.classList.toggle('hidden', !can || hooks.playing?.() === false);
     if (can && pill.classList.contains('on') !== on) { pill.classList.toggle('on', on); pillWord.textContent = on ? 'Hop off' : 'Hop on'; pill.setAttribute('aria-label', on ? 'Hop off your stallion' : 'Hop on your stallion'); if (!COARSE) pill.title = (on ? 'Hop off' : 'Hop on') + ' (Q)'; }
     if (can && !pill.getAttribute('aria-label')) pill.setAttribute('aria-label', 'Hop on your stallion');
   }
   function rideCam(h, P) {
+    if (C.parts.derby?.camFor?.(h, riderAt, yaw, speed, steerK, cam)) return;   // ch3 part 8: the race's camera, high over you
     const sp = clamp(speed / TUNE.GALLOP, 0, 1);
     fwd.set(Math.sin(yaw), 0, Math.cos(yaw));
     const rider = riderAt, top = rider.y > -1.3;
@@ -527,6 +536,10 @@ export function createRide(C) {
     },
     end() { active = false; pill.classList.add('hidden'); shoes.classList.add('hidden'); if (mode === 'ridden') saveEnergy(); },
     update, control, pose, mount, dismount, toggle, canMount, saveEnergy, toStall, toCorral, leaveStall, bodyDist: (p) => (mine ? bodyDist(p) : Infinity),
+    // ch3 part 8: (js/derby.js) put the ridden stallion at (x, z) facing yaw, at a stand (lining up at the start); a leap
+    // over a sandbar, from the top at a run
+    warp(x, z, yaw) { if (!mine) return; mine.pos.x = x; mine.pos.z = z; mine.pos.y = TUNE.SURF; api.yaw = yaw; mine.yaw = yaw; speed = 0; gallopT = 0; leapV = null; pitch = 0; mine.vel?.set(0, 0, 0); },
+    leap(v = TUNE.LEAP_V) { if (!mine || leapV !== null || mode !== 'ridden' || mine.pos.y < TUNE.SURF - 0.5) return false; leapV = v; audio.splash?.(); say('leap'); return true; },
     addEnergy(d) { energy = clamp(energy + d, 0, 1); if (energy >= TUNE.WORN) wornSaid = false; return energy; },
     // (for tests) put it somewhere: 'stall', 'corral', or by you
     place(where) {
@@ -546,7 +559,7 @@ export function createRide(C) {
     pips: { get: () => pips },
     speed: { get: () => speed },
     gallop: { get: () => gallopT > 0 },
-    yaw: { get: () => yaw },
+    yaw: { get: () => yaw, set: (v) => { yaw = v; } },   // ch3 part 8: (set: js/derby.js lines you up)
     pitch: { get: () => pitch },
     inStall: { get: () => mode === 'stall' },
     restDone: { get: () => restDone },

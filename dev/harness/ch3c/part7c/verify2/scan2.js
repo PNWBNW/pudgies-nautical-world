@@ -43,8 +43,12 @@ function install() {
   });
   const rc = new T.Raycaster(); rc.far = 0.3;
   const down = new V(0, -1, 0);
+  // the Wet Barn's roof: one solid slab from the eaves up for collisions, but drawn as two slopes; under the drawn
+  // slopes is the air pocket's attic (air, not a drawn surface): counted apart
+  const wb = c3.C.L.wetBarn, EAVE = -1.9, RIDGE = -0.9;
+  const attic = (p) => { if (!wb || p.x < wb.x0 || p.x > wb.x1 || p.z < wb.z0 || p.z > wb.z1 || p.y < EAVE - 0.01) return false; const cz = (wb.z0 + wb.z1) / 2, half = (wb.z1 - wb.z0) / 2 + 0.7; return p.y < RIDGE - (RIDGE - EAVE) * Math.abs(p.z - cz) / half - 0.05; };
   const S = window.__s2 = { targets: targets.length };
-  S.reset = () => Object.assign(S, { under: undefined, exact: 0, solidNear: 0, n: 0, nSolid: 0, nRay: 0, floor: {}, solid: [], onSolid: [], rayHit: [], pose: [], surf: {}, surfBad: [], seenPose: {}, still: {}, last: {}, wave: {}, waveBad: [], talkable: {}, ms: 0 });
+  S.reset = () => Object.assign(S, { attic: 0, under: undefined, exact: 0, solidNear: 0, n: 0, nSolid: 0, nRay: 0, floor: {}, solid: [], onSolid: [], rayHit: [], pose: [], surf: {}, surfBad: [], seenPose: {}, still: {}, last: {}, wave: {}, waveBad: [], talkable: {}, ms: 0 });
   S.reset();
   S.on = true;
   S.scan = () => {
@@ -90,7 +94,8 @@ function install() {
             if (exact && gap < 0.3 && (S.under = S.under || []).length < 12) S.under.push([f.id, f.pose, step, +gap.toFixed(3)]);
           }
           if (solidNear && (i & 1) === 0) {
-            if (w.isSolid(v)) { if (S.solid.length < 12) S.solid.push([f.id, f.pose, step, +v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]); }
+            if (w.isSolid(v) && attic(v)) { S.attic = (S.attic || 0) + 1; }
+            else if (w.isSolid(v)) { if (S.solid.length < 12) S.solid.push([f.id, f.pose, step, +v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]); }
             else { q.set(v.x, v.y - 0.3, v.z); if (w.isSolid(q) && S.onSolid.length < 12) S.onSolid.push([f.id, f.pose, step, +v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)]); }
           }
           if (doRay) { if (low.length < 30) low.push(v.clone()); else { let hi = 0; for (let k = 1; k < 30; k++) if (low[k].y > low[hi].y) hi = k; if (v.y < low[hi].y) low[hi].copy(v); } }
@@ -242,12 +247,12 @@ module.exports = async (page, h) => {
       }
       return out;
     });
-    const scan = await page.evaluate(() => { const S = window.__s2; S.on = false; const o = {}; for (const k of ['under', 'exact', 'solidNear', 'n', 'nSolid', 'nRay', 'floor', 'solid', 'onSolid', 'rayHit', 'pose', 'surf', 'surfBad', 'seenPose', 'still', 'waveBad', 'talkable', 'ms']) o[k] = S[k]; o.wave = Object.fromEntries(Object.entries(S.wave).map(([k, v]) => [k, { max: v.max, n: v.n, span: +(Math.max(...v.ys) - Math.min(...v.ys)).toFixed(3) }])); return o; });
+    const scan = await page.evaluate(() => { const S = window.__s2; S.on = false; const o = {}; for (const k of ['attic', 'under', 'exact', 'solidNear', 'n', 'nSolid', 'nRay', 'floor', 'solid', 'onSolid', 'rayHit', 'pose', 'surf', 'surfBad', 'seenPose', 'still', 'waveBad', 'talkable', 'ms']) o[k] = S[k]; o.wave = Object.fromEntries(Object.entries(S.wave).map(([k, v]) => [k, { max: v.max, n: v.n, span: +(Math.max(...v.ys) - Math.min(...v.ys)).toFixed(3) }])); return o; });
     console.log('STEP', step, JSON.stringify({ tour, riders, scan }));
     const ids = tour.ids;
     const worst = Object.entries(scan.floor).sort((a, b) => a[1].d - b[1].d)[0];
     L.check(`${step}: [${scan.n} frames, ${(scan.ms / scan.n).toFixed(1)} ms/scan] no folk vertex within 0.3 m of the sea floor (closest ${worst && worst[0]} ${worst && worst[1].d} m ${worst && worst[1].pose})`, scan.n > 500 && !scan.under && Object.values(scan.floor).every((x) => x.d >= 0.3), JSON.stringify(scan.floor));
-    L.check(`${step}: [${scan.nSolid}] no folk vertex inside a solid`, scan.solid.length === 0, JSON.stringify(scan.solid));
+    L.check(`${step}: [${scan.nSolid}] no folk vertex inside a solid (Wet Barn attic, under the drawn roof: ${scan.attic} vertex hits, apart)`, scan.solid.length === 0, JSON.stringify(scan.solid));
     L.check(`${step}: no folk vertex within 0.3 m above a solid`, scan.onSolid.length === 0, JSON.stringify(scan.onSolid));
     L.check(`${step}: [${scan.nRay} x ${tour.targets} meshes] raycast: no drawn surface (pier, porch, island, planks) within 0.3 m under anyone`, scan.rayHit.length === 0, JSON.stringify(scan.rayHit));
     L.check(`${step}: poses: riders only 'sit', everyone else tread/twave/swim`, scan.pose.length === 0, JSON.stringify(scan.seenPose));

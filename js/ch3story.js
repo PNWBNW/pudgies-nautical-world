@@ -52,7 +52,7 @@ export const GOALS = {
   rideback: 'Ride your stallion back to the Wet Barn.',
   care: 'Feed, brush and bed it down in the Wet Barn.',
   mend: 'Mending day: the ranch fixes corral #3 together.',
-  derby: 'The Coral Derby is coming up.',
+  derby: 'Saddle and bridle on; race the Coral Derby.',   // ch3 part 8: (the beat's own line)
   done: 'The blue ribbon hangs on the gate of corral #1.',
 };
 
@@ -149,6 +149,7 @@ export function createCh3Story(C) {
   function pagesFor(id) {
     const step = ch3.s.step;
     const own = C.parts.mend?.pagesFor?.(id, q); if (own) return own;   // ch3 part 7: mending day's words (js/mend.js)
+    const race = C.parts.derby?.pagesFor?.(id, q); if (race !== undefined) return race;   // ch3 part 8: the derby's (null: no card, it has started the race)
     switch (id) {
       case 'hattie': return step === 'derby' ? [q('hattie', LINES.supper)] : HELLO.map((t) => q('hattie', t));
       case 'dusty': return [...(step === 'catch' || step === 'tame' ? [q('dusty', LINES.tame)] : []), ...GRAPES.map((t) => q('dusty', t))];

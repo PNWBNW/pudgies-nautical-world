@@ -1,14 +1,16 @@
 // The Reef and the Rime Coast are not changed: with the same dice, their fish turn up in the same places and swim the same
 // way to the last digit, and as many triangles are drawn for them. Base first (it keeps its numbers), then here.
 const L = require('./lib.js'); const fs = require('fs'); const path = require('path');
-const OUT = path.join(__dirname, 'logs', 'others-base.json');
+const OUT = path.join(__dirname, 'logs', `others-base${process.argv.includes('--mobile') ? '-mobile' : ''}.json`);
 module.exports = async (page, h) => {
   const got = {};
   for (const map of ['reef', 'rime']) {
     await L.seed(page, h, L.seed7(), map); await page.goto(h.url); await page.waitForFunction(() => window.__dive, null, { timeout: 90000 });
     await L.startDive(page, 'snorkel');
-    got[map] = await page.evaluate(() => {
-      const d = window.__dive, P = d.P, real = Math.random; let a = 12345; const dice = () => { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; return a / 4294967296; };
+    got[map] = await page.evaluate(async () => {
+      const d = { ...window.__dive }, mod = await import('/js/fish.js');
+      window.__dive.G.paused = true; d.fish = mod.createFish(d.scene, d.world, d.fx);   // (a sea of its own, so what went before does not count)
+      const P = { ...d.P, pos: d.P.pos.clone().set(5, -4, 5), vel: d.P.vel.clone(), fwd: d.P.fwd.clone() }, real = Math.random; let a = 12345; const dice = () => { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; return a / 4294967296; };
       Math.random = dice; d.fish.setRandom(dice); d.fish.reset(); d.G.paused = true; P.vel.set(0, 0, 0); P.ghost = false; P.dashing = false; P.bubbleT = 0;
       const x = P.pos.x, z = P.pos.z; P.yaw = 0; d.fish.spawnOpening(x, z, 0); d.fish.populate(x, z, 0);
       let sum = 0, tri = 0, n = 0; const V = P.pos.clone();

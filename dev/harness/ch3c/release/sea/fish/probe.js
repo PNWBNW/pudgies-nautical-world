@@ -1,6 +1,0 @@
-const L = require('./lib.js');
-module.exports = async (page, h) => { await page.setViewportSize({ width: 844, height: 390 }); await L.gotoWV(page, h, L.seed7()); await L.dive(page); await L.setup(page);
-  console.log(JSON.stringify(await page.evaluate((SPOTS) => { const d = window.__dive, P = d.P, s = d.fish.shoals, T = [], N = []; let x = -98, z = -130, i = 0; const dt = 1 / 60; const t0 = performance.now(); s.ready(100, 60); const rdy = performance.now() - t0;
-    for (let t = 0; t < 90; t += dt) { const q = SPOTS[(i + 1) % SPOTS.length], dx = q[1] - x, dz = q[3] - z, l = Math.hypot(dx, dz); if (l < 1) i++; else { x += dx / l * 9 * dt; z += dz / l * 9 * dt; } P.pos.set(x, -1.4, z); P.vel.set(0,0,0); P.yaw = Math.atan2(dx, dz); d.step(dt); const a = performance.now(); s.update(0, P, 1, d.camera); T.push(performance.now() - a); N.push(s.drawn); }
-    const q = (l, k) => +l.slice().sort((a, b) => a - b)[Math.floor((l.length - 1) * k)].toFixed(2); const laid = s.list.filter((k) => k.route);
-    return { rdy, fish: d.fish.fish.length, tri: s.mesh.geometry.attributes.position.count / 3, loops: s.list.length, laid: laid.length, none: laid.filter((k) => !k.route.length).length, t50: q(T, .5), t95: q(T, .95), t99: q(T, .99), max: q(T, 1), n50: q(N, .5), n95: q(N, .95), nmax: q(N, 1) }; }, L.SPOTS))); };

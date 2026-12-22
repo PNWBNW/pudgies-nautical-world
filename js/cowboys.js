@@ -416,8 +416,8 @@ const CAST = {
   sunny: { h: 1.6, body: '#6f8fe6', hat: '#ffd23f', band: '#ff8a3a', bandana: '#7fd0f0', kind: 'ride' },
   rosa: { h: 1.6, body: '#9478d6', hat: '#e0607e', band: '#f4e7c8', bandana: '#f4e7c8', kind: 'ride' },
   abe: { h: 1.25, body: '#6fb0ea', hat: '#8fd0f4', band: '#3a6ad0', bandana: '#d9483e', kind: 'ride', hatScale: 1.18 },   // the hat is a size too big
-  barnaby: { h: 1.75, body: '#8794ac', hat: '#a9a294', band: '#5e4a3a', bandana: '#8a5a34', wide: 1.06, kind: 'swim' },
-  jinx: { h: 1.75, body: '#5c6690', hat: '#1c1c26', band: '#c9d2e0', bandana: '#6a5aa8', wide: 0.88, kind: 'swim',   // lean
+  barnaby: { h: 1.75, body: '#8794ac', hat: '#a9a294', band: '#5e4a3a', bandana: '#8a5a34', wide: 1.06, kind: 'swim', derby: true },   // ch3 part 8: (derby: also sits a saddle, in the Coral Derby)
+  jinx: { h: 1.75, body: '#5c6690', hat: '#1c1c26', band: '#c9d2e0', bandana: '#6a5aa8', wide: 0.88, kind: 'swim', derby: true,   // lean
     extras(parts, Q, B) {   // a reed in the beak; silver spurs that only jingle (at the heels, behind the feet)
       const b = Q.beak, sw = B === BAKED.swim;
       parts.push({ geo: new THREE.CylinderGeometry(0.007, 0.007, 0.3, 3), pos: sw ? [b.c.x - b.w - 0.08, b.c.y - 0.02, b.c.z + 0.02] : [b.c.x - b.w - 0.08, b.c.y - 0.01, b.front - 0.01], rot: sw ? [0, -0.35, 1.57] : [0.4, 0, 1.3], color: '#8fbf6a' });
@@ -500,7 +500,7 @@ export function createCowboys(C) {
 
   for (const id of ORDER) {
     const o = CAST[id], kind = o.kind;
-    const poseNames = kind === 'ride' ? ['sit'] : kind === 'swim' ? ['swim', 'tread'] : o.wave ? ['tread', 'twave'] : ['tread'];
+    const poseNames = kind === 'ride' ? ['sit'] : kind === 'swim' ? ['swim', 'tread', ...(o.derby ? ['sit'] : [])] : o.wave ? ['tread', 'twave'] : ['tread'];   // ch3 part 8: (+ the derby riders' saddle)
     const skinMat = skinFor(B[poseNames[0]].skinMat, o.body);
     const poses = {};
     for (const nm of poseNames) { const bk = B[nm], pg = personGeo(o, bk), sg = skinGeos(bk); poses[nm] = { geo: pg.geo, M: pg.M, top: pg.top, bottom: pg.bottom, near: sg.near, far: sg.far }; }
@@ -519,7 +519,8 @@ export function createCowboys(C) {
     const f = { id, name: NAMES[id], kind, mesh, near, far, poses, pose: poseNames[0], infl, h: o.h, wide: o.wide || 1, top: q0.top, sit: kind === 'ride', play: !!o.play,
       on: false, air: false, turn: false, idle: 'stand', shown: false, room: null, pos: new THREE.Vector3(), at: new THREE.Vector3(), yaw: 0, yaw0: 0, pitch: 0,
       ph: list.length * 1.7, stroke: list.length * 0.9, rider: null, row: null,
-      spot: { x: 0, z: 0 }, home: new THREE.Vector3(), wander: 0, u: kind === 'tread' ? 1 : 0, up: false, water: 0 };
+      spot: { x: 0, z: 0 }, home: new THREE.Vector3(), wander: 0, u: kind === 'tread' ? 1 : 0, up: false, water: 0,
+      pose0: poseNames[0], driven: false, drivenVis: false, talkOK: false, wantSpot: undefined };   // ch3 part 8: (driven: js/derby.js places them)
     folk[id] = f; list.push(f);
   }
   function setPose(f, nm) {
@@ -539,6 +540,7 @@ export function createCowboys(C) {
   };
   function place(id, spot) {
     const f = folk[id]; if (!f) return null;
+    if (f.driven) { f.wantSpot = spot; return f; }   // ch3 part 8: (the derby has them: where to go once it lets them go)
     if (!spot) { f.on = false; f.mesh.visible = false; return f; }
     f.on = true; f.yaw = f.yaw0 = spot.yaw || 0; f.turn = !!spot.turn; f.air = false;
     f.spot.x = spot.x; f.spot.z = spot.z;
@@ -627,6 +629,7 @@ export function createCowboys(C) {
     f.row = {
       id: 'talk-' + f.id, word: 'TALK', label: 'Talk to ' + f.name, glyph: 'talk',
       near(P) {
+        if (f.driven) { if (!f.talkOK || !f.shown) return null; const dx = P.pos.x - f.at.x, dy = P.pos.y - f.at.y, dz = P.pos.z - f.at.z, d2 = dx * dx + dy * dy + dz * dz; return d2 < TUNE.REACH * TUNE.REACH ? Math.sqrt(d2) : null; }   // ch3 part 8: (the derby's riders: talked to while they wait at the line)
         if (!f.on || !f.shown || (f.room && !f.room(P))) return null;
         if (f.kind === 'swim' && f.u < 0.92 && C.parts.story?.speaker !== f.id) return null;   // (a swimmer talks once up at the surface)
         if (f.rider && !(C.parts.story?.speaker === f.id && f.rider.rein > 0.9) && Math.abs(f.pos.y + midOf(f) - waveAt(f.pos.x, f.pos.z)) > TALK_BAND) return null;   // (a rider too: TALK, and the mark, only once up)
@@ -830,6 +833,26 @@ export function createCowboys(C) {
       r.s = (bi / r.n) * r.len;
     },
     parked: (id) => !!folk[id]?.rider?.park,
+    // ch3 part 8: js/derby.js takes a rider over (on) or gives them back (off). Taken, they are in the saddle ('sit'),
+    // shown while drivenVis, talked to while talkOK (from f.at), and placed by the derby (f.mesh, f.pos, f.at, f.yaw);
+    // their loop, their spot and mending day's place wait (a place() meanwhile is kept for when they are let go)
+    drive(id, on) {
+      const f = folk[id]; if (!f) return; on = !!on;
+      if (f.driven === on) return;
+      f.driven = on;
+      if (on) {
+        f.on = true; f.drivenVis = false; f.talkOK = false; f.wantSpot = undefined;
+        if (f.rider) f.rider.mount.visible = false;
+        if (f.infl) { f.infl[0] = 0; f.infl[1] = 0; }
+        if (f.poses.sit) setPose(f, 'sit');
+        return;
+      }
+      f.talkOK = false;
+      setPose(f, f.pose0);
+      if (f.rider) { const r = f.rider; r.park = null; r.v = 0; r.rest = 0; r.rested = true; r.talked = false; r.rein = 0; let bi = 0, bd = Infinity; for (let i = 0; i < r.n; i++) { const d = (r.px[i] - f.pos.x) ** 2 + (r.pz[i] - f.pos.z) ** 2; if (d < bd) { bd = d; bi = i; } } r.s = (bi / r.n) * r.len; r.pos.copy(f.pos); r.yaw = f.yaw; }
+      else { const w = f.wantSpot; f.wantSpot = undefined; place(id, w === undefined ? (SPOTS[id] || null) : w); }
+    },
+    driven: (id) => !!folk[id]?.driven,
     begin() {
       active = true;
       if (!rowsIn) { rowsIn = true; for (const f of list) C.act.add(f.row); }
@@ -843,8 +866,15 @@ export function createCowboys(C) {
       if (camera) cam.copy(camera.position); else cam.copy(P.pos);
       const see2 = TUNE.SEE * TUNE.SEE;
       const helloDue = !ch3.s.talked.includes('hello');
-      for (const r of riders) ride(r, dt, P, time, calm, speaker);
+      for (const r of riders) if (!r.f.driven) ride(r, dt, P, time, calm, speaker);   // ch3 part 8: (not the derby's)
       for (const f of list) {
+        if (f.driven) {   // ch3 part 8: the derby places them; here only whether they show, and the near or far skin
+          const dx = cam.x - f.mesh.position.x, dy = cam.y - f.mesh.position.y, dz = cam.z - f.mesh.position.z, c2 = dx * dx + dy * dy + dz * dz;
+          f.shown = f.drivenVis && c2 < see2;
+          if (f.shown !== f.mesh.visible) f.mesh.visible = f.shown;
+          const far = c2 > FAR * FAR; if (f.far.visible !== far) { f.far.visible = far; f.near.visible = !far; }
+          continue;
+        }
         if (!f.on) { f.shown = false; if (f.mesh.visible) f.mesh.visible = false; continue; }
         const dx = cam.x - f.pos.x, dy = cam.y - f.pos.y, dz = cam.z - f.pos.z, c2 = dx * dx + dy * dy + dz * dz;
         f.shown = c2 < see2;

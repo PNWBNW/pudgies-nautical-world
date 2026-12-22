@@ -811,11 +811,11 @@ diff -ruN base/js/wvfish.js sea/build/js/wvfish.js
 +}
 diff -ruN base/js/wvshoals.js sea/build/js/wvshoals.js
 --- base/js/wvshoals.js	1970-01-01 00:00:00.000000000 +0000
-+++ sea/build/js/wvshoals.js	2026-12-22 14:05:21.440412150 +0000
-@@ -0,0 +1,173 @@
++++ sea/build/js/wvshoals.js	2026-12-22 14:58:33.591683622 +0000
+@@ -0,0 +1,177 @@
 +// Waterville's little shoals: small fish (nobody can catch them; each is one low-poly model) that stream round set loops,
 +// some by the places the story goes, the rest all over the lagoon, so there is always something swimming by. One instanced
-+// mesh, one draw call; each 58 triangles; only the shoals near the camera and in front of it are worked out or drawn.
++// mesh, one draw call; each 66 triangles; only the shoals near the camera and in front of it are worked out or drawn.
 +// They part round the diver and the ranch folk like a curtain, and hurry on when somebody dashes.
 +// Each loop is worked out as somebody comes near it, a little a frame: kept off the sand, under the surface, and clear of rock,
 +// the barn, the corrals and the folk's own spots, with room over for the parting.
@@ -823,7 +823,7 @@ diff -ruN base/js/wvshoals.js sea/build/js/wvshoals.js
 +import { clamp, lerp, damp, mulberry32 } from './util.js';
 +
 +// where they go: a middle, how wide, how many; a colour (back, tint)
-+const GOLD = '#ffd873', ROSE = '#ff9fb0', MINT = '#a8f0d0', SKY = '#d6f1ff', PEACH = '#ffbe8a', LILAC = '#cdb8ff';
++const GOLD = '#ffe45c', CORAL = '#ff9a78', AQUA = '#7fe4ee', ROSE = '#ff9fb0', MINT = '#a8f0d0', SKY = '#d6f1ff', PEACH = '#ffbe8a', LILAC = '#cdb8ff';
 +const LOOPS = [
 +  [-84, -116, 11, 8, 18, GOLD], [-112, -118, 7, 8, 12, ROSE],       // the arrival reef
 +  [-37, -65, 9, 4, 15, SKY], [-76, -58, 9, 6, 16, GOLD],            // off the pier, and before the barn's door
@@ -838,29 +838,32 @@ diff -ruN base/js/wvshoals.js sea/build/js/wvshoals.js
 +const SIDE = 1.15, TALL = 0.6;     // how far off its loop a fish swims, sideways and up or down
 +const OUTER = 3.4;                 // they start to part this far from a swimmer
 +
++const EYE = 'eye';   // (the white of an eye keeps white, whatever the shoal's colour: marked 2, 2, 2 for the shader)
 +function fishGeo() {
-+  // a six-sided body in four rings, pointed at both ends, a forked tail, a dot of an eye on each side; nose at +z, one long
-+  const pos = [], col = [], c = new THREE.Color();
-+  const V = (x, y, z, k) => { pos.push(x, y, z); c.set(k); col.push(c.r, c.g, c.b); };
++  // a six-sided body in four rings, rounded by its normals, pointed at both ends; a forked tail; a white eye with a dark
++  // middle on each side; nose at +z, one long
++  const pos = [], col = [], nor = [], c = new THREE.Color();
++  const V = (p, n, k) => { pos.push(p[0], p[1], p[2]); nor.push(n[0], n[1], n[2]); if (k === EYE) { col.push(2, 2, 2); return; } c.set(k); col.push(c.r, c.g, c.b); };
 +  const back = '#a9bccb', side = '#ffffff', belly = '#fff9ea', M = 6;
 +  const rings = [[-0.3, 0.02, 0.035], [-0.05, 0.075, 0.125], [0.2, 0.085, 0.14], [0.38, 0.05, 0.08]];
 +  const at = (r, j) => { const a = (j / M) * Math.PI * 2; return [Math.cos(a) * r[1], Math.sin(a) * r[2], r[0]]; };
 +  const shade = (y) => (y > 0.03 ? back : y < -0.03 ? belly : side);
-+  const tri = (a, b, d) => { for (const p of [a, b, d]) V(p[0], p[1], p[2], shade(p[1])); };
++  const round = (p) => { const x = p[0] * 1.7, y = p[1], z = (p[2] - 0.12) * 0.16, l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
++  const tri = (a, b, d) => { for (const p of [a, b, d]) V(p, round(p), shade(p[1])); };
 +  for (let i = 0; i < 3; i++) for (let j = 0; j < M; j++) { const a = at(rings[i], j), b = at(rings[i], j + 1), d = at(rings[i + 1], j), e = at(rings[i + 1], j + 1); tri(a, b, d); tri(b, e, d); }
 +  for (let j = 0; j < M; j++) { tri(at(rings[3], j), at(rings[3], j + 1), [0, 0, 0.47]); tri(at(rings[0], j + 1), at(rings[0], j), [0, 0, -0.33]); }
 +  for (const s of [1, -1]) for (const y of [0.17, -0.17]) {   // the tail, both faces
 +    const a = [0, 0, -0.27], b = [0, y, -0.52], d = [0, 0, -0.4], t = (s > 0) === (y > 0) ? [a, b, d] : [a, d, b];
-+    for (const p of t) V(p[0] + s * 0.004, p[1], p[2], '#e6eef2');
++    for (const p of t) V([p[0] + s * 0.004, p[1], p[2]], [s, 0, 0], '#eef4f6');
 +  }
-+  for (const s of [1, -1]) {   // the eyes
-+    const x = s * 0.083, z = 0.27, y = 0.035, r = 0.034, P = [[x * 0.8, y + r, z], [x * 0.8, y - r, z - r], [x * 0.8, y - r, z + r]], n = [x + s * 0.012, y, z];
-+    for (let k = 0; k < 3; k++) { const a = P[k], b = P[(k + 1) % 3]; for (const p of s > 0 ? [a, n, b] : [a, b, n]) V(p[0], p[1], p[2], '#1c2230'); }
++  for (const s of [1, -1]) for (const [n, r, x, k] of [[6, 0.056, 0.086, EYE], [5, 0.03, 0.092, '#1c2230']]) {   // the eyes: a white disc, and a dark one on it
++    const n3 = [s * 0.94, 0.2, 0.28], P = Array.from({ length: n }, (_, q) => { const a = (q / n) * Math.PI * 2; return [s * (x - Math.cos(a) * r * 0.42), 0.032 + Math.sin(a) * r, 0.27 + Math.cos(a) * r]; });
++    for (let q = 1; q < n - 1; q++) for (const p of s < 0 ? [P[0], P[q], P[q + 1]] : [P[0], P[q + 1], P[q]]) V(p, n3, k);
 +  }
 +  const g = new THREE.BufferGeometry();
 +  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
++  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
 +  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-+  g.computeVertexNormals();
 +  return g;
 +}
 +
@@ -872,6 +875,7 @@ diff -ruN base/js/wvshoals.js sea/build/js/wvshoals.js
 +  mat.onBeforeCompile = (shader) => {
 +    shader.vertexShader = shader.vertexShader
 +      .replace('#include <common>', '#include <common>\nattribute float aPh;')
++      .replace('#include <color_vertex>', '#include <color_vertex>\nif (color.r > 1.5) vColor.rgb = vec3(1.0);')
 +      .replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat wz = 0.47 - position.z;\ntransformed.x += sin(aPh - position.z * 5.0) * wz * wz * 0.16;');
 +    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.7;');
 +  };
@@ -883,7 +887,7 @@ diff -ruN base/js/wvshoals.js sea/build/js/wvshoals.js
 +  scene.add(mesh);
 +
 +  const r = mulberry32(8123), c = new THREE.Color();
-+  const loops = LOOPS.slice(), cols = [GOLD, ROSE, MINT, SKY, PEACH, LILAC];
++  const loops = LOOPS.slice(), cols = [GOLD, ROSE, MINT, AQUA, CORAL, LILAC];
 +  for (let x = -FILL.x; x <= FILL.x; x += FILL.step) for (let z = -FILL.z; z <= FILL.z; z += FILL.step) {
 +    const lx = x + (r() - 0.5) * 8, lz = z + (r() - 0.5) * 8, n = 11 + ((r() * 9) | 0), k = (r() * 6) | 0;
 +    if (!LOOPS.some((l) => Math.hypot(l[0] - lx, l[1] - lz) < FILL.apart)) loops.push([lx, lz, 4 + r() * 4, 4 + r() * 4, n, cols[k]]);

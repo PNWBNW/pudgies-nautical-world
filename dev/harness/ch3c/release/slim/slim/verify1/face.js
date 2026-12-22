@@ -1,0 +1,8 @@
+// the face up close in the game (surface, title), and the talkers; tiles: run with BASE=1 too
+const L = require('../../../../part7/lib.js'); const W = process.env.BASE ? 'base' : 'now';
+module.exports = async (page, h) => { await page.setViewportSize({ width: 844, height: 390 });
+  const cam = (p, name) => page.evaluate((p) => { const d = window.__dive; window.__o = d.ink.render; d.step(1 / 30); const o = p.id ? window.__ch3.parts.cowboys.folk[p.id] : null; const at = o ? o.mesh.position : d.penguin.root.position, yaw = o ? o.mesh.rotation.y : d.P.yaw; const a = yaw + p.az, c = d.camera; c.position.set(at.x + Math.sin(a) * p.d, at.y + (p.up ?? 0.5), at.z + Math.cos(a) * p.d); c.lookAt(at.x, at.y + 0.1, at.z); c.updateMatrixWorld(); window.__o.call(d.ink); d.ink.render = () => {}; }, p).then(async () => { await page.screenshot({ path: `${__dirname}/shots/g-${name}-${W}.png` }); await page.evaluate(() => { window.__dive.ink.render = window.__o; }); });
+  await L.gotoWV(page, h, L.seedStep('arrive')); await L.dive(page, 'snorkel');
+  const near = async (id) => { await page.evaluate((id) => { const d = window.__dive, f = window.__ch3.parts.cowboys.folk[id], P = d.P; for (let i = 0; i < 240; i++) { P.pos.set(f.spot.x + 2.5, f.water - 0.35, f.spot.z + 1.5); P.vel.set(0, 0, 0); P.air = 30; P.yaw = Math.atan2(-2.5, -1.5); P.pitch = 0; d.step(1 / 30); } }, id); };
+  for (const id of ['dusty', 'pip', 'tumble', 'hollis', 'hattie']) { await near(id); await cam({ id, az: 0.5, d: 3.2 }, id); console.log(id, await page.evaluate((id) => window.__ch3.parts.cowboys.folk[id].pose, id)); }
+  await cam({ az: 0.6, d: 3.2 }, 'you'); L.summary(h); };
