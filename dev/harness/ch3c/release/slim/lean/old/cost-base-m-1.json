@@ -1,0 +1,130 @@
+{
+ "reef-chase": {
+  "tri": 13500,
+  "calls": 15,
+  "frame": [
+   371587,
+   161
+  ]
+ },
+ "reef-front": {
+  "tri": 13500,
+  "calls": 15,
+  "frame": [
+   329878,
+   117
+  ]
+ },
+ "reef-top": {
+  "tri": 13500,
+  "calls": 15,
+  "frame": [
+   329886,
+   115
+  ]
+ },
+ "rime-chase": {
+  "tri": 20220,
+  "calls": 23,
+  "frame": [
+   160374,
+   88
+  ]
+ },
+ "rime-front": {
+  "tri": 20220,
+  "calls": 23,
+  "frame": [
+   156006,
+   83
+  ]
+ },
+ "rime-back": {
+  "tri": 20220,
+  "calls": 23,
+  "frame": [
+   167084,
+   88
+  ]
+ },
+ "wv-meet-hattie": {
+  "tri": 24536,
+  "calls": 18,
+  "frame": [
+   174991,
+   77
+  ]
+ },
+ "wv-hattie": {
+  "tri": 15716,
+  "calls": 5,
+  "frame": [
+   169928,
+   57
+  ]
+ },
+ "wv-meet-dusty": {
+  "tri": 8898,
+  "calls": 2,
+  "frame": [
+   167285,
+   59
+  ]
+ },
+ "wv-dusty": {
+  "tri": 8898,
+  "calls": 2,
+  "frame": [
+   168883,
+   67
+  ]
+ },
+ "wv-meet-pip": {
+  "tri": 33194,
+  "calls": 20,
+  "frame": [
+   144569,
+   73
+  ]
+ },
+ "wv-pip": {
+  "tri": 39434,
+  "calls": 20,
+  "frame": [
+   155711,
+   79
+  ]
+ },
+ "wv-ride": {
+  "tri": 12728,
+  "calls": 14,
+  "frame": [
+   175836,
+   74
+  ]
+ },
+ "wv-ride-side": {
+  "tri": 13304,
+  "calls": 15,
+  "frame": [
+   143594,
+   52
+  ]
+ },
+ "wv-ride-front": {
+  "tri": 13304,
+  "calls": 15,
+  "frame": [
+   142771,
+   51
+  ]
+ },
+ "wv-mend": {
+  "tri": 73846,
+  "calls": 41,
+  "frame": [
+   247988,
+   121
+  ]
+ }
+}

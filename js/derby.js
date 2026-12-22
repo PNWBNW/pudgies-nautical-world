@@ -113,7 +113,7 @@ export function createDerby(C) {
     GRID: [8, 13],        // metres behind the line: the two rows
     COUNT: 3,             // the 3-2-1
     TIMEOUT: 25, CAP: 360,          // seconds after the last rider is home, a race still out is called (you are last, kindly)
-    AFTER_CAP: 30, JINX_WAIT: 6,    // ch3 part 8: after your win, a cap on Abe's tangle; Jinx comes once home, the rest home or not
+    AFTER_CAP: 30, JINX_WAIT: 20, JINX_NEAR: 60,   // ch3 part 8: after your win, a cap on Abe's tangle; Jinx comes once he is home and the rest are home or nearly (or, at most, this long after the ribbon's card)
     CAM_UP: 11, CAM_UP_STRAIGHT: 1.5, CAM_BACK: 8, CAM_DOWN: 55, CAM_LEAN: 2.4, CAM_RATE: 3.2,
   };
   const rand = mulberry32(0xde7b1);   // (its own: the shared C.rand's sequence is the other parts')
@@ -309,7 +309,7 @@ export function createDerby(C) {
     m.userData.inkHero = true; m.visible = false; scene.add(m); meshes.push(m);
     return m;
   })();
-  const RIBBON_AT = { pos: new THREE.Vector3(0.2, 0.06, 0.02), rot: new THREE.Euler(0, Math.PI / 2, 0) };   // (on the head bone: its left cheek)
+  const RIBBON_AT = { pos: new THREE.Vector3(-0.2, 0.06, 0.02), rot: new THREE.Euler(0, -Math.PI / 2, 0) };   // (on the head bone: its right cheek)
   let ribbonOn = null;
 
   // ---------- the riders: the ranch folk (js/cowboys.js) on their own stallions (made now, hidden) ----------
@@ -362,7 +362,7 @@ export function createDerby(C) {
   //        'after' (you are home, or called home; the cards) | 'done' (the chapter's race is won and told)
   let state = 'off', active = false, t = 0, countT = 0, fadeT = 0, raceT = 0, lastHomeT = -1, finCount = 0;
   const me = { prog: 0, s: 0, lat: 0, d: 0, done: false, place: 0, time: 0, rings: 0, brushes: 0, bumps: 0, items: 0, item: null, helped: false,
-    home: false, easeT: 0, boostT: 0, boostAdd: 0, grapeT: 0, brushT: 0, brushGap: 0, wobT: 0, stallT: 0, offT: 0, wrongT: 0, kelpWas: false, e0: 1, x: 0, z: 0, lane: null };
+    home: false, near: false, easeT: 0, boostT: 0, boostAdd: 0, grapeT: 0, brushT: 0, brushGap: 0, wobT: 0, stallT: 0, offT: 0, wrongT: 0, kelpWas: false, e0: 1, x: 0, z: 0, lane: null };
   const tangle = { t: 0, phase: 'none', at: new THREE.Vector3(), prog: 0, win: -1, entered: false, helpT: 0, missed: false, by: null, far: false };
   let after = null, afterT = 0;   // what the after-race is waiting for: { step, t }; the time since it began
   let lineSpot = null, gridAt = [];
@@ -663,10 +663,11 @@ export function createDerby(C) {
     // (ch3 part 8: and after your finish, riding home past you where you stopped beyond the arch)
     if (state === 'race' && Math.abs(gapMe) < 3.5 && Math.abs(r.lat - me.lat) < 2.8) latT = me.lat + (r.lat >= me.lat ? 3 : -3);
     let latMax = 5.6;
-    if (state === 'after' && me.home && gapMe > -14 && gapMe < 4) { latT = Math.max(latT, me.lat + 3.6); latMax = 7.5; }   // (by you, stopped past the arch: on your far side from the camera)
+    let latRate = 1.6;
+    if ((state === 'after' || state === 'done') && me.home && me.near && gapMe > -24 && gapMe < 4) { latT = Math.max(latT, me.lat + 3.6); latMax = 7.5; latRate = 4.5; }   // (by you, stopped past the arch: on your far side from the camera)
     for (const j of JELLIES) { const d = wrapD(j.s - sm); if (d > 0 && d < 6) { const jl = j.lat; if (Math.abs(latT - jl) < 1.8) latT = jl + (latT >= jl ? 2 : -2); } }
     r.latT = clamp(latT, -latMax, latMax);
-    r.lat += clamp(r.latT - r.lat, -1.6 * dt, 1.6 * dt);
+    r.lat += clamp(r.latT - r.lat, -latRate * dt, latRate * dt);
     // where that is
     if (lane && laneU >= 0) { const u = clamp(laneU, 0, 1); v1.set(lane.ax + lane.ux * u * lane.ch + lane.uz * r.lat * 0.3, 0, lane.az + lane.uz * u * lane.ch - lane.ux * r.lat * 0.3); }
     else posAt(r.prog, r.lat, v1);
@@ -863,7 +864,8 @@ export function createDerby(C) {
         const all = riders.every((r) => r.done), settled = !TANGLE_ON.includes(tangle.phase);
         if (after.closed === undefined) { after.closed = after.t; if (!all || !settled) hud.toast('Everyone\'s riding home <small>Wait by the arch a moment</small>'); }
         if (!settled && after.t > TUNE.AFTER_CAP) settleTangle();
-        if (byId.jinx.done && !TANGLE_ON.includes(tangle.phase) && (all || after.t - after.closed > TUNE.JINX_WAIT)) { after = { step: 'jinx', t: 0 }; byId.jinx.mode = 'come'; say('jinx-comes', { all }); }
+        const near = riders.every((r) => r.done || RACE - r.prog < TUNE.JINX_NEAR);
+        if (byId.jinx.done && !TANGLE_ON.includes(tangle.phase) && (all || near || after.t - after.closed > TUNE.JINX_WAIT)) { after = { step: 'jinx', t: 0 }; byId.jinx.mode = 'come'; say('jinx-comes', { all }); }
       }
     } else if (after.step === 'jinx') {
       if (comeStep(dt) || after.t > 12) { after = { step: 'jinx-card', t: 0 }; jinxCard(); }
@@ -874,9 +876,13 @@ export function createDerby(C) {
       // riders on the grid; the rest card is read there
       if (!open && after.t > 0.5) { after = { step: 'fade', t: 0 }; fadeEl.classList.remove('hidden'); void fadeEl.offsetWidth; fadeEl.classList.add('on'); }
     } else if (after.step === 'fade') {
-      if (after.t >= 0.32) {
+      if (after.t >= 0.32 && !after.moved) {
+        after.moved = true;
         resetTangle(); toGrid(); placeAtLine(); leaveRace();
         fadeEl.classList.remove('on'); setTimeout(() => fadeEl.classList.add('hidden'), 350);
+      }
+      // (a frame or two on, once you are seated where you were put: a card shuts by itself away from where it opened)
+      if (after.moved && after.t >= 0.45) {
         after = { step: 'rest', t: 0 };
         C.paged?.([{ title: 'A short rest', html: '<span class="ch3-p">Your stallion catches its breath by the arch. Talk to Ma Hattie at the line to race again.</span>' }], 'talk', null);
       }
@@ -917,18 +923,19 @@ export function createDerby(C) {
   }
   // ch3 part 8: home under the arch, you ride on a few metres past it and stop there, so the camera behind you is
   // clear of the arch's pennants (and the riders still coming home go round you)
-  const EASE_S = 16;
+  const EASE_S = 11;   // (and no further: a card shuts by itself 14 m from where it opened, js/ch3story.js LEAVE_R)
   function easeOn(dt) {
     const h = myH(), rd = R(); if (!h || !rd) return;
     project(h.pos.x, h.pos.z, me.s);
     if (PJ.d < TUNE.LOST_D) { me.s = PJ.s; me.lat = PJ.lat; me.prog = RACE + wrapD(PJ.s); }
-    if (me.easeT < 0) return;
+    me.near = PJ.d < 12 && Math.abs(wrapD(me.s)) < 60;   // (still by the course past the arch: the riders coming home go round you)
+    if (me.easeT < 0 || state !== 'after') return;
     me.easeT += dt;
     const past = wrapD(me.s);
     const inp = hooks.input || {}, steering = !SY()?.open && (Math.abs(inp.moveY || 0) > 0.1 || Math.abs((inp.moveX || 0) + (inp.lookX || 0)) > 0.1);
     if (past >= EASE_S || past < -20 || PJ.d > 12 || me.easeT > 6 || steering) { me.easeT = -1; setMods({ add: 0 }); return; }
     // (to the outside of the course, the camera's side: the riders still coming home pass on your other side)
-    posAt(EASE_S + 3, clamp(me.lat, -3.5, -1), v1);
+    posAt(EASE_S + 3, clamp(me.lat, -3, 0), v1);
     rd.yaw = rd.yaw + angDiff(Math.atan2(v1.x - h.pos.x, v1.z - h.pos.z), rd.yaw) * damp(3, dt);
     setMods({ add: clamp((EASE_S - past) * 0.4 + 1.5, 1.5, 4.5) });
   }
@@ -977,8 +984,9 @@ export function createDerby(C) {
     } else ribbonMesh.visible = false;
   }
 
-  // where on the head: on its left cheek, by the cheek strap (found once on the skinned surface itself, a third of the way
-  // from the head's bone to the lips, the point furthest out to the left), facing out, its size kept whatever the bone's
+  // where on the head: on its right cheek, by the cheek strap (found once on the skinned surface itself, a third of the way
+  // from the head's bone to the lips, the point furthest out to the right), facing out, its size kept whatever the bone's.
+  // ch3 part 8: the right, the side js/ride.js's camera sits at the top (CAM_TOP_SIDE), so it shows as you ride
   function pinRibbon(h, bone) {
     const mesh = h.s.mesh, pos = mesh?.geometry?.attributes?.position;
     h.group.updateMatrixWorld(true);
@@ -986,7 +994,7 @@ export function createDerby(C) {
     mesh.skeleton?.update?.();
     const hp = bone.getWorldPosition(new THREE.Vector3()), mp = h.s.mouthAnchor.getWorldPosition(new THREE.Vector3());
     const c = hp.clone().lerp(mp, 0.35), r = hp.distanceTo(mp) * 0.45;
-    const left = new THREE.Vector3(Math.cos(h.yaw), 0, -Math.sin(h.yaw)), p = new THREE.Vector3(), best = new THREE.Vector3();
+    const left = new THREE.Vector3(-Math.cos(h.yaw), 0, Math.sin(h.yaw)), p = new THREE.Vector3(), best = new THREE.Vector3();   // (the side it goes on: the right)
     let bd = -Infinity;
     for (let i = 0; i < pos.count; i++) {
       mesh.getVertexPosition(i, p); p.applyMatrix4(mesh.matrixWorld);
@@ -1103,6 +1111,7 @@ export function createDerby(C) {
     if (state === 'race' || state === 'after') for (const r of riders) if (r.mode === 'tangled' && r.h) { r.h.speed = 0.1; r.h.turn = Math.sin(t * 3) * 0.3; }
     if (state === 'race' || state === 'count') paintStrip();
     const stripOff = !!SY()?.open || !document.body.classList.contains('ch3-race'); if (raceEl.classList.contains('hidden') !== stripOff) raceEl.classList.toggle('hidden', stripOff);
+    if (state === 'done' && me.home && ridersOut) easeOn(dt);
     if (state === 'after') { afterT += dt; if (me.home) easeOn(dt); afterStep(dt); if (state === 'after' && me.done && riders.every((r) => r.done) && after && (after.step === 'kind' || after.step === 'rest')) { /* waiting on the cards */ } }
     if (state === 'after' && afterT > 2 && document.body.classList.contains('ch3-race')) leaveRace();
     // after the chapter's race: the riders stay a while by the arch, then go about their day once you are well away

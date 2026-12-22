@@ -30,7 +30,8 @@ module.exports = async (page, h) => {
   else check('Jinx: the Sunny lines, word for word, then the hat', [LINES.rode, LINES.sunny, LINES.tips, LINES.hat].every(has) && !has(LINES.stopped) && !has(LINES.good) && jinx.indexOf(LINES.sunny) < jinx.indexOf(LINES.hat), jinx);
   const ribbonCard = pages.some((p) => p.title === 'The blue ribbon');
   check('the ribbon card', ribbonCard);
-  const log = await page.evaluate(() => window.__ch3.parts.derby.log.filter((e) => e.ev === 'home').map((e) => e.who));
+  // (fix2: Jinx no longer waits on the last riders, so the last cheers can come after his card: wait on them, up to 120 s)
+  const log = await page.evaluate(() => { const D = window.__ch3.parts.derby, B = window.__b; for (let i = 0; i < 3600 && !D.riders.every((r) => r.done); i++) B.tick(); return D.log.filter((e) => e.ev === 'home').map((e) => e.who); });
   check('a cheer at the arch for every rider, last too (six home)', new Set(log).size === 6, log.join(','));
   const s = await L.read(page);
   check('saved: step done, derbyWon, relics.ribbon, helpedAbe as played', s.ch3 && s.ch3.step === 'done' && s.ch3.done === true && s.ch3.derbyWon === true && s.relics && s.relics.ribbon && s.ch3.helpedAbe === help, JSON.stringify({ ch3: s.ch3 && { step: s.ch3.step, derbyWon: s.ch3.derbyWon, helpedAbe: s.ch3.helpedAbe, tries: s.ch3.tries }, relics: s.relics, best: s.ranch && s.ranch.best }));

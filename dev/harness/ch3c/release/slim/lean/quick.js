@@ -1,0 +1,4 @@
+// volumes, widths and heights of A (base) and now, fast
+const S = require('./studio.js');
+module.exports = async (page, h) => { await S.open(page, h); const V = await page.evaluate(() => { const o = {}; for (const m of ['base', 'now']) { const r = (o[m] = {}); const s = S.M[m].PG.createPenguin().body.children.find((x) => x.userData.eggRatio); r.player = S.volume(s.geometry, new S.THREE.Matrix4(), s.geometry.index.count / 3); for (const f of S.folkOf(m).list) { const q = Object.values(f.poses).at(-1); r[f.id] = S.volume(q.near, new S.THREE.Matrix4().makeScale(f.mesh.scale.x, f.mesh.scale.y, f.mesh.scale.z).multiply(q.M), 5760); } } return o; });
+  for (const k in V.base) console.log(k, 'vol', (V.now[k].v / V.base[k].v).toFixed(4), 'wide', (V.now[k].h[0] / V.base[k].h[0]).toFixed(4), V.now[k].h.map((x) => x.toFixed(3)).join(' ')); };

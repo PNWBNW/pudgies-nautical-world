@@ -227,3 +227,92 @@ ch2/full --mobile, ch2/resume, ch2merge/replay (69 pass), vfy/perf-reef (worst 5
 (451k / 170, ice hole); ch3b/part3 opening, relics, replay3, hat, titlefit (desktop and mobile), p2 unlock, swim, bytes,
 edge, swim --mobile; ch3c/part4/talk, part5/careful, part6/verify3/e2e, part7/mend, part7/replay. Logs:
 `logs/reg/fix1*`.
+
+## Fixes after verify2 (2026-12-22)
+Only `js/derby.js` changed (each hunk marked `ch3 part 8:`); the file before these fixes is `ch3c/part8/before2/derby.js`.
+New scenario and logs in `ch3c/part8/fix2/` (`afterpos.js`: where you, the camera and every rider are after the
+finish, second by second; `fix2/logs/`). Corrections to what the notes above say: Sunny did not free Abe after you
+finished (fixed now), and there was no fade back to the line after a called race (there is now).
+1. **Soft-lock when you ride on past Abe and win: fixed.** There were three causes, and all three are fixed:
+   - The tangle now keeps running after you are home, in the 'after' state and in 'done' while the riders are out.
+     Before, `tangleStep` only ran in 'race'.
+   - A rider who is 'tangled' (Abe) or 'freeing' (Sunny) is held still: no sideways sway and no turning. Abe's
+     wobble used to swing his heading, and with it the spot beside him that Sunny rides to.
+   - Sunny's chase:
+     - It never goes below 2.5 m/s, and she snaps the last bit when she is within 0.6 m (or 1.5 m after 4 s).
+     - When she is more than 10 m ahead of Abe, she rides back along the outside of the course, never straight
+       over the key.
+   - The ribbon step has caps. If Abe is still held 30 s after your finish, Sunny is put beside him and frees him
+     (`settleTangle`). Jinx comes once he is home and the tangle is over, and then:
+     - at once if everyone is home or within 60 m of the arch;
+     - otherwise at most 20 s after the ribbon card closes.
+   - While you wait, a toast: "Everyone's riding home: Wait by the arch a moment".
+   - Results:
+     - `verify2/rideonend.js --mobile`, seeds 1 to 8: 8/8, step done, Jinx's card (`fix2/logs/roe-*.log`).
+     - `verify2/latewin.js`, missed Go! by 6, 10, 14 and 22 s: 4/4 done (`fix2/logs/latewin.log`).
+     - In the log, Sunny reaches Abe 4 to 6 s after 'missed' and frees him 2.5 s later.
+2. **Sitting still sometimes came 4th after a 6-minute race: fixed** (the same root cause). `verify2/sitvar.js`, with
+   waits of 0, 3, 7, 11, 17 and 25 s: 6th every time, called 25 s after the last rider (`fix2/logs/sitvar-all.log`).
+   I didn't add the optional early call: the pair now always get home.
+3. **No return to the line after a lost race: fixed.** When the kind card closes there is a quick fade. Under it,
+   you are put beside Ma Hattie (`placeAtLine`: s = LEN-4, 4.6 m in, turned to her, within TALK, clear of the
+   grid's front row), the riders go on the grid and any tangle is cleared. Then the rest card shows. It opens a few
+   frames after the move, because a card shuts by itself 14 m from where it opened (js/ch3story.js LEAVE_R). With
+   that, "by the arch" is true wherever the race was called. `verify2/still.js --mobile` (sit-help) and ORDER=help-ride
+   (you stop on the course) both pass 14/14, with dLine 4.2 and TALK showing.
+4. **The view after the finish: fixed.**
+   - Home under the arch, you ride on to about 11 m past it (js/ride.js `mods.add` and a heading toward the course
+     line, on its outer side). This stops as soon as you steer or push the stick with no card up, and never goes
+     past 11 m (the ribbon card would shut by itself at 14 m).
+   - The camera ends up 12 m from the arch instead of 4 m, so no pennants are in view (`verify2/afterview.js`).
+   - Riders still coming home pass on your far side from the camera (at least 3.6 m off, out to 7.5 m) instead of
+     between you and the camera.
+   - Jinx stops 3.5 m to your side (the camera's side), 1.8 m ahead, facing the way you face. His stallion's body is
+     clear of yours (`verify2/jinxview.js --mobile`, `fix2/shots/afterpos-1-end-m.png`).
+5. **The rosette, and the wait for Jinx: fixed.**
+   - The rosette is about 1.7 times its old size and a brighter blue (#3d8cff / #6cb2ff).
+   - It is now pinned on the right cheek. The ride camera sits on the stallion's right at the top (CAM_TOP_SIDE;
+     the old notes called that side "left"), so the left cheek always faced away from it.
+   - In `verify2/shots/rosette-zoom.png` (mobile) it reads plainly in the normal ride view.
+   - The wait: the toast, and Jinx no longer waits on the last riders (see 1). In the decent runs he comes about
+     20 to 25 s after you finish, which is his own time to get home.
+
+`ch3c/part8/full.js` changed to match: its "six home" check now ticks on after Jinx's card until every rider is home
+(at most 120 s). The cheers for the last riders can now come after his card. The old file is
+`before2/full.js.test`.
+
+### Reruns after fix2 (logs in `ch3c/regress/logs/fix2*` and `ch3c/part8/fix2/logs/`)
+**Part 8 scenarios: all pass.**
+- `full.js` HELP=1/0, desktop and mobile (with the updated "six home" check).
+- `still.js` and `still.js --mobile`, `done.js`, `calm.js`, `tired.js`.
+- `decent.js`, 10 seeds each: HELP=0 10/10; WEAK=1 with HELP=1 10/10; WEAK=1 with HELP=0 10/10.
+- `perf8.js`: worst 331k tris at go, 128 calls at the line, programs 118 -> 118.
+
+**verify2: pass.**
+- `rideonend --mobile`, seeds 1 to 8; `latewin` 6/10/14/22; `sitvar` 0/3/7/11/17/25.
+- `still --mobile` (sit-help) and ORDER=help-ride; `afterview`; `jinxview` STOP=1/0 --mobile; `rosette` and
+  `rosette --mobile`.
+- `feats`, `tired --mobile`, `input --mobile`.
+
+**verify2 `branch.js`: 17 of 20.**
+- Two fail by design now:
+  - "Jinx rides over only once everyone is home";
+  - "a cheer for all six" checked at step done (Barnaby or Abe is cheered after Jinx's card).
+- One was already failing before this fix (`branch-*.log`): "after a reload, every rider at the surface". Sunny,
+  Rosa and Abe sit at y -1.1, -1.66 and -0.85 in their 'sit' pose when they aren't driven. That is cowboys.js's
+  stand-in mounts after a reload, not the derby. It is not in this round's list, but it matters for Joshua's
+  surface rule.
+
+**Regressions: pass.**
+- t4 --mobile, vfy/title, vfy/unlock, ch2/resume, ch2merge/replay (69 pass).
+- ch3b/part3 opening, relics, replay3, hat and titlefit (desktop and mobile).
+- p2 unlock, swim, bytes, edge and swim --mobile.
+- ch3c/part4/talk, part5/careful, part6/verify3/e2e, part7/mend, part7/replay.
+- vfy/perf-reef worst 532k / 220, vfy/perf-rime worst 429k / 171 (ice hole), both under budget.
+
+**STRICT ch2/full --mobile fails ("opening card lacks crowned") every run today.** It fails alone, three times, and
+it fails just the same with the pre-fix2 derby.js swapped back in (`fix2/logs/ch2full-before2.log`). The
+verifier's p8v1 run failed the same way. Against the live game it passes (`fix2/logs/ch2full-live.log`): the bot
+reads all 3 of Brinewick's pages there and only 2 in the build. The cause is not in derby.js (derby.js isn't
+loaded on the Rime). Of what this test runs, main.js and story.js differ from the live game (story.js only by a
+glow's scale), and input.js is the same.

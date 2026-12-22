@@ -1,0 +1,13 @@
+const S = require('../studio.js'), path = require('path');
+module.exports = async (page, h) => {
+  await S.open(page, h);
+  // ring normals against plain radial (deg), and its distance off the skin all round (cm), base and now
+  const R = await page.evaluate(() => { const T = S.THREE, out = []; for (const f of S.folkOf('now').list) for (const pose in f.poses) { const r = ['base', 'now'].map((mod) => { const fk = S.folkOf(mod).folk[f.id], q = fk.poses[pose], P = q.geo.attributes.position, N = q.geo.attributes.normal, C = q.geo.attributes.color; let start = -1; /* the ring: the first 132 verts after the baked penguin whose colour is the bandana's */ const n0 = P.count; const runs = []; for (let i = 0; i < n0;) { let j = i; while (j < n0 && C.getX(j) === C.getX(i) && C.getY(j) === C.getY(i) && C.getZ(j) === C.getZ(i)) j++; runs.push([i, j - i]); i = j; } const rr = runs.find((x) => x[1] === 22 * 2 * 3 + 6); if (!rr) return { runs: runs.map((x) => x[1]).join() }; start = rr[0]; const sw = pose === 'swim'; let yc = 0; if (sw) { let a = 9, b = -9; for (let i = start; i < start + 132; i++) { a = Math.min(a, P.getY(i)); b = Math.max(b, P.getY(i)); } yc = (a + b) / 2; } let worst = 0; const v = new T.Vector3(), n = new T.Vector3(); for (let i = start; i < start + 132; i++) { v.set(P.getX(i), sw ? P.getY(i) - yc : 0, sw ? 0 : P.getZ(i)).normalize(); n.fromBufferAttribute(N, i); worst = Math.max(worst, Math.acos(Math.min(1, v.dot(n))) * 57.3); } return { worst: +worst.toFixed(1) }; }); out.push([f.id + ' ' + pose, r]); } return out; });
+  for (const [k, r] of R) console.log('ring normals off radial, deg:', k, JSON.stringify(r));
+  const shot = async (n, l, o, z = [1500, 900]) => { await page.setViewportSize({ width: z[0], height: z[1] }); await page.evaluate(([l, o]) => S.sheet(l, o), [l, o]); await page.screenshot({ path: path.join(__dirname, 'shots', n + '.png') }); };
+  const two = (c) => [{ ...c, mod: 'base' }, { ...c, mod: 'now' }];
+  const ang = [0.1, 0.8, 1.6, 2.6, 3.8, 5.2];
+  for (const [id, pose] of [['hollis', 'tread'], ['hattie', 'tread'], ['dusty', 'tread'], ['rosa', 'sit']]) await shot('ring-' + id, ['base', 'now'].flatMap((mod) => ang.map((yaw) => ({ mod, folk: id, pose, yaw }))), { cam: [0, 0.1, 17], cols: 6, dx: 1.35, dy: 1.0, at: [0, pose === 'sit' ? 0.85 : 0.15, 0], fov: 7 }, [1900, 480]);
+  const J = [0, 1.05, 2.1, 3.14, 4.2, 5.24];
+  for (const [n, az, el] of [['b', 2.7, 0.05], ['u', 2.2, -0.35], ['s', 1.4, 0.0]]) await shot('heel-' + n, ['base', 'now'].flatMap((mod) => J.map((ph) => ({ mod, folk: 'jinx', pose: 'tread', ph }))), { cam: [az, el, 17], cols: 6, dx: 1.35, dy: 1.0, at: [0, -0.75, 0], fov: 7 }, [1900, 480]);
+};

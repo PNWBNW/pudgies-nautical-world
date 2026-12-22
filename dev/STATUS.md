@@ -81,3 +81,7 @@ About 20% less volume, 10% narrower to the eye, for the player and the folk (doc
 2. Run the full regression.
 3. Push `main`.
 4. Update the artifact.
+
+## 22:10 UTC Dec 22
+Derby fix 2 done, check 3 (last round) running. C body built (check 1 running); merge: penguin.js whole, cowboys.js one conflict (Barnaby/Jinx rows: keep `derby: true`, Jinx wide 0.92), trial merge in slim/lean/merged/js. Detail fix 1 done, check 2 running.
+Release pass must also cover: Sunny, Rosa and Abe sit BELOW the surface (y -1.1, -1.66, -0.85) on their stand-in mounts after a reload (breaks Decided 10); STRICT ch2/full --mobile fails "opening card lacks crowned" every run on the build but passes on live (reads 2 of Brinewick's 3 pages; main.js/story.js differ): find out whether it is a real chapter 2 regression.
