@@ -1,0 +1,7 @@
+const L = require('./lib.js');
+module.exports = async (page, h) => {
+  await L.gotoWV(page, h, L.seed7()); await L.dive(page); await L.setup(page); await page.waitForTimeout(500);
+  console.log(await page.evaluate(async () => { const T = await import('/vendor/three.module.min.js'), d = window.__dive, out = []; d.step(1 / 30);
+    d.scene.traverse((o) => { if (!o.isMesh) return; const g = o.geometry, n = g.attributes.position?.count; if (g.type === 'SphereGeometry' && n === 273 || g.type === 'BoxGeometry' && o.count === 80) { let p = o.parent, path = []; while (p) { path.push(p.name || p.type); p = p.parent; } const b = new T.Box3().setFromObject(o); out.push(JSON.stringify({ t: g.type, vis: o.visible, ud: o.userData, mat: o.material.type, tr: o.material.transparent, col: o.material.color?.getHexString(), par: g.parameters, bmin: b.min.toArray().map((q) => +q.toFixed(1)), bmax: b.max.toArray().map((q) => +q.toFixed(1)), path })); if (o.isInstancedMesh && o.count === 80) { const m = new T.Matrix4(), v = new T.Vector3(), l = []; for (let i = 0; i < 80; i++) { o.getMatrixAt(i, m); v.setFromMatrixPosition(m); if (Math.hypot(v.x - 44, v.z - 116) < 8) l.push(v.toArray().map((q) => +q.toFixed(2))); } out.push(JSON.stringify(l)); } } });
+    out.push('buoys near', JSON.stringify(d.world.landmarks.derby.buoys.filter((b) => Math.hypot(b.x - 44, b.z - 116) < 8))); return out.join('\n'); }));
+};

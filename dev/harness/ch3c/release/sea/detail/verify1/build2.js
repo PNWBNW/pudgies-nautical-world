@@ -1,0 +1,5 @@
+const fs=require('fs'),r=JSON.parse(fs.readFileSync('data/poke.json')),o={};
+for(const x of r)if(x[4]>97&&x[4]<318&&/barrel|crate|garden board|anchor/.test(x[1])){const a=x[2].split(',').map(Number),b=x[3].split(',').map(Number),m=a.map((v,i)=>(v+b[i])/2);o[(x[0]+'-'+x[1]).replace(/ /g,'')]=[[m[0]+1.7,m[1]+1.1,m[2]+1.7],m]}
+Object.assign(o,{porch:[[-3.6,2.3,33.5],[-0.8,2,38]],porch2:[[2.6,2.4,34.6],[-0.6,1.8,38.6]],vaneS:[[-4.2,5.2,35.5],[-1,5,40]],vaneT:[[12,8,-48],[16,7.6,-53]],vaneT2:[[-13,8,-51],[-9,7.4,-55]],boat1:[[-24,1.6,-67],[-20.5,0.5,-64.5]],boat2:[[-10,1.6,-76],[-7,0.5,-72.6]],boat3:[[11,1.8,-41.5],[7.5,0.7,-45.2]],
+wash1:[[-20.5,3,-61.5],[-17,1.9,-55.6]],wash2:[[-9,3,-41.5],[-7.2,1.8,-46.7]],shoreL:[[-24.5,2,-49],[-18.5,1.2,-50.5]],wheelT:[[-15.6,2.6,-48.5],[-13,1.3,-51.6]],wheelT2:[[15.8,2.6,-47.4],[12.8,1.4,-50.4]],pier3:[[-26,2.4,-54.5],[-32,1.2,-50]],plat:[[-42,2.6,-56.5],[-47,1.2,-52]],edge:[[-43,0.9,-59],[-46,0.3,-54.5]]});
+fs.writeFileSync('c2.json',JSON.stringify(o));console.log(Object.keys(o).map(k=>'shots/cam-'+k+'.png').join(' '))

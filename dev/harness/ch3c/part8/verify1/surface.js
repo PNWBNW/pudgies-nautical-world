@@ -15,7 +15,7 @@ module.exports = async (page, h) => {
       const out = { label, folk: {}, me: null };
       for (const id of ['hattie', 'jinx', 'sunny', 'barnaby', 'rosa', 'abe']) {
         const f = cb.folk[id]; if (!f) continue;
-        const p = f.mesh.position, fy = w.floorY ? w.floorY(p.x, p.z) : null, surf = w.surfaceAt ? w.surfaceAt(p) : 0;
+        const p = f.mesh.position, fy = window.__floorY ? window.__floorY(p.x, p.z) : null, surf = w.surfaceAt ? w.surfaceAt(p) : 0;
         out.folk[id] = { y: +p.y.toFixed(2), floor: fy === null ? null : +fy.toFixed(2), surf: surf === null ? null : +(+surf).toFixed(2), vis: f.mesh.visible, pose: f.pose || f.poseName || null, driven: !!f.driven };
       }
       const pr = d.penguin.root; const s = new d.P.pos.constructor(); pr.getWorldScale(s);
@@ -23,7 +23,7 @@ module.exports = async (page, h) => {
       return out;
     };
   });
-  const floorY = await page.evaluate(() => typeof window.__dive.world.floorY);
+  const floorY = await page.evaluate(async () => { const m = await import('/js/world.js'); window.__floorY = m.floorY; return typeof m.floorY; });
   const samples = [];
   const take = async (label, shot) => { const s = await page.evaluate((l) => window.__samp(l), label); samples.push(s); if (shot) await page.screenshot({ path: __dirname + `/shots/surf-${label}${V.MOB ? '-m' : ''}.png`, scale: 'css' }); return s; };
   // at the line, before: look from the player's own camera (riding)
@@ -46,17 +46,19 @@ module.exports = async (page, h) => {
   }
   await take('home', true);
   // the cards: read on; once Jinx comes, look
-  for (let i = 0; i < 80; i++) {
+  let jt = 0; for (let i = 0; i < 400; i++) {
     const r = await page.evaluate(() => { const c = window.__ch3; for (let i = 0; i < 15; i++) window.__b.tick(); return { open: c.parts.story.open, title: document.getElementById('story-title').textContent, step: c.ch3.s.step }; });
-    if (r.open && r.title === 'Jinx Tanner') { await take('jinx', true); }
+    if (r.open && r.title === 'Jinx Tanner' && !jt++) { await take('jinx', true); }
     if (r.open) await V.pressB(page);
     if (r.step === 'done' && !r.open) break;
   }
   await page.evaluate(() => { for (let i = 0; i < 90; i++) window.__b.tick(); });
-  await take('done-by-arch', true);
+  const dn = await take('done-by-arch', true);
+  check('step done before riding away', await page.evaluate(() => window.__ch3.ch3.s.step) === 'done');
   // ride well away: the riders are let go
   await page.evaluate(() => { const c = window.__ch3, R = c.parts.ride, D = c.parts.derby, d = window.__dive; const ls = D.lineSpot; R.warp ? R.warp(ls.x + 85, ls.z, 0) : null; for (let i = 0; i < 30; i++) window.__b.tick(); });
-  await page.evaluate(() => { for (let i = 0; i < 400; i++) window.__b.tick(); });
+  const dbg = await page.evaluate(() => { for (let i = 0; i < 400; i++) window.__b.tick(); const c = window.__ch3, D = c.parts.derby, P = window.__dive.P, ls = D.lineSpot; return { st: D.stateName, step: c.ch3.s.step, d: Math.hypot(P.pos.x - ls.x, P.pos.z - ls.z), p: [P.pos.x, P.pos.z], ls }; });
+  console.log('released dbg', JSON.stringify(dbg));
   const rel = await take('released', false);
   const drv = await page.evaluate(() => ['jinx', 'sunny', 'barnaby', 'rosa', 'abe'].map((id) => window.__ch3.parts.cowboys.driven(id)));
   check('after you ride 80 m+ away, the riders are let go', drv.every((x) => !x), JSON.stringify(drv));

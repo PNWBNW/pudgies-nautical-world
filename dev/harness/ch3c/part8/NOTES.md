@@ -71,8 +71,9 @@ DASH stays the gallop.
 This happens on lap 2 of every race until the ribbon is won.
 - If Abe is behind you, he is put at the north kelp's end, out of the camera's view. He owes the distance he was
   moved, and rides easy afterwards until he has paid it back, so the order strip stays honest.
-- Within 10 m, BUBBLE reads HELP. You have 6 s to tap it, even riding on past at speed: the tap eases you back
-  alongside him. Freeing Pebblefin takes 2 s while the line shrinks off.
+- Within 10 m, BUBBLE reads HELP, and it stays for 6 s from then however far on you ride (60 m or more at racing
+  speed). The tap brings you back alongside him: eased over if you are within 14 m, otherwise a short fade (0.3 s) and
+  you are beside him when it lifts. Freeing Pebblefin takes 2 s while the line shrinks off.
 - Then come a toast ("Fishing line: Into your satchel, for the bin at the pier"), Abe's whoop and sparkles, and
   `helpedAbe: true`.
 - If you ride on, Sunny rides to him or circles back, frees him in 2.5 s and escorts him home behind him, which
@@ -90,7 +91,8 @@ This happens on lap 2 of every race until the ribbon is won.
 - A ribbon card (the satchel's ribbon art), then `derbyWon: true`, so `relics.ribbon` is saved by ch3state.
 - A blue rosette is pinned on your stallion's left cheek strap. It is found once on the skinned surface and parented
   to the head bone, and shows whenever `derbyWon` is true, including after a reload.
-- When everyone is home, Jinx rides over beside you and the card plays (title "Jinx Tanner"):
+- When everyone is home, Jinx rides over beside you, a little ahead on your left (the side the ride camera sits, so
+  it frames you both), and the card plays (title "Jinx Tanner"):
   - Helped: "Jinx Tanner rides over, squints at your hat, and goes quiet." / "You stopped. Middle of the derby, you
     stopped for Abe." / "A long pause." "Huh. Good ride, partner." / "Jinx tips back that black hat." "Say... where'd
     you get that hat?"
@@ -194,3 +196,34 @@ All pass, with logs in `logs/reg/`:
 - **The tangle comes back in each retry** until the ribbon is won. `helpedAbe` is from the race you won.
 - **Not built (part 9 and part 10):** the derby board, the harder tiers and their bests, and the chapter's ending
   card. When Jinx's card closes, `derby.js` sets the step to 'done'.
+
+## Fixes after verify1 (2026-12-22)
+Only `js/derby.js` changed (each hunk marked `ch3 part 8:`); scenarios and shots in `ch3c/part8/fix1/`.
+1. **The dressing at the origin on a 'done' save: fixed.** `dress(true)` now places the rings, crates and jellies on
+   the course the moment they show, and the 'off' branch of `update()` keeps drawing them (they bob and drift as in
+   the race). Before, a reload or a new dive on a won save showed all 30 at (0,0,0). `verify1/doneDress.js` passes: the
+   first instances sit at (-77,-0.6,-32), (-105,-0.1,-4), (-81,-0.5,93), the bounding spheres span the course, and the
+   origin is empty (shot `verify1/shots/done-origin-under.png`). Waterville on the done save (`verify1/perfwv.js`
+   DONE=1): worst 325k tris / 133 calls.
+2. **The HELP window at speed: fixed.** HELP now stays 6 s from entering 10 m, whatever the distance (`HELP_KEEP`
+   only names the reason, 'rode-on' or 'waited'). Tapping it more than 14 m on fades and warps you beside Pebblefin
+   (`ride.warp`, your progress set to his), so the camera never sweeps back 60 m. `verify1/play.js`: "HELP shown for
+   6.00 s at racing speed". A 4.5 s reaction (`verify1/series.sh fixhelp45 1 0.5 0 4.5`, seeds 1 to 10): helped and
+   won 10/10 (was 0/10); a 5.6 s reaction (seed 3): helped and won. The NOTES line above is corrected.
+3. **Minor items.** (a) fixed: Jinx stops 2.6 m to your left and 1.8 m ahead, the camera's side; at his card he is
+   4.6 m away, whole and facing you (`fix1/jinx.js --mobile`, `fix1/shots/jinx-card.png`). (b) left as it is (optional;
+   the strip stays honest). (c) and (d) need no game change: ch2/full STRICT --mobile failed once alone with the same
+   "opening card lacks crowned" while another session's tests were running, and passed on the rerun; ch2merge replay
+   timed out once at 3-way load and passed alone (69 pass). derby.js is never loaded on the reef or the Rime.
+
+Also seen: `verify1/play.js`'s arranged check "riding into a sandbar slowly: a 1 s stall (from a stand)" fails
+(it logs a leap) with or without the HELP change, so it is not from these fixes; the in-race check (six leaps, no
+stall) passes. In one 10-seed ride-on run, seed 9 reported `tangle.by: null` at your finish: Sunny was still freeing
+Abe when you crossed (she frees him after); run alone and in a rerun of the series it was 'sunny'.
+
+Reruns, all pass: part 8 `full.js` HELP=1 (desktop, mobile) and HELP=0, `done.js`, `still.js --mobile`, `calm.js`,
+`decent.js` HELP=0 (10/10), `perf8.js` (337k / 127, programs 118 -> 118); t4 --mobile, vfy/title, vfy/unlock, STRICT
+ch2/full --mobile, ch2/resume, ch2merge/replay (69 pass), vfy/perf-reef (worst 524k / 207, maze anchor hall), vfy/perf-rime
+(451k / 170, ice hole); ch3b/part3 opening, relics, replay3, hat, titlefit (desktop and mobile), p2 unlock, swim, bytes,
+edge, swim --mobile; ch3c/part4/talk, part5/careful, part6/verify3/e2e, part7/mend, part7/replay. Logs:
+`logs/reg/fix1*`.

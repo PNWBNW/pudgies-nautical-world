@@ -1,0 +1,15 @@
+const L=require('../lib.js'),fs=require('fs');
+module.exports=async(page,h)=>{await L.gotoWV(page,h,L.seed7({},'grapes'));await L.dive(page);await L.setup(page);
+const r=await page.evaluate(async()=>{const THREE=await import('/vendor/three.module.min.js'),d=window.__dive,l=window.__ch3.parts.life,C=window.__ch3.C,T=C.parts,mine=new Set(l.meshes());
+ const b64=(a)=>{const u=new Uint8Array(a.buffer,a.byteOffset,a.byteLength);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)};
+ const out=[],V=new THREE.Vector3(),M=new THREE.Matrix4(),I4=new THREE.Matrix4();d.scene.updateMatrixWorld(true);
+ const skip=new Set([d.penguin.root]);for(const f of T.cowboys.list)skip.add(f.mesh);
+ let n=0;(function go(o){if(skip.has(o)||mine.has(o))return;
+  if(o.isMesh&&!o.isSkinnedMesh&&!o.material.transparent&&!/air stop|stallion|bait|feed/.test(o.name)&&o.geometry.attributes.position){const g=o.geometry,P=g.attributes.position,X=g.index,N=X?X.count:P.count,k=o.isInstancedMesh?o.instanceMatrix.count:1;let vis=true;for(let q=o;q&&q!==d.scene;q=q.parent)if(q.parent===d.scene&&q===d.topside.group)vis='top';
+   const isFish=o.isInstancedMesh&&!/grapes|mend/.test(o.name)&&o.count!==80; if(!isFish&&N*k<200000){const a=new Float32Array(N*3*k);let j=0;for(let c=0;c<k;c++){if(o.isInstancedMesh){o.getMatrixAt(c,I4);M.multiplyMatrices(o.matrixWorld,I4)}else M.copy(o.matrixWorld);for(let i=0;i<N;i++){V.fromBufferAttribute(P,X?X.getX(i):i).applyMatrix4(M);a[j++]=V.x;a[j++]=V.y;a[j++]=V.z}}
+   out.push({id:n,name:o.name,top:vis==='top',inst:k,tris:N*k/3,d:b64(a)})}}n++;for(const c of o.children)go(c)})(d.scene);
+ const G=l.dress.geometry;const life={};for(const k of Object.values(l.kinds))life[k.name]=k.list.map(o=>({x:o.x,y:o.y,z:o.z,s:o.s,yaw:o.yaw,q:o.q&&o.q.toArray(),state:o.state,way:o.way,run:o.run,shore:o.shore,cx:o.cx,cz:o.cz,R:o.R,h:o.h}));
+ const lg={};for(const k of Object.values(l.kinds)){const g=k.mesh.geometry;lg[k.name]={p:Array.from(g.attributes.position.array),i:Array.from(g.index.array),set:Array.from(g.attributes.aSet.array)}}
+ const types=(C.world.reef?.types||[]).map(t=>{const P=t.posA||t.pos;return P?{name:t.name,n:t.n,p:Array.from(P).slice(0,t.n*4)}:{name:t.name,n:t.n}});
+ return{base:out,pos:b64(G.attributes.position.array),col:b64(G.attributes.color.array),sw:b64(G.attributes.aSw.array),idx:b64(l.IDX),chunks:l.chunks,anchors:l.anchors,life,lg,types,glows:l.glows,L:JSON.parse(JSON.stringify(C.L,(k,v)=>v&&v.isObject3D?undefined:v)),folk:T.cowboys.list.map(f=>({id:f.id,spot:f.spot,x:f.pos.x,y:f.pos.y,z:f.pos.z,h:f.h})),clusters:T.grapes.clusters.map(c=>({x:c.x,y:c.y,z:c.z})),lips:T.grapes.lips,pieces:T.mend.pieces.map(c=>({x:c.x,y:c.y,z:c.z})),gaps:T.mend.gaps.map(c=>({x:c.x,y:c.y,z:c.z})),kelp:T.mend.kelpAt,shells:C.world.shells.map(s=>({x:s.home.x,y:s.home.y,z:s.home.z}))}});
+fs.writeFileSync(__dirname+'/data/scene.json',JSON.stringify(r));console.log(r.base.length,r.base.map(b=>b.id+':'+b.name+(b.top?'T':'')+':'+b.tris).join(' ').slice(0,3000));console.log(r.types.map(t=>t.name+' '+t.n+' '+(t.p?t.p.length:'-')).join(', '));L.summary(h)};

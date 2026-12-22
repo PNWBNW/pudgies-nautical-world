@@ -25,6 +25,7 @@ function vbInPage() {
   let take = new Map(), lapK = 0;
   vb.drive = () => {
     const o = vb.o, h = R.h; if (!o || !h) return;
+    if (o.manual) return;
     if (o.still) { vb.steer = 0; vb.thr = 0; return; }
     vb.thr = 1;
     vb.idx = nearestIdx(h.pos.x, h.pos.z, vb.idx);

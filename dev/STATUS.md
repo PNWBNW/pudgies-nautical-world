@@ -41,7 +41,7 @@ changes once the whole chapter passes.
 - **Part 6:** taming, riding and care. PASSED verify r3 (22:35 UTC): first-timer bots tame 20/20 on the first try; ride home, feed, brush, bedding, saddle card. Coat label "Tide blue" renamed "Ocean blue" (no "tide blue tide stallion").
 - **Part 7:** mending day. PASSED verify r2 (00:35 UTC). Leftover to fix in wave 3: nothing points the player from the barn to corral #3 (glows hidden beyond 95 m, barn door is 113 m away).
 - **Full regression** of chapters 1-3: PASSED (02:40 UTC Dec 22), no build regressions; the failures it saw are out-of-date or flaky tests (list in ch3c/regress/).
-- **Wave 3 running** (run wf_82b2a8b4-19c, started 02:45 UTC Dec 22): 7b leftovers (grazing stallion notices you, brighter ripe grapes, coat-tinted ghost, a pointer to corral #3), 7c penguins swim (Joshua: nobody stands on the sea floor; talkers tread water at the surface; doc Decided 10, main 2827455), then 8 derby + after the race, 9 snails, 10 replay, tiers and the ending card, then full regression and a whole-chapter snorkel bot. Progress 16:35 UTC: 7b and 7c PASSED; part 8 (derby) built, check 1 running. Required in part 9: treading folk must also LOOK afloat from below (BRIEF addendum 12).
+- **Wave 3 running** (run wf_82b2a8b4-19c, started 02:45 UTC Dec 22): 7b leftovers (grazing stallion notices you, brighter ripe grapes, coat-tinted ghost, a pointer to corral #3), 7c penguins swim (Joshua: nobody stands on the sea floor; talkers tread water at the surface; doc Decided 10, main 2827455), then 8 derby + after the race, 9 snails, 10 replay, tiers and the ending card, then full regression and a whole-chapter snorkel bot. Progress 18:35 UTC: 7b and 7c PASSED; part 8 (derby) check 1 failed (rings and crates piled at the map centre on a finished save; HELP showed 4 s, not 6), both fixed, check 2 running. Required in part 9: treading folk must also LOOK afloat from below (BRIEF addendum 12).
 - **Then wave 3:**
   - Part 8: the Coral Derby.
   - Part 9: the sea snails.
@@ -50,7 +50,7 @@ changes once the whole chapter passes.
 ## Release pass (Joshua, Dec 22: a full once-through, 100%, ready for release)
 - **Labs running now** beside wave 3 (run wf_4b5e0c32-e59, no args), in copies under ch3c/release/; each lab's changes are saved as a patch in dev/labs/release/:
   - `slim`: every in-play penguin 10% lighter by volume at the same height, still pudgy (doc Decided 11). PASSED 16:35 UTC (penguin.js and cowboys.js must merge together).
-  - `sea`: two new Waterville fish and fuller schools, then small details and ambient life (doc Decided 12). Fish built (Kite Skipper, a flying fish; Sweetheart Flutter, a butterflyfish), check 1 running; details next.
+  - `sea`: two new Waterville fish and fuller schools, then small details and ambient life (doc Decided 12). Fish PASSED 18:35 UTC (Kite Skipper, a flying fish; Sweetheart Flutter, a butterflyfish). Details built, check 1 running.
 - **Then, when wave 3 and the labs are done** (a new workflow):
   1. Merge slim and sea into the build (NOTES.md in each lab has merge notes). Check the derby riders and snails too.
   2. Audit the whole game, all three chapters: story and copy against the docs, play and pictures, saves, speed and load, code clean-up, the leftovers below.
@@ -58,6 +58,10 @@ changes once the whole chapter passes.
   4. Ship (steps at the bottom).
 
 ## Small things to come back to
+- Fish nits: some shoals should pass closer to the swimmer; Kite Skippers leap for fun too often and are met too soon for a Rare; Sweetheart Flutter's portrait has a stray yellow sliver and a frayed streamer.
+- `ch3c/part6/care-test --mobile` (stall jobs) fails 7 of 16 on the labs' frozen base (taken mid-7c): recheck on the final build.
+- Journal's "Replay chapter three" button text spills out of its box on a landscape phone.
+- Details picture (sheet-a.jpg, barn door after) shows a big black cloud: confirm it is squid ink, and keep it from spoiling the barn door.
 - Slim nits: the bandana ring's normals leave a dark notch on some folk (use a plain radial normal).
 - Rosa's underwater loop passes 0.11 to 0.22 m over a seabed decoration.
 - Derby pictures from above: check the stallions and riders read clearly and the seabed isn't bare.

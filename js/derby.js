@@ -361,7 +361,7 @@ export function createDerby(C) {
   let state = 'off', active = false, t = 0, countT = 0, fadeT = 0, raceT = 0, lastHomeT = -1, finCount = 0;
   const me = { prog: 0, s: 0, lat: 0, d: 0, done: false, place: 0, time: 0, rings: 0, brushes: 0, bumps: 0, items: 0, item: null, helped: false,
     boostT: 0, boostAdd: 0, grapeT: 0, brushT: 0, brushGap: 0, wobT: 0, stallT: 0, offT: 0, wrongT: 0, kelpWas: false, e0: 1, x: 0, z: 0, lane: null };
-  const tangle = { t: 0, phase: 'none', at: new THREE.Vector3(), prog: 0, win: -1, entered: false, helpT: 0, missed: false, by: null };
+  const tangle = { t: 0, phase: 'none', at: new THREE.Vector3(), prog: 0, win: -1, entered: false, helpT: 0, missed: false, by: null, far: false };
   let after = null;   // what the after-race is waiting for: { step, t }
   let lineSpot = null, gridAt = [];
   const GRID_LATS = [0.6, 3.7, 6.8];   // (the grid's three across, kept off the Wet Barn's roof by the pier)
@@ -420,6 +420,7 @@ export function createDerby(C) {
     dressed = on;
     for (const m of dressing) m.visible = on;
     if (!on) { wallMesh.visible = false; }
+    else drawDressing(0, null);   // ch3 part 8: placed on the course the moment they show (never left at the origin)
   }
   function hattieToLine(on) {
     const cb = CB(); if (!cb || !lineSpot) return;
@@ -489,7 +490,7 @@ export function createDerby(C) {
     for (const c of CRATES) c.back = 0;
     for (const rg of RINGS) rg.got = -9;
     for (const w of WALLS) w.on = false;
-    tangle.phase = 'none'; tangle.win = -1; tangle.entered = false; tangle.helpT = 0; tangle.missed = false; tangle.by = null;
+    tangle.phase = 'none'; tangle.win = -1; tangle.entered = false; tangle.helpT = 0; tangle.missed = false; tangle.by = null; tangle.far = false;
     ch3.patch({ tries: (ch3.s.tries || 0) + 1 });
     say('go', { tries: ch3.s.tries });
   }
@@ -699,6 +700,7 @@ export function createDerby(C) {
   const frust = new THREE.Frustum(), sph = new THREE.Sphere();
   const inView = (p) => { sph.center.copy(p); sph.radius = 3; return frust.intersectsSphere(sph); };
   let camRef = null;
+  const FAR_D = 14, FAR_FADE = 0.32;   // (tapped HELP further on than this: you are brought back under a fade)
   function tangleStep(dt) {
     if (tangle.phase === 'caught') {
       const h = myH(); if (!h) return;
@@ -706,14 +708,26 @@ export function createDerby(C) {
       if (d < TUNE.HELP_R && !me.done) { if (!tangle.entered) { tangle.entered = true; tangle.win = 0; say('help-window'); } }
       if (tangle.entered) {
         tangle.win += dt;
-        // (6 s to tap it, even riding on past him a little at speed: the tap brings you back alongside)
-        if (d >= TUNE.HELP_KEEP || tangle.win > TUNE.HELP_WINDOW) missed(d >= TUNE.HELP_KEEP ? 'rode-on' : 'waited');
+        // ch3 part 8: HELP stays 6 s from the moment you are within 10 m, however far on you ride in that time (at racing
+        // speed that is 60 m or more): the tap brings you back alongside him, with a short fade when you are well past
+        if (tangle.win > TUNE.HELP_WINDOW) missed(d >= TUNE.HELP_KEEP ? 'rode-on' : 'waited');
       } else if (me.prog > tangle.prog + 12) missed('past');
       else if ((tangle.t += dt) > TUNE.HELP_WAIT && tangle.prog - me.prog > 60) missed('away');   // (you are far behind: Sunny sees to it)
     } else if (tangle.phase === 'helping') {
       tangle.helpT += dt;
       // alongside Pebblefin (your stallion eases over beside it, facing the way of the race), and the line comes off
       const h = myH(), rd = R();
+      // (well past him when you tapped: a short fade, and you are beside him when it lifts)
+      if (tangle.far) {
+        if (tangle.helpT < FAR_FADE) return;
+        tangle.far = false; tangle.helpT = 0;
+        if (h && rd) {
+          sample(tangle.prog); posAt(tangle.prog + 0.4, 2.1, v1);
+          rd.warp(v1.x, v1.z, Math.atan2(Q.tx, Q.tz));
+          me.prog = tangle.prog + 0.4; me.s = wrapS(me.prog); me.lat = 2.1;
+        }
+        fadeEl.classList.remove('on'); setTimeout(() => fadeEl.classList.add('hidden'), 350);
+      }
       if (h && rd) {
         posAt(tangle.prog + 0.4, 2.1, v1); sample(tangle.prog);
         const k = damp(4, dt), want = Math.atan2(Q.tx, Q.tz);
@@ -737,6 +751,9 @@ export function createDerby(C) {
   function help() {
     if (tangle.phase !== 'caught' || !tangle.entered || me.done) return false;
     tangle.phase = 'helping'; tangle.helpT = 0; me.helped = true;
+    const h = myH();
+    tangle.far = !!h && Math.hypot(h.pos.x - tangle.at.x, h.pos.z - tangle.at.z) > FAR_D;
+    if (tangle.far) { fadeEl.classList.remove('hidden'); void fadeEl.offsetWidth; fadeEl.classList.add('on'); }
     ch3.patch({ helpedAbe: true });
     say('help');
     return true;
@@ -838,10 +855,13 @@ export function createDerby(C) {
     }
   }
   // Jinx rides over beside you, at the top
+  const JINX_SIDE = 2.6, JINX_AHEAD = 1.8;
   function comeStep(dt) {
     const j = byId.jinx, h = myH(); if (!h) return true;
     const rd = R(), yaw = rd ? rd.yaw : 0;
-    v2.set(h.pos.x + Math.cos(yaw) * 2.8 + Math.sin(yaw) * 1, 0, h.pos.z - Math.sin(yaw) * 2.8 + Math.cos(yaw) * 1);
+    // ch3 part 8: a little ahead on your left, the side the ride camera sits (js/ride.js CAM_TOP_SIDE), so it frames you
+    // both; on the right he was almost exactly behind you on the camera's line, only his hat showing
+    v2.set(h.pos.x - Math.cos(yaw) * JINX_SIDE + Math.sin(yaw) * JINX_AHEAD, 0, h.pos.z + Math.sin(yaw) * JINX_SIDE + Math.cos(yaw) * JINX_AHEAD);
     const dx = v2.x - j.x, dz = v2.z - j.z, d = Math.hypot(dx, dz);
     j.v = Math.min(6, d * 1.2);
     const stp = Math.min(d, j.v * dt);
@@ -972,7 +992,7 @@ export function createDerby(C) {
     const st = step();
     // derby day begins (supper's over: a new day, and your stallion fresh for it)
     if (state === 'off' && st === 'derby') { enterDerbyDay(); const rd = R(); if (rd && dt > 0) { rd.energy = 1; rd.saveEnergy?.(); } }
-    if (state === 'off') { if (dressed !== (st === 'done')) dress(st === 'done'); showRibbon(ch3.s.derbyWon); return; }
+    if (state === 'off') { if (dressed !== (st === 'done')) dress(st === 'done'); if (dressed) drawDressing(dt, camera); showRibbon(ch3.s.derbyWon); return; }
     hattieToLine(state !== 'done' || ridersOut);
     // the clear sea is drawn after the ink (js/inkstyle.js isAfter), so its program is a different one: built now, once,
     // at the line, rather than in the frame the 3-2-1 starts (js/warm.js through main.js's rewarm hook)
