@@ -113,6 +113,7 @@ export function createDerby(C) {
     GRID: [8, 13],        // metres behind the line: the two rows
     COUNT: 3,             // the 3-2-1
     TIMEOUT: 25, CAP: 360,          // seconds after the last rider is home, a race still out is called (you are last, kindly)
+    AFTER_CAP: 30, JINX_WAIT: 6,    // ch3 part 8: after your win, a cap on Abe's tangle; Jinx comes once home, the rest home or not
     CAM_UP: 11, CAM_UP_STRAIGHT: 1.5, CAM_BACK: 8, CAM_DOWN: 55, CAM_LEAN: 2.4, CAM_RATE: 3.2,
   };
   const rand = mulberry32(0xde7b1);   // (its own: the shared C.rand's sequence is the other parts')
@@ -298,12 +299,13 @@ export function createDerby(C) {
     return m;
   })();
   // the blue ribbon: a rosette with two tails, pinned on your stallion's bridle (on its head, by the cheek strap)
+  // ch3 part 8: (about 1.7 times its first size, and a brighter blue, so it reads in the ride's own view)
   const ribbonMesh = (() => {
     const parts = [];
-    for (let k = 0; k < 12; k++) { const a = (k / 12) * TAU; parts.push({ geo: new THREE.SphereGeometry(0.05, 6, 4), pos: [Math.cos(a) * 0.075, Math.sin(a) * 0.075, 0], scale: [1, 1, 0.35], color: k % 2 ? '#2f6fd6' : '#3f86f0' }); }
-    parts.push({ geo: new THREE.CylinderGeometry(0.05, 0.05, 0.03, 12), rot: [Math.PI / 2, 0, 0], pos: [0, 0, 0.012], color: '#ffd23f' });
-    for (const s of [-1, 1]) parts.push({ geo: new THREE.BoxGeometry(0.05, 0.17, 0.012), pos: [s * 0.035, -0.13, -0.005], rot: [0, 0, s * 0.25], color: '#2f6fd6' });
-    const m = new THREE.Mesh(mergeColored(parts), lit({ emissive: 0x10204a }));
+    for (let k = 0; k < 12; k++) { const a = (k / 12) * TAU; parts.push({ geo: new THREE.SphereGeometry(0.085, 6, 4), pos: [Math.cos(a) * 0.13, Math.sin(a) * 0.13, 0], scale: [1, 1, 0.35], color: k % 2 ? '#3d8cff' : '#6cb2ff' }); }
+    parts.push({ geo: new THREE.CylinderGeometry(0.085, 0.085, 0.04, 12), rot: [Math.PI / 2, 0, 0], pos: [0, 0, 0.018], color: '#ffd23f' });
+    for (const s of [-1, 1]) parts.push({ geo: new THREE.BoxGeometry(0.085, 0.29, 0.016), pos: [s * 0.06, -0.22, -0.008], rot: [0, 0, s * 0.25], color: '#3d8cff' });
+    const m = new THREE.Mesh(mergeColored(parts), lit({ emissive: 0x1d3f8c }));
     m.userData.inkHero = true; m.visible = false; scene.add(m); meshes.push(m);
     return m;
   })();
@@ -360,9 +362,9 @@ export function createDerby(C) {
   //        'after' (you are home, or called home; the cards) | 'done' (the chapter's race is won and told)
   let state = 'off', active = false, t = 0, countT = 0, fadeT = 0, raceT = 0, lastHomeT = -1, finCount = 0;
   const me = { prog: 0, s: 0, lat: 0, d: 0, done: false, place: 0, time: 0, rings: 0, brushes: 0, bumps: 0, items: 0, item: null, helped: false,
-    boostT: 0, boostAdd: 0, grapeT: 0, brushT: 0, brushGap: 0, wobT: 0, stallT: 0, offT: 0, wrongT: 0, kelpWas: false, e0: 1, x: 0, z: 0, lane: null };
+    home: false, easeT: 0, boostT: 0, boostAdd: 0, grapeT: 0, brushT: 0, brushGap: 0, wobT: 0, stallT: 0, offT: 0, wrongT: 0, kelpWas: false, e0: 1, x: 0, z: 0, lane: null };
   const tangle = { t: 0, phase: 'none', at: new THREE.Vector3(), prog: 0, win: -1, entered: false, helpT: 0, missed: false, by: null, far: false };
-  let after = null;   // what the after-race is waiting for: { step, t }
+  let after = null, afterT = 0;   // what the after-race is waiting for: { step, t }; the time since it began
   let lineSpot = null, gridAt = [];
   const GRID_LATS = [0.6, 3.7, 6.8];   // (the grid's three across, kept off the Wet Barn's roof by the pier)
   const hattieAt = () => lineSpot;
@@ -461,7 +463,7 @@ export function createDerby(C) {
   function placeMe() {
     const g = gridSlot(1, 0), rd = R(); if (!g || !rd) return;
     rd.warp?.(g.x, g.z, g.yaw);
-    me.prog = -TUNE.GRID[1]; me.s = wrapS(me.prog); me.lat = 0; me.done = false; me.place = 0; me.time = 0; me.rings = 0; me.brushes = 0; me.bumps = 0; me.item = null; me.items = 0; me.helped = false;
+    me.prog = -TUNE.GRID[1]; me.s = wrapS(me.prog); me.lat = 0; me.done = false; me.home = false; me.easeT = 0; me.place = 0; me.time = 0; me.rings = 0; me.brushes = 0; me.bumps = 0; me.item = null; me.items = 0; me.helped = false;
     me.boostT = me.grapeT = me.brushT = me.brushGap = me.wobT = me.stallT = me.offT = me.wrongT = 0; me.x = g.x; me.z = g.z;
   }
   function startCount() {
@@ -628,6 +630,13 @@ export function createDerby(C) {
   }
   function riderStep(r, dt, P) {
     r.t += dt; r.wob = Math.max(0, r.wob - dt); r.glance = Math.max(0, r.glance - dt); r.hop = Math.max(0, r.hop - dt);
+    // ch3 part 8: caught in the line (Abe), or freeing him (Sunny): held where they are, no sideways sway and no turning
+    // (Abe's sway used to swing his heading, and with it the spot beside him Sunny rides to, so she circled it for ever)
+    if (r.mode === 'tangled' || r.mode === 'freeing') {
+      r.v = 0;
+      if (r.mode === 'freeing') r.yaw += angDiff(byId.abe.yaw, r.yaw) * damp(3, dt);
+      return;
+    }
     const prev = r.prog;
     let want = 0;
     if (r.mode === 'race') want = riderTarget(r);
@@ -651,7 +660,8 @@ export function createDerby(C) {
     if (r.mode === 'escort') latT = byId.abe.lat - 2.4;
     if (r.mode === 'home') latT = r.homeLat;
     const gapMe = r.prog - me.prog;
-    if (!me.done && Math.abs(gapMe) < 3.5 && Math.abs(r.lat - me.lat) < 2.8 && state === 'race') latT = me.lat + (r.lat >= me.lat ? 3 : -3);
+    // (ch3 part 8: and after your finish, riding home past you where you stopped beyond the arch)
+    if ((state === 'race' || (state === 'after' && me.home)) && Math.abs(gapMe) < 3.5 && Math.abs(r.lat - me.lat) < 2.8) latT = me.lat + (r.lat >= me.lat ? 3 : -3);
     for (const j of JELLIES) { const d = wrapD(j.s - sm); if (d > 0 && d < 6) { const jl = j.lat; if (Math.abs(latT - jl) < 1.8) latT = jl + (latT >= jl ? 2 : -2); } }
     r.latT = clamp(latT, -5.6, 5.6);
     r.lat += clamp(r.latT - r.lat, -1.6 * dt, 1.6 * dt);
@@ -764,7 +774,7 @@ export function createDerby(C) {
     ch3.patch({ helpedAbe: false });
     const sn = byId.sunny;
     if (sn.done) { tangle.phase = 'self'; tangle.t = 0; say('missed', { why, sunnyHome: true }); return; }   // (Sunny is home already: Abe wriggles free, with a little time)
-    sn.mode = 'detour'; sn.freeT = 0;
+    sn.mode = 'detour'; sn.freeT = 0; sn.detT = 0;
     say('missed', { why, sunnyAhead: sn.prog > tangle.prog });
   }
   // Sunny circles back (or rides on to him) and frees Abe
@@ -773,14 +783,21 @@ export function createDerby(C) {
     if (sn.prog <= tangle.prog - 1 && !sn.back) {   // behind him still: ride on till she is there
       sn.v += clamp(riderTarget(sn) - sn.v, -6 * dt, sn.acc * dt);
       sn.prog += sn.v * dt; posAt(sn.prog, abe.lat - 2.4, v1);
+    } else if (sn.prog > abe.prog + 10) {
+      // ch3 part 8: well ahead of him: she rides back along the course, on its outside (never straight over the key)
+      sn.back = true;
+      sn.v += clamp(TUNE.REF * sn.base - sn.v, -6 * dt, sn.acc * dt);
+      sn.prog -= sn.v * dt; posAt(sn.prog, -6.5, v1);
     } else {
       sn.back = true;
       v2.set(abe.x - Math.sin(abe.yaw) * 1.2 + Math.cos(abe.yaw) * -2.4, 0, abe.z - Math.cos(abe.yaw) * 1.2 - Math.sin(abe.yaw) * -2.4);
       const dx = v2.x - sn.x, dz = v2.z - sn.z, d = Math.hypot(dx, dz);
-      sn.v += clamp(Math.min(TUNE.REF * sn.base, d * 1.5) - sn.v, -6 * dt, sn.acc * dt);
+      // ch3 part 8: never slower than a walk as she closes in (d * 1.5 alone crawled, and she never quite got there)
+      sn.v += clamp(clamp(d * 1.5, 2.5, TUNE.REF * sn.base) - sn.v, -6 * dt, sn.acc * dt);
       const stepL = Math.min(d, sn.v * dt);
       v1.set(sn.x + (d > 1e-4 ? (dx / d) * stepL : 0), 0, sn.z + (d > 1e-4 ? (dz / d) * stepL : 0));
-      if (d < 0.6) { sn.mode = 'freeing'; sn.freeT = 0; sn.v = 0; sn.prog = abe.prog - 1.2; sn.back = false; sn.lat = abe.lat - 2.4; say('sunny-there'); }
+      sn.detT = (sn.detT || 0) + dt;
+      if (d - stepL < 0.6 || (d < 1.5 && sn.detT > 4)) { v1.copy(v2); sn.mode = 'freeing'; sn.freeT = 0; sn.v = 0; sn.prog = abe.prog - 1.2; sn.back = false; sn.detT = 0; sn.lat = abe.lat - 2.4; say('sunny-there'); }
     }
     const ddx = v1.x - sn.x, ddz = v1.z - sn.z;
     if (ddx * ddx + ddz * ddz > 1e-6) sn.yaw += angDiff(Math.atan2(ddx, ddz), sn.yaw) * damp(6, dt);
@@ -803,7 +820,7 @@ export function createDerby(C) {
     S.cheer();
     posAt(0, 0, v1); fx.spark?.(v1.setY(1.5), 18, 0xffe27a, 4);
     if (!r) {
-      me.done = true; me.place = finCount; me.time = +raceT.toFixed(2);
+      me.done = true; me.home = true; me.easeT = 0; me.place = finCount; me.time = +raceT.toFixed(2);
       hud.toast('A cheer for you! <small>Home under the arch</small>');
       say('home', { who: 'you', place: me.place, time: me.time, rings: me.rings, brushes: me.brushes, bumps: me.bumps });
       endRace();
@@ -823,7 +840,7 @@ export function createDerby(C) {
     const best = ch3.ranch.best?.coral;
     if (me.time > 0 && (!best || me.place < best.place || (me.place === best.place && me.time < best.time))) ch3.patchRanch({ best: { ...(ch3.ranch.best || {}), coral: { place: me.place, time: me.time } } });
     backEl.classList.add('hidden');
-    state = 'after'; after = { step: me.place === 1 ? 'ribbon' : 'kind', t: 0 };
+    state = 'after'; afterT = 0; after = { step: me.place === 1 ? 'ribbon' : 'kind', t: 0 };
     if (me.place === 1) {
       ch3.patch({ derbyWon: true });
       showRibbon(true);
@@ -838,24 +855,81 @@ export function createDerby(C) {
     after.t += dt;
     const open = !!SY()?.open;
     if (after.step === 'ribbon') {
-      // Jinx rides over once everyone is home (and the ribbon's card is read or shut)
-      if (riders.every((r) => r.done) && !open && after.t > 1.5) { after = { step: 'jinx', t: 0 }; byId.jinx.mode = 'come'; say('jinx-comes'); }
+      // Jinx rides over once he is home, Abe is free (Sunny's part is what he has seen), and the others are home or
+      // nearly (ch3 part 8: never waiting on anyone for ever; a word while you wait)
+      if (!open && after.t > 1.5) {
+        const all = riders.every((r) => r.done), settled = !TANGLE_ON.includes(tangle.phase);
+        if (after.closed === undefined) { after.closed = after.t; if (!all || !settled) hud.toast('Everyone\'s riding home <small>Wait by the arch a moment</small>'); }
+        if (!settled && after.t > TUNE.AFTER_CAP) settleTangle();
+        if (byId.jinx.done && !TANGLE_ON.includes(tangle.phase) && (all || after.t - after.closed > TUNE.JINX_WAIT)) { after = { step: 'jinx', t: 0 }; byId.jinx.mode = 'come'; say('jinx-comes', { all }); }
+      }
     } else if (after.step === 'jinx') {
       if (comeStep(dt) || after.t > 12) { after = { step: 'jinx-card', t: 0 }; jinxCard(); }
     } else if (after.step === 'jinx-card') {
       if (!open) { after = null; state = 'done'; leaveRace(); ch3.setStep('done'); say('done'); }
     } else if (after.step === 'kind') {
-      if (!open && after.t > 0.5) { after = { step: 'rest', t: 0 }; C.paged?.([{ title: 'A short rest', html: '<span class="ch3-p">Your stallion catches its breath by the arch. Talk to Ma Hattie at the line to race again.</span>' }], 'talk', null); }
+      // ch3 part 8: then a quick fade, and you are back at the line beside Ma Hattie (wherever the race was called), the
+      // riders on the grid; the rest card is read there
+      if (!open && after.t > 0.5) { after = { step: 'fade', t: 0 }; fadeEl.classList.remove('hidden'); void fadeEl.offsetWidth; fadeEl.classList.add('on'); }
+    } else if (after.step === 'fade') {
+      if (after.t >= 0.32) {
+        resetTangle(); toGrid(); placeAtLine(); leaveRace();
+        fadeEl.classList.remove('on'); setTimeout(() => fadeEl.classList.add('hidden'), 350);
+        after = { step: 'rest', t: 0 };
+        C.paged?.([{ title: 'A short rest', html: '<span class="ch3-p">Your stallion catches its breath by the arch. Talk to Ma Hattie at the line to race again.</span>' }], 'talk', null);
+      }
     } else if (after.step === 'rest') {
       if (!open && after.t > 0.3) {
         after = null;
         const rd = R(); if (rd) { rd.energy = 1; rd.saveEnergy?.(); }
-        backToLine();
+        state = 'line'; fadeT = 0; talkable(true);
+        say('line');
       }
     }
   }
+  const TANGLE_ON = ['caught', 'helping', 'sunny', 'self'];
+  // ch3 part 8: (a cap, should anything still hold Abe a good while after your finish) Sunny is there and he is free
+  function settleTangle() {
+    if (tangle.phase === 'caught') missed('late');
+    if (tangle.phase === 'helping') { freeAbe('you'); return; }
+    if (tangle.phase === 'self') { freeAbe('abe'); return; }
+    if (tangle.phase !== 'sunny') return;
+    const sn = byId.sunny, abe = byId.abe;
+    if (sn.mode === 'detour') { sn.prog = abe.prog - 1.2; sn.lat = abe.lat - 2.4; posAt(sn.prog, sn.lat, v1); sn.x = v1.x; sn.z = v1.z; sn.yaw = abe.yaw; sn.back = false; }
+    freeAbe('sunny'); sn.mode = 'escort';
+    say('settled');
+  }
+  // (back to the line after a race lost: nothing of the tangle stays on Pebblefin)
+  function resetTangle() {
+    if (tangle.phase !== 'none' && tangle.phase !== 'free') { lineMesh.visible = false; lineMesh.scale.setScalar(1); byId.abe.h?.group.remove(lineMesh); scene.add(lineMesh); }
+    tangle.phase = 'none';
+  }
+  // you, beside Ma Hattie at the line (within TALK of her, turned to her, clear of the grid's front row)
+  function placeAtLine() {
+    const rd = R(); if (!rd || !lineSpot) return;
+    posAt(LEN - 4, 4.6, v1);
+    const yaw = Math.atan2(lineSpot.x - v1.x, lineSpot.z - v1.z);
+    rd.warp?.(v1.x, v1.z, yaw);
+    if (!mounted() && C.P?.pos) { C.P.pos.set(v1.x + Math.sin(yaw) * 1.5, SURF, v1.z + Math.cos(yaw) * 1.5); C.P.vel?.set(0, 0, 0); }
+    me.prog = -4; me.s = wrapS(me.prog); me.lat = 4.6; me.home = false; me.done = false;
+  }
+  // ch3 part 8: home under the arch, you ride on a few metres past it and stop there, so the camera behind you is
+  // clear of the arch's pennants (and the riders still coming home go round you)
+  const EASE_S = 16;
+  function easeOn(dt) {
+    const h = myH(), rd = R(); if (!h || !rd) return;
+    project(h.pos.x, h.pos.z, me.s);
+    if (PJ.d < TUNE.LOST_D) { me.s = PJ.s; me.lat = PJ.lat; me.prog = RACE + wrapD(PJ.s); }
+    if (me.easeT < 0) return;
+    me.easeT += dt;
+    const past = wrapD(me.s);
+    if (past >= EASE_S || past < -20 || PJ.d > 12 || me.easeT > 6 || (!SY()?.open && me.easeT > 1)) { me.easeT = -1; setMods({ add: 0 }); return; }
+    posAt(EASE_S + 3, clamp(me.lat, -3.5, 3.5), v1);
+    rd.yaw = rd.yaw + angDiff(Math.atan2(v1.x - h.pos.x, v1.z - h.pos.z), rd.yaw) * damp(3, dt);
+    setMods({ add: clamp((EASE_S - past) * 0.4 + 1.5, 1.5, 4.5) });
+  }
   // Jinx rides over beside you, at the top
-  const JINX_SIDE = 2.6, JINX_AHEAD = 1.8;
+  const JINX_SIDE = 3.5, JINX_AHEAD = 1.8;
   function comeStep(dt) {
     const j = byId.jinx, h = myH(); if (!h) return true;
     const rd = R(), yaw = rd ? rd.yaw : 0;
@@ -866,7 +940,7 @@ export function createDerby(C) {
     j.v = Math.min(6, d * 1.2);
     const stp = Math.min(d, j.v * dt);
     if (d > 1e-4) { j.x += (dx / d) * stp; j.z += (dz / d) * stp; }
-    const face = d > 1.5 ? Math.atan2(dx, dz) : Math.atan2(h.pos.x - j.x, h.pos.z - j.z);
+    const face = d > 1.5 ? Math.atan2(dx, dz) : yaw;   // ch3 part 8: (alongside, facing the way you face: Thunderfoot's body clear of yours)
     j.yaw += angDiff(face, j.yaw) * damp(5, dt);
     j.glance = d < 4 ? 1 : 0;
     return d < 0.8;
@@ -882,13 +956,6 @@ export function createDerby(C) {
     audio.stare?.();
     say('jinx', { helped });
   }
-  // after a race lost: everyone back on the grid (a quick fade), ready again
-  function backToLine() {
-    state = 'line'; fadeT = 0;
-    fadeEl.classList.remove('hidden'); void fadeEl.offsetWidth; fadeEl.classList.add('on');
-    refadeT = 0.32;
-  }
-  let refadeT = 0;
   function leaveRace() {
     document.body.classList.remove('ch3-race'); raceEl.classList.add('hidden'); countEl.classList.add('hidden'); backEl.classList.add('hidden');
     hooks.topside?.setClear?.(0);
@@ -923,7 +990,7 @@ export function createDerby(C) {
       const d = p.dot(left) - p.distanceTo(c) * 0.15; if (d > bd) { bd = d; best.copy(p); }
     }
     if (bd === -Infinity) { ribbonMesh.position.copy(RIBBON_AT.pos); ribbonMesh.rotation.copy(RIBBON_AT.rot); return; }
-    best.addScaledVector(left, 0.02);
+    best.addScaledVector(left, 0.035);
     ribbonMesh.position.copy(bone.worldToLocal(best));
     const bq = bone.getWorldQuaternion(new THREE.Quaternion()), bs = bone.getWorldScale(new THREE.Vector3());
     const wq = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), left);
@@ -961,7 +1028,7 @@ export function createDerby(C) {
   // ---------- the camera: high over you, 55 degrees down, leaning into turns, higher on the straights ----------
   let camLean = 0;
   function camFor(h, rider, yaw, speed, steerK, cam) {
-    if (!(state === 'count' || state === 'race' || state === 'lineup' || (state === 'after' && after && after.step !== 'jinx' && after.step !== 'jinx-card' && after.t < 2))) return false;
+    if (!(state === 'count' || state === 'race' || state === 'lineup' || (state === 'after' && afterT < 2))) return false;
     const calm = C.calm();
     const fwdX = Math.sin(yaw), fwdZ = Math.cos(yaw);
     const straight = 1 - clamp(bendAt(me.s) * 70, 0, 1);
@@ -1005,7 +1072,6 @@ export function createDerby(C) {
       if (fadeT >= 0.32 && fadeT - dt < 0.32) { placeMe(); toGrid(); }
       if (fadeT >= 0.4) { fadeEl.classList.remove('on'); if (fadeT >= 0.75) { fadeEl.classList.add('hidden'); startCount(); } }
     }
-    if (refadeT > 0) { refadeT -= dt; if (refadeT <= 0) { toGrid(); talkable(true); leaveRace(); fadeEl.classList.remove('on'); setTimeout(() => fadeEl.classList.add('hidden'), 350); } }
     if (state === 'count') { count(dt); if (dt > 0) myRace(dt, P); }
     if (state === 'race') {
       raceT += dt;
@@ -1022,17 +1088,19 @@ export function createDerby(C) {
     // the riders
     if (ridersOut && dt > 0) {
       for (const r of riders) {
-        if (state === 'line' || state === 'lineup' || state === 'count') { if (r.mode !== 'wait') r.mode = 'wait'; r.v = 0; r.t += dt; const g = gridSlot(r.grid[0], r.grid[1]); if (g && state !== 'line') { r.x = g.x; r.z = g.z; r.yaw = g.yaw; } }
+        if (state === 'line' || state === 'lineup' || state === 'count' || r.mode === 'wait') { if (r.mode !== 'wait') r.mode = 'wait'; r.v = 0; r.t += dt; const g = gridSlot(r.grid[0], r.grid[1]); if (g && state !== 'line') { r.x = g.x; r.z = g.z; r.yaw = g.yaw; } }
         else if (r.mode === 'come') comeStep(0);   // (moved in afterStep)
         else riderStep(r, dt, P);
         placeRider(r, dt);
       }
     }
+    // ch3 part 8: the tangle goes on after you are home (Sunny frees Abe, or he wriggles free), so everyone gets home
+    if (state === 'after' || (state === 'done' && ridersOut)) tangleStep(dt);
     if (state === 'race' || state === 'after') for (const r of riders) if (r.mode === 'tangled' && r.h) { r.h.speed = 0.1; r.h.turn = Math.sin(t * 3) * 0.3; }
     if (state === 'race' || state === 'count') paintStrip();
     const stripOff = !!SY()?.open || !document.body.classList.contains('ch3-race'); if (raceEl.classList.contains('hidden') !== stripOff) raceEl.classList.toggle('hidden', stripOff);
-    if (state === 'after') { afterStep(dt); if (state === 'after' && me.done && riders.every((r) => r.done) && after && (after.step === 'kind' || after.step === 'rest')) { /* waiting on the cards */ } }
-    if (state === 'after' && after?.t > 2 && document.body.classList.contains('ch3-race')) leaveRace();
+    if (state === 'after') { afterT += dt; if (me.home) easeOn(dt); afterStep(dt); if (state === 'after' && me.done && riders.every((r) => r.done) && after && (after.step === 'kind' || after.step === 'rest')) { /* waiting on the cards */ } }
+    if (state === 'after' && afterT > 2 && document.body.classList.contains('ch3-race')) leaveRace();
     // after the chapter's race: the riders stay a while by the arch, then go about their day once you are well away
     if (state === 'done' && ridersOut && Math.hypot(P.pos.x - (lineSpot?.x || 0), P.pos.z - (lineSpot?.z || 0)) > 70) { takeRiders(false); hattieToLine(false); }
     drawDressing(dt, camera);
