@@ -1,0 +1,114 @@
+diff -ruN base/js/penguin.js slim/build/js/penguin.js
+--- base/js/penguin.js	2026-12-21 03:05:43.037346931 +0000
++++ slim/build/js/penguin.js	2026-12-22 12:32:48.290262740 +0000
+@@ -107,15 +107,19 @@
+ 
+ // ---------- the body's silhouette: one tall egg, widest low at the belly, a round ball of a head on top ----------
+ const Z0 = -0.86, ZC = -0.38;                     // underside, the widest ring
+-const RH = 0.47, ZH = 0.355, CV = 0.44;            // the head dome: radius RH about (0, 0, ZH), its top flattened to CV
+-const Z1 = ZH + CV;                               // the crown (height : width about 1.48)
+-const RX = 0.56, RF = 0.57, RB = 0.51;             // belly: half-width, depth of the belly side, depth of the back
++// (release: a tenth less volume than the first pudgy egg at the same height, docs "Decided" 11. Most of it came off the
++// belly and the hips, a little off the head, so it is still a ball of a head running into a round belly. The first
++// egg's girths, RH0 and RX0, are what the face and belly paint were drawn for: the shader stretches by the difference.)
++const RH = 0.456, ZH = 0.355, CV = 0.44;           // the head dome: radius RH about (0, 0, ZH), its top flattened to CV
++const Z1 = ZH + CV;                               // the crown (height : width about 1.57)
++const RX = 0.5277, RF = 0.5407, RB = 0.4777;       // belly: half-width, depth of the belly side, depth of the back
++const RH0 = 0.47, RX0 = 0.56;
+ // Half-extent at height z of a profile whose belly half-extent is R.
+ function prof(z, R) {
+   if (z >= ZH) { const t = Math.min(1, (z - ZH) / CV); return RH * Math.sqrt(Math.max(0, 1 - t * t)); }
+-  if (z >= ZC) { const t = (ZH - z) / (ZH - ZC); return RH + (R - RH) * (0.5 - 0.5 * Math.cos(Math.PI * t)); }
++  if (z >= ZC) { const t = (ZH - z) / (ZH - ZC); return RH + (R - RH) * (0.5 - 0.5 * Math.cos(Math.PI * Math.pow(t, 1.25))); }   // (1.25: the chest runs on from the head before it rounds out)
+   const t = Math.min(1, (ZC - z) / (ZC - Z0));
+-  return R * Math.pow(Math.max(0, 1 - Math.pow(t, 1.85)), 1 / 1.85);
++  return R * Math.pow(Math.max(0, 1 - t * t), 0.62);
+ }
+ // A point on the skin: a = angle round the long axis (0 = the +X side, -PI/2 = the belly, +PI/2 = the back).
+ function surf(a, z, out) {
+@@ -216,16 +220,17 @@
+ uniform mat3 pgHead;
+ uniform vec2 pgSl;
+ vec3 pgMask(vec3 p) {
++  vec3 c = p - vec3(0.0, 0.0, ${ZH.toFixed(3)});
++  p.xy *= ${(RX0 / RX).toFixed(4)};                                                         // (the paint is drawn for the first egg's girth: stretched to this one's)
+   float ax = sqrt(p.x * p.x + 0.0009);
+   float d = pgBox(vec2(ax, p.z), vec2(0.0, -0.225), vec2(0.5, 0.63), 0.43);       // belly
+   d = pgMax(d, p.y + 0.2, 0.08);                                               // (the belly side only: it stops short of the underside)
+-  vec3 c = p - vec3(0.0, 0.0, ${ZH.toFixed(3)});
+   for (int i = 1; i <= 2; i++) {                                               // throat: between the belly and the face
+     float a = pgSl.x * float(i) / 3.0, cs = cos(a), sn = sin(a);
+-    vec3 m = vec3(c.x, c.y * cs - c.z * sn, c.y * sn + c.z * cs);
++    vec3 m = vec3(c.x, c.y * cs - c.z * sn, c.y * sn + c.z * cs); m.xy *= ${(RH0 / RH).toFixed(4)};
+     d = pgMin(d, max(length(vec2(m.x, m.z + 0.04)) - 0.34, m.y + 0.1), 0.1);
+   }
+-  vec3 h = pgHead * c;
++  vec3 h = pgHead * c; h.xy *= ${(RH0 / RH).toFixed(4)};
+   float hx = sqrt(h.x * h.x + 0.0009), k = pgSl.y;
+   float f = length(vec2(hx, h.z) - vec2(0.14, 0.065 - 0.1 * k)) - (0.265 - 0.03 * k);   // the face's sides, one lobe per eye
+   float q = clamp(1.0 - hx / 0.16, 0.0, 1.0), o = max(hx - 0.16, 0.0);           // its top: the soft M, round shoulders
+@@ -320,7 +325,7 @@
+     const t = (o.y + 1) / 2, w = Math.sqrt(Math.max(0, Math.sin(Math.PI * Math.pow(t, 1.35)))) * wid;
+     const x = o.x * w, y = o.z * w * 0.62, z = len * t;
+     const a = lean * (0.55 + 0.5 * t), c = Math.cos(a), s = Math.sin(a);
+-    o.set(x * c + z * s, y + 0.05 * t * t, RH - 0.04 + z * c - x * s);
++    o.set(x * c + z * s, y + 0.05 * t * t, CV - 0.01 + z * c - x * s);
+   });
+   const tuft = add(mergeGeos([feather(0, 0.25, 0.085), feather(0.95, 0.21, 0.075), feather(-0.95, 0.21, 0.075)]), flipperSkin, null, null, null, head);
+   const tuftOn = opts.tuft !== false;
+@@ -359,7 +364,7 @@
+   const flippers = [];
+   for (const s of [-1, 1]) {
+     const pivot = new THREE.Group();
+-    pivot.position.set(0.47 * s, 0.0, 0.1);
++    pivot.position.set((prof(0.1, RX) - 0.024) * s, 0.0, 0.1);   // (its root just under the skin)
+     pivot.rotation.order = 'YZX';
+     body.add(pivot);
+     add(blob(12, 18, (o) => {
+@@ -370,7 +375,7 @@
+   }
+   // feet: big soft orange ovals. Built with the toes pointing to the belly side (-Y), as it stands.
+   const feet = [];
+-  const FOOT = { x: 0.235, y: -0.07, z: Z0 + 0.045 };
++  const FOOT = { x: 0.225, y: -0.07, z: Z0 + 0.045 };
+   const feetMat = mat(opts.feet ?? 0xffa238, lift(opts.feet ?? 0xff9422, 0.66));
+   const footGeo = blob(12, 16, (o) => {
+     const f = o.z, k = f * 0.5 + 0.5;
+@@ -499,8 +504,8 @@
+     const strap = liveBand(40, 6, 0.028, 0.012, pink, strapLine(A, SZ, 0.022));                     // the strap, round the back of the head
+     const parts = [strap, buildMask(snorkel, pink, lens, A, B)];
+     // the tube: a mouthpiece from under the beak, low round the cheek, then straight up beside the head, clear of a hat's brim
+-    parts.push(...tube([HS(0.26, -0.3, 0.035), HS(0.8, -0.33, 0.045), HS(1.3, -0.18, 0.05), HS(1.5, 0.12, 0.06), [0.552, 0.04, 0.32], [0.566, 0.09, 0.6]], 0.04, 32, pink));
+-    parts.push(part(lathe([[0.0, -0.07], [0.056, -0.065], [0.06, 0], [0.06, 0.05], [0.044, 0.075], [0, 0.08]], 16), white, [0.568, 0.1, 0.65], null, [-0.16, 0, 0]));
++    parts.push(...tube([HS(0.26, -0.3, 0.035), HS(0.8, -0.33, 0.045), HS(1.3, -0.18, 0.05), HS(1.5, 0.12, 0.06), [RH + 0.082, 0.04, 0.32], [RH + 0.096, 0.09, 0.6]], 0.04, 32, pink));
++    parts.push(part(lathe([[0.0, -0.07], [0.056, -0.065], [0.06, 0], [0.06, 0.05], [0.044, 0.075], [0, 0.08]], 16), white, [RH + 0.098, 0.1, 0.65], null, [-0.16, 0, 0]));
+     findLive(bake(parts, snorkel), strap);
+   }
+ 
+@@ -513,7 +518,7 @@
+   const lens2 = mat(0x9ff0ff, { ...lensProps, opacity: 0.36, emissive: 0x2a8fb5, emissiveIntensity: 0.5 });
+   let lampGlow;
+   {
+-    const TY = RB + 0.15, TZ = -0.2, parts = [];
++    const TY = RB + 0.154, TZ = -0.2, parts = [];
+     // tank on the back: rounded base, shoulders and a neck, with two bands
+     parts.push(part(lathe([[0, -0.47], [0.09, -0.455], [0.155, -0.4], [0.172, -0.32], [0.172, 0.14], [0.155, 0.23], [0.09, 0.29], [0.06, 0.31]], 24), suitYellow, [0, TY, TZ]));
+     for (const z of [-0.24, 0.1]) parts.push(part(new THREE.TorusGeometry(0.172, 0.02, 6, 24), suitTeal, [0, TY, TZ + z], [1, 1, 1.6]));
+@@ -531,7 +536,7 @@
+     // the regulator sits under the beak (the beak shows above it); its hose runs low round the cheek to the back of the
+     // head and on to the tank's valve (it never crosses the chest). Its far end belongs to the tank, not the head: as
+     // the face slides up, the hose bends to follow it and stays on the skin.
+-    const mouth = HS(0, -0.36, 0.035);
++    const mouth = HS(0, -0.36, 0.028);
+     const hose = liveBand(32, 8, 0.024, 0.024, black, (() => {
+       const P = [[0.07, mouth[1] + 0.005, mouth[2]], HS(0.5, -0.4, 0.04), HS(1.2, -0.34, 0.045), HS(2.0, -0.28, 0.05), HS(2.75, -0.2, 0.06)].map((q) => new THREE.Vector3(...q));
+       const K = [1, 1, 0.8, 0.55, 0.35], W = [...P.map(() => new THREE.Vector3()), new THREE.Vector3(0.05, TY - 0.02, TZ + 0.38)];
+@@ -547,7 +552,7 @@
+     // headlamp on the brow
+     const LZ = 0.315, tilt = 0.62;
+     headN(0, LZ, v1, v2);
+-    const ly = v1.y - 0.03, tip = [0, -Math.sin(Math.PI / 2 - tilt), Math.cos(Math.PI / 2 - tilt)];
++    const ly = v1.y - 0.036, tip = [0, -Math.sin(Math.PI / 2 - tilt), Math.cos(Math.PI / 2 - tilt)];
+     hp.push(part(lathe([[0, -0.07], [0.06, -0.06], [0.075, -0.02], [0.088, 0.05], [0.08, 0.065], [0.06, 0.06]], 18), grey, [0, ly, LZ], null, [Math.PI / 2 - tilt, 0, 0]));
+     const hm = bake(hp, scubaHead);
+     findLive(hm, strap); findLive(hm, hose);

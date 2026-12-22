@@ -124,3 +124,48 @@ All pass (logs in `logs/ra`, `logs/w5`, `logs/perf`, `logs/perf2`):
 - **Kids near the porch**: the water there is only ~2 m deep, so a snorkeller there is always "near the top" and the
   kids come up whenever you swim close; water.js's "stay below while you are deep" check is n/a there.
 - Hattie's waving flipper: the wave reads at a few metres; from far off it is small.
+
+## Fix round 1 (the verifier's three failures, `verify1/`)
+
+Tests and logs for this round: `fix1/` (`fix1/run.sh` = the batch runner, logs in `fix1/logs/<tag>/`).
+
+1. **Riders talkable while deep (fixed, `cowboys.js`).** Rosa rode her whole loop 1.6-2.6 m down and was offered
+   TALK and her speech mark there; little Abe's middle reached 0.61 m.
+   - `near()` for a rider now returns null unless the rider's middle (`f.pos.y + midOf(f)`) is within `TALK_BAND`
+     0.55 m of the waterline (`waveAt`). The only exception is the speaker once reined in (`rein > 0.9`), so BUBBLE
+     still pages their card. The speech mark follows the row, so it goes too.
+   - Riders come up the same way swimmers do. While you're near the top (`TOP_BAND`) within `RISE_R` across of them,
+     `r.u` goes 0 -> 1 at `RISE`/s and the seat eases up to `topSeat` (the middle just under the waterline). It only
+     ever moves up. They go back to their own depth past `SINK_R`, or 2.5 m down. So Rosa rises to ride at the
+     surface while you snorkel near her loop, and TALK comes once she is up.
+   - The surface riders' loop seat is worked out per rider: `-clamp(depth - 1.45, 0.3, min(1.05, midOf + 0.3))`, so
+     Abe's middle stays about 0.3 m under at worst. Sunny's is unchanged.
+   - `verify1/rosa.js` now gives Rosa 0.30 m at worst, Sunny 0.27 m and Abe 0.38 m. Its last check ("Rosa's mark
+     and TALK are not shown while she is deep") still fails as written, but that is a test artefact. Its probe loop
+     only breaks when it finds her talkable with her seat under -1.4 m. That never happens now, so after 3000 ticks it
+     reads the marks wherever she is: up at the surface (seat -0.81, middle -0.07) and rightly talkable.
+     `fix1/rosa2.js` is the same test with that check gated on a real deep moment. It adds one check: a diver deep
+     beside her loop (not near the top) is never offered TALK; 200 samples within reach, 0 talkable, and she stays
+     at her depth. It passes on desktop and `--mobile`.
+2. **Reined-in rider on a solid or in the sand (fixed, `cowboys.js`).**
+   - `seatTop` now keeps the seat at least `MOUNT_CLEAR` (`SEAT.y*MOUNT_H + 0.3` = 1.6 m) over the highest sand
+     within 1.1 m (`floorUnder`), so the stand-in stallion never reaches the floor. The old limit was floor + 0.9.
+   - The rein spot is picked when the card opens, and again only if you swim more than 1.5 m from there, so turning
+     no longer swings them round. `reinOk` accepts a spot only if:
+     - the water there is deep enough for the surface seat (within 0.3 m of it), and
+     - `world.solidDist` is at least 1.1 m at four heights from the rider's head to the stallion's tail, and
+     - it is clear of `world.colliders` (boulder spheres, cylinders).
+   - Spots are tried in this order: your right side, the left side, further out, ahead, behind (`REIN_TRY`), then a
+     ring out to 6 m. If none is clear (the shallows by a shore), they stop where they are on their loop on the first
+     pick, or stay where they reined in on a later one.
+   - `verify1/shore.js` passes 9/0 on desktop and mobile. Rosa now pulls up in 2.8 m of water, `mountFloorGap` 0.45,
+     with no vertex on or in a solid. Abe: 2.4 m, gap 0.36.
+3. **Talking to Dusty moved the stall camera (fixed, `care.js`, from part 6).** `stallCam` no longer drops the stall
+   view because a card is open. While `story.open`, `camOn` and `camHold` are frozen, so the view holds if it was on
+   and doesn't come on if it was off. It picks up again once the card is shut. `verify1/camprobe.js` passes 2/0 on
+   desktop and mobile; `scan.js`'s care step passes.
+
+`verify1/scan.js` passes all 9 steps (15/0 each, desktop or mobile across the set), including `riderBelow` and the
+waterline check. That check had also flagged Rosa "talkable" while she was the speaker and rising, because the scan
+opens riders' cards with a direct `talkTo` while she is deep. In the game, `talkTo` is reached only through a valid
+row. The speaker exception now waits for the rein-in.
