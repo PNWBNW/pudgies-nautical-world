@@ -31,6 +31,9 @@ module.exports = async (page, h) => {
     const extra = {}; for (const k of ['wide', 'lag', 'gain', 'look']) if (process.env[k.toUpperCase()]) extra[k] = +process.env[k.toUpperCase()];
     const r = await V.ride(page, { seed, help, react, ringP, ...extra });
     const row = { seed, place: r.place, time: r.time, rings: r.rings, brushes: r.brushes, bumps: r.bumps, items: r.items, tangle: r.tangle.by, helped: r.helped, margin: r.second === null ? 'all home' : +(1200 - r.second).toFixed(0) };
+    const evs = await page.evaluate(() => { const D = window.__ch3.parts.derby, c = {}; for (const e of D.log) c[e.ev] = (c[e.ev] || 0) + 1; const stalls = D.log.filter((e) => e.ev === 'stall' || e.ev === 'wobble').map((e) => e.ev[0] + (e.why || '') + '@' + e.t); return { c, stalls: stalls.join(' ') }; });
+    console.log('  events', JSON.stringify(evs));
+    if (r.slow.length) console.log('  slow samples [raceT, prog, speed, d, wrongT, offT]', JSON.stringify(r.slow));
     const decent = r.rings >= 15 && r.brushes <= 3 && r.items === 0;
     console.log(JSON.stringify(row), decent ? 'decent' : 'NOT DECENT (rings/brushes/items)');
     V.check(`seed ${seed} ${help ? 'help' : 'ride on'}: 1st`, r.place === 1, JSON.stringify(row));

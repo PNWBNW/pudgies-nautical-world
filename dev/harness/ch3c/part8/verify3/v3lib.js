@@ -32,7 +32,7 @@ function botInPage() {
     V.o = { seed: 1, help: true, ringP: 0.55, react: 2.5, stopOnHelp: true, look: 9, gain: 1.6, lag: 6, wide: 3, jellies: true, ...o };
     V.rng = mul(V.o.seed * 15485863 + 11);
     V.take = new Map(); V.helpAt = -1; V.frame = 0; V.aimYaw = null; V.bias = (V.rng() - 0.5) * 2 * V.o.wide; V.ph = V.rng() * 6;
-    V.on = true; V.my = 1; V.mx = 0;
+    V.on = true; V.my = 1; V.mx = 0; V.trace = [];
   };
   V.drive = () => {
     const o = V.o, me = D.me, h = R.h; if (!h || !o) return;
@@ -53,7 +53,7 @@ function botInPage() {
     const dy = ang(V.aimYaw, R.yaw);
     V.mx = Math.max(-1, Math.min(1, -dy * o.gain));
   };
-  V.ticks = (n) => { for (let i = 0; i < n; i++) { if (V.on && V.o) V.drive(); V.tick(); } };
+  V.ticks = (n) => { for (let i = 0; i < n; i++) { if (V.on && V.o) V.drive(); V.tick(); if (V.on && V.o && (V.frame % 15 === 0)) { const m = D.me; V.trace.push([+D.state().raceT.toFixed(1), +m.prog.toFixed(0), +R.speed.toFixed(1), +m.d.toFixed(1), +m.wrongT.toFixed(1), +m.offT.toFixed(1)]); } } };
   V.stop = () => { V.on = false; V.o = null; V.mx = 0; V.my = 0; };
 }
 const setup = async (page) => { await L.setup(page); await page.evaluate(botInPage); };
@@ -78,7 +78,7 @@ async function ride(page, o, maxT = 330) {
   await page.evaluate((o) => window.__v3.start(o), o);
   let T = 0, s;
   while (T < maxT) { s = await page.evaluate(() => { window.__v3.ticks(150); const D = window.__ch3.parts.derby; return { st: D.stateName, done: D.me.done }; }); T += 5; if (s.done) break; }
-  const out = await page.evaluate(() => { const D = window.__ch3.parts.derby, s = D.state(); s.items = D.me.items; s.second = D.riders.filter((r) => !r.done).map((r) => +(r.prog - r.debt).toFixed(1)).sort((a, b) => b - a)[0] ?? null; window.__v3.stop(); return s; });
+  const out = await page.evaluate(() => { const D = window.__ch3.parts.derby, s = D.state(); s.items = D.me.items; const tr = window.__v3.trace; s.slow = []; for (let i = 0; i < tr.length; i++) if (tr[i][0] > 4 && tr[i][2] < 6) s.slow.push(tr[i]); s.slow = s.slow.slice(0, 40); s.second = D.riders.filter((r) => !r.done).map((r) => +(r.prog - r.debt).toFixed(1)).sort((a, b) => b - a)[0] ?? null; window.__v3.stop(); return s; });
   out.T = T; return out;
 }
 // read every card as it comes, tapping BUBBLE (the real button seam), until `until()` (in page) or maxT s

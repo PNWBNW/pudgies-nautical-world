@@ -85,3 +85,8 @@ About 20% less volume, 10% narrower to the eye, for the player and the folk (doc
 ## 22:10 UTC Dec 22
 Derby fix 2 done, check 3 (last round) running. C body built (check 1 running); merge: penguin.js whole, cowboys.js one conflict (Barnaby/Jinx rows: keep `derby: true`, Jinx wide 0.92), trial merge in slim/lean/merged/js. Detail fix 1 done, check 2 running.
 Release pass must also cover: Sunny, Rosa and Abe sit BELOW the surface (y -1.1, -1.66, -0.85) on their stand-in mounts after a reload (breaks Decided 10); STRICT ch2/full --mobile fails "opening card lacks crowned" every run on the build but passes on live (reads 2 of Brinewick's 3 pages; main.js/story.js differ): find out whether it is a real chapter 2 regression.
+
+## 22:25 UTC Dec 22: release prep started
+Labs run wf_4b5e0c32-e59 FINISHED: slim (B), fish and details all passed. Release prep run **wf_8da63a37-748** (script ch3-release-prep-*.js, no args): trial-merges now + sea + slim into ch3c/release/merged/build with a repeatable merge.sh, audits all three chapters there, fixes, verifies. `now` = the build frozen at 22:20.
+Still running: wave 3 (wf_82b2a8b4-19c), C body check (wf_2af216e0-f9d).
+FINAL STEP once wave 3, C and prep are done: rerun merge.sh with the finished ch3-build, carry the prep fixes over (3-way, base `now`), audit snails + ending + the derby, full regression, whole-chapter snorkel bot, ship.

@@ -56,6 +56,9 @@ mkdir -p "$D"/labs/release
 for l in slim sea; do
   if [ -d "$S/ch3c/release/$l/build" ]; then (cd "$S/ch3c/release" && diff -ruN base "$l/build" > "$D/labs/release/$l.patch" || true); fi
 done
+# the trial merge and its fixes, against the build it was frozen from; the prep notes
+if [ -d "$S/ch3c/release/merged/build" ]; then (cd "$S/ch3c/release" && diff -ruN now merged/build > "$D/labs/release/merged.patch" || true); fi
+for f in "$S"/ch3c/release/merged/merge.sh "$S"/ch3c/release/prep/*.md; do [ -f "$f" ] && cp "$f" "$D"/labs/release/; done
 for f in "$WF"/scripts/ch3-release-*.js; do [ -f "$f" ] && cp "$f" "$D"/workflows/; done
 [ -f "$S"/STATUS.md ] && cp "$S"/STATUS.md "$D"/STATUS.md
 
