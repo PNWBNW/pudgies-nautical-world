@@ -661,9 +661,11 @@ export function createDerby(C) {
     if (r.mode === 'home') latT = r.homeLat;
     const gapMe = r.prog - me.prog;
     // (ch3 part 8: and after your finish, riding home past you where you stopped beyond the arch)
-    if ((state === 'race' || (state === 'after' && me.home)) && Math.abs(gapMe) < 3.5 && Math.abs(r.lat - me.lat) < 2.8) latT = me.lat + (r.lat >= me.lat ? 3 : -3);
+    if (state === 'race' && Math.abs(gapMe) < 3.5 && Math.abs(r.lat - me.lat) < 2.8) latT = me.lat + (r.lat >= me.lat ? 3 : -3);
+    let latMax = 5.6;
+    if (state === 'after' && me.home && gapMe > -14 && gapMe < 4) { latT = Math.max(latT, me.lat + 3.6); latMax = 7.5; }   // (by you, stopped past the arch: on your far side from the camera)
     for (const j of JELLIES) { const d = wrapD(j.s - sm); if (d > 0 && d < 6) { const jl = j.lat; if (Math.abs(latT - jl) < 1.8) latT = jl + (latT >= jl ? 2 : -2); } }
-    r.latT = clamp(latT, -5.6, 5.6);
+    r.latT = clamp(latT, -latMax, latMax);
     r.lat += clamp(r.latT - r.lat, -1.6 * dt, 1.6 * dt);
     // where that is
     if (lane && laneU >= 0) { const u = clamp(laneU, 0, 1); v1.set(lane.ax + lane.ux * u * lane.ch + lane.uz * r.lat * 0.3, 0, lane.az + lane.uz * u * lane.ch - lane.ux * r.lat * 0.3); }
@@ -923,8 +925,10 @@ export function createDerby(C) {
     if (me.easeT < 0) return;
     me.easeT += dt;
     const past = wrapD(me.s);
-    if (past >= EASE_S || past < -20 || PJ.d > 12 || me.easeT > 6 || (!SY()?.open && me.easeT > 1)) { me.easeT = -1; setMods({ add: 0 }); return; }
-    posAt(EASE_S + 3, clamp(me.lat, -3.5, 3.5), v1);
+    const inp = hooks.input || {}, steering = !SY()?.open && (Math.abs(inp.moveY || 0) > 0.1 || Math.abs((inp.moveX || 0) + (inp.lookX || 0)) > 0.1);
+    if (past >= EASE_S || past < -20 || PJ.d > 12 || me.easeT > 6 || steering) { me.easeT = -1; setMods({ add: 0 }); return; }
+    // (to the outside of the course, the camera's side: the riders still coming home pass on your other side)
+    posAt(EASE_S + 3, clamp(me.lat, -3.5, -1), v1);
     rd.yaw = rd.yaw + angDiff(Math.atan2(v1.x - h.pos.x, v1.z - h.pos.z), rd.yaw) * damp(3, dt);
     setMods({ add: clamp((EASE_S - past) * 0.4 + 1.5, 1.5, 4.5) });
   }
