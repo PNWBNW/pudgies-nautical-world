@@ -418,9 +418,13 @@ export function createWatervilleWorld(scene) {
       piles.push(['c', x, fy, z, x, 0.9, z, 0.2]);
       barnParts.push({ geo: new THREE.CylinderGeometry(0.2, 0.24, 0.9 - fy, 7), pos: [x, (0.9 + fy) / 2, z], color: '#8a6a4c' });
     }
-    for (const [x, z] of [[x0 - 0.7, z0 - 0.7], [x1 + 0.7, z0 - 0.7], [x0 - 0.7, z1 + 0.7], [x1 + 0.7, z1 + 0.7]]) {
-      piles.push(['c', x, y0, z, x, 0.9, z, 0.22]);
-      barnParts.push({ geo: new THREE.CylinderGeometry(0.22, 0.26, 0.9 - y0, 7), pos: [x, (0.9 + y0) / 2, z], color: '#8a6a4c' });
+    // (part 7b) the four corner posts stand in the barn's own corners, up through the roof's edge to the deck: inside
+    // the roof's footprint, so the barn is one plain block at every depth and a swimmer sliding along a side goes on
+    // round the corner (a post standing just off the corner made a notch with the roof that pinned them). Solid only
+    // above the eaves (below them the walls are), never poking out past them
+    for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) {
+      piles.push(['c', x, eave + 0.3, z, x, 0.9, z, 0.2]);
+      barnParts.push({ geo: new THREE.CylinderGeometry(0.2, 0.2, 0.9 - y0, 7), pos: [x, (0.9 + y0) / 2, z], color: '#8a6a4c' });
     }
     // the pier's deck (planks across, a rail along the north side) and the platform over the barn
     for (let x = PIER.x1; x < PIER.x0; x += 0.55) box(x, 0.7, PIER.z - PIER.w / 2, x + 0.5, 0.88, PIER.z + PIER.w / 2, ((x * 1.81) | 0) % 2 ? '#b08a62' : '#a07a54');

@@ -16,6 +16,7 @@ module.exports = async (page, h) => {
     { D: 30, mode: 'under', neg: 'too far' }, { D: 5, mode: 'under', neg: 'too near' }, { D: 15, mode: 'under', off: 1.2, neg: 'looking away' },
   ];
   const rows = [];
+  if (process.env.TOPSWEEP) { cases.length = 0; for (let k = 0; k < 16; k++) cases.push({ D: 10 + (k % 8) * 1.8, mode: 'top' }); }
   for (let ci = 0; ci < cases.length; ci++) {
     const c = cases[ci];
     let r;
@@ -63,7 +64,7 @@ module.exports = async (page, h) => {
       // camera aim at the end, for the record
       const cd = new V(); d.camera.getWorldDirection(cd); const toH = hb.pos.clone().sub(d.camera.position).normalize();
       B.bot = false;
-      return { hi, coat: hb.coat, waited: +T0.toFixed(1), eatingAtStart, favAt: favAt === null ? null : +favAt.toFixed(2), wrong, lifted, dMin: +dMin.toFixed(1), dMax: +dMax.toFixed(1), py: +P.pos.y.toFixed(2), surfaced: !!P.surfaced, camAng: +Math.acos(cd.dot(toH)).toFixed(2) };
+      return { hi, coat: hb.coat, waited: +T0.toFixed(1), eatingAtStart, favAt: favAt === null ? null : +favAt.toFixed(2), wrong, lifted, dMin: +dMin.toFixed(1), dMax: +dMax.toFixed(1), py: +P.pos.y.toFixed(2), surfaced: !!P.surfaced, camAng: +Math.acos(cd.dot(toH)).toFixed(2), below: +(P.pos.y - hb.pos.y).toFixed(1), noseAng: +Math.acos(Math.max(-1, Math.min(1, (hb.pos.x - P.pos.x) * P.fwd.x / hb.pos.distanceTo(P.pos) + (hb.pos.y - P.pos.y) * P.fwd.y / hb.pos.distanceTo(P.pos) + (hb.pos.z - P.pos.z) * P.fwd.z / hb.pos.distanceTo(P.pos)))).toFixed(2) };
     }, [c, ci + att * 1000]);
     if (!r.err) break;
     }

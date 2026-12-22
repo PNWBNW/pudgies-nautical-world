@@ -281,7 +281,11 @@ export function createMend(C) {
     { geo: new THREE.SphereGeometry(0.14, 8, 6), pos: [0, 0.62, 0], color: '#ffe08a' },
     { geo: new THREE.SphereGeometry(0.22, 8, 6), pos: [0, -1.0, 0], color: '#ffd35c' },
   ]);
-  const lampMat = thinFog(new THREE.MeshBasicMaterial({ vertexColors: true }), 'lamp-1');
+  const lampMat = thinFog(new THREE.MeshBasicMaterial({ vertexColors: true }), 'lamp-2');
+  // (a light far off still shows as a point of light: past 24 m each lamp and each weight grows about its own middle
+  // with the distance, up to 3.5 times, so a float 60-80 m off is a few pixels of warm light, not a lost speck)
+  { const fog = lampMat.onBeforeCompile;
+    lampMat.onBeforeCompile = (sh) => { fog(sh); sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n\t{ vec3 lc = transformed.y > -0.2 ? vec3(0.0, 0.62, 0.0) : vec3(0.0, -1.0, 0.0);\n\tvec3 wc = (modelMatrix * instanceMatrix * vec4(lc, 1.0)).xyz;\n\ttransformed = lc + (transformed - lc) * clamp(distance(wc, cameraPosition) / 24.0, 1.0, 3.5); }\n#endif'); }; }
   const lamps = new THREE.InstancedMesh(lampGeo, lampMat, NF);
   lamps.frustumCulled = false; lamps.name = 'ch3-mend-lamps'; lamps.visible = false; lamps.count = ROUTE.length;
   for (let i = 0; i < NF; i++) lamps.setMatrixAt(i, m4.makeScale(0, 0, 0));
