@@ -1,6 +1,6 @@
 # Chapter 2: Sawyer's Seal Pups
 
-Status: built (merged 2026-12-16; the whole chapter plays on the snorkel). Brainstormed by Joshua and Sawyer, 2026-12-14.
+Status: built (merged 2026-12-16; the whole chapter plays on the snorkel). Brainstormed by Joshua and his daughter, 2026-12-14.
 
 Chapter 1 ends with the shard and a note that Old Brinewick, back at the Berg, might read it. Chapter 2 starts from there. It moves to a new cold map, the **Rime Coast** (working name), and is mostly story, with fishing still possible throughout. The game is in beta, so only the swimming parts get built; anything on shore is a card.
 

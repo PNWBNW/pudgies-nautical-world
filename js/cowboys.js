@@ -86,7 +86,7 @@ function stroke(pose, P, ph) {
   for (const { pv, s } of P.ft) {
     const k = Math.sin(ph + (s > 0 ? 0 : Math.PI));
     if (pose === 'swim') pv.rotation.set(1.72 - 0.55 * P.lean + k * 0.34, 0.55 * s, 0.12 * s);
-    else pv.rotation.set(0.3 + k * 0.34, 0, 0.2 * s);
+    else pv.rotation.set(0.3 + k * 0.62, 0, 0.2 * s);   // ch3 part 9: (treading: the feet paddle, big enough to see; was 0.34)
   }
 }
 // the unit space: K metres per root unit (from the standing penguin, the same for every pose), and the offset taken
@@ -470,7 +470,7 @@ export function createCowboys(C) {
     RISE: 0.9,           // a swimmer's rise to the top (and back down) per second, 0..1
     CLEAR: 0.55,         // metres: a swimmer's lowest point keeps at least this far off the sea floor
     BOB: 0.035,          // metres: treading water, a gentle bob over the waves
-    TREAD_RATE: 3.2, SWIM_RATE: 4.6,   // the strokes' beat, rad/s (penguin.update's tread; a slow cruise)
+    TREAD_RATE: 3.9, SWIM_RATE: 4.6,   // the strokes' beat, rad/s (penguin.update's tread; a slow cruise) (ch3 part 9: tread 3.9, was 3.2)
   };
   const mat = restMaterial();   // (beaks, eyes, feet, hats, bandanas and the riders' stand-in stallions: one material)
   const B = bakeAll();
@@ -492,10 +492,12 @@ export function createCowboys(C) {
     SPOTS.dusty = { x, z, yaw: -Math.PI / 2, turn: true, hx: x + 0.4, hy: barn.y + 1.75, hz: z - 0.6, wander: 0.9 };
   }
   if (key) {   // in the water off Saddle Key's porch (the porch faces south), where it is deep enough to tread
-    const z = key.z - 11.5;
-    SPOTS.hollis = { x: key.x + 0.6, z, yaw: Math.PI, turn: true };
-    SPOTS.pip = { x: key.x - 2.2, z: z - 0.6, yaw: Math.PI - 0.25, turn: true, hx: key.x - 3.6, hy: -1.15, hz: z - 3.2, wander: 1.5 };
-    SPOTS.tumble = { x: key.x - 3.9, z: z + 0.4, yaw: Math.PI + 0.2, turn: true, hx: key.x - 1.2, hy: -1.2, hz: z - 4.4, wander: 1.4 };
+    // ch3 part 9: out where the water is 3.5 m deep (about 20 m off the porch, south of Rosa's loop round the key), so
+    // there is open water under their paddling feet from wherever you come (it was 2 m, and they read as standing)
+    const z = key.z - 22.5;
+    SPOTS.hollis = { x: key.x - 1, z, yaw: Math.PI, turn: true };
+    SPOTS.pip = { x: key.x - 3.6, z: z - 0.9, yaw: Math.PI - 0.25, turn: true, hx: key.x - 5.4, hy: -1.15, hz: z - 3.8, wander: 1.5 };
+    SPOTS.tumble = { x: key.x - 5.6, z: z + 0.5, yaw: Math.PI + 0.2, turn: true, hx: key.x - 1.6, hy: -1.2, hz: z - 4.6, wander: 1.4 };
   }
 
   for (const id of ORDER) {
@@ -643,6 +645,45 @@ export function createCowboys(C) {
 
   let active = false, rowsIn = false;
   const cam = new THREE.Vector3();
+  // ch3 part 9: the little ripple ring at the waterline round anyone treading at the top (yours is drawn in the sea's
+  // own shader, js/surface.js: the same foam collar and rings going out, here on one instanced quad each)
+  const RING = { R: 2.4, SEE: 60 };
+  const ringGeo = new THREE.PlaneGeometry(RING.R * 2, RING.R * 2); ringGeo.rotateX(-Math.PI / 2);
+  const ringK = new THREE.InstancedBufferAttribute(new Float32Array(list.length || 1), 1); ringK.setUsage(THREE.DynamicDrawUsage);
+  ringGeo.setAttribute('aK', ringK);
+  const ringU = { uTime: { value: 0 } };
+  const ringMat = new THREE.ShaderMaterial({
+    uniforms: ringU, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: 'attribute float aK; varying vec2 vP; varying float vK; void main() { vP = position.xz; vK = aK; gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uTime; varying vec2 vP; varying float vK; void main() {
+      float d = length(vP);
+      float collar = smoothstep(0.38, 0.55, d) * (1.0 - smoothstep(0.62, 0.9, d));
+      float rings = smoothstep(0.55, 1.0, sin((d - uTime * 0.9) * 6.5)) * exp(-d * 0.9) * smoothstep(0.5, 0.8, d);
+      float a = clamp(collar * 0.75 + rings * 0.5, 0.0, 1.0) * vK * (1.0 - smoothstep(${(RING.R - 0.6).toFixed(1)}, ${RING.R.toFixed(1)}, d));
+      if (a < 0.01) discard;
+      gl_FragColor = vec4(0.96, 1.0, 1.0, a * 0.85); }`,
+  });
+  ringMat.userData.inkKind = 0;
+  const rings = new THREE.InstancedMesh(ringGeo, ringMat, list.length || 1);
+  rings.name = 'ch3-folk-ripples'; rings.frustumCulled = false; rings.renderOrder = 6; rings.count = 0;
+  rings.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  scene.add(rings);
+  const _rq = new THREE.Quaternion(), _rs = new THREE.Vector3(), _rp = new THREE.Vector3(), _rm = new THREE.Matrix4();
+  function ripples(time, calm) {
+    if (!calm) ringU.uTime.value = time;
+    let n = 0;
+    for (const f of list) {
+      if (!f.on || !f.shown || f.driven || f.rider) continue;
+      const top = f.kind === 'swim' ? sstep(0.8, 1, f.u) : 1;
+      if (top <= 0.01) continue;
+      if ((f.pos.x - cam.x) ** 2 + (f.pos.z - cam.z) ** 2 > RING.SEE * RING.SEE) continue;
+      const wy = f.pos.y + B.tread.waterAt * f.h;   // (treadY's other way round: the waterline on them)
+      _rm.compose(_rp.set(f.pos.x, wy + 0.012, f.pos.z), _rq, _rs.setScalar(f.h * 0.66 * (CAST[f.id].wide || 1)));
+      rings.setMatrixAt(n, _rm); ringK.array[n] = top; n++;
+    }
+    rings.count = n;
+    rings.instanceMatrix.needsUpdate = true; ringK.needsUpdate = true;
+  }
   const turnTo = (cur, want, k) => { let d = want - cur; d -= Math.round(d / TAU) * TAU; return cur + d * k; };
 
   // ch3 part 7: a rider parked (mending day): off the loop, still in the saddle at the surface, turned to whoever they
@@ -859,7 +900,7 @@ export function createCowboys(C) {
       for (const r of riders) ride(r, 0, C.P, 0, true, null);
       for (const f of list) if (f.kind === 'swim' && f.on) { f.u = 0; f.up = false; }
     },
-    end() { active = false; for (const f of list) { f.mesh.visible = false; f.shown = false; } for (const r of riders) r.mount.visible = false; },
+    end() { active = false; for (const f of list) { f.mesh.visible = false; f.shown = false; } for (const r of riders) r.mount.visible = false; rings.count = 0; },   // ch3 part 9: (+ the ripples)
     update(dt, P, time, camera) {
       if (!active) return;
       const calm = C.calm(), speaker = C.parts.story?.speaker || null;
@@ -889,6 +930,7 @@ export function createCowboys(C) {
         const kind = f.id === 'hattie' && helloDue && d2 < 45 * 45 ? 'wave' : f.idle;
         tread(f, dt, P, time, calm, kind);
       }
+      ripples(time, calm);   // ch3 part 9
     },
   };
   return api;

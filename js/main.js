@@ -1359,6 +1359,7 @@ document.getElementById('how').textContent = touch
 
 story = (MAP_ID === 'rime' ? createChapter2 : MAP_ID === 'waterville' ? CH3.createChapter3 : createStory)(scene, world, fish, fx, audio, hud, {   // ch3: (+ waterville)
   addScore(n) { G.score += n; }, save, player: P, shells: () => G.shells,
+  shellPop(n) { G.shells += n; hud.shellPop(G.shells, n); audio.shell(n); },   // ch3 part 9: pearl shells paid by Hollis (the caller's ch3.pay saves right after)
   sting(from) {
     if (P.stunT > 0 || G.time - (G.stungAt || -99) < TUNE.STUN_TIME + TUNE.STUN_GRACE) return;
     G.stungAt = G.time; P.stunT = TUNE.STUN_TIME;

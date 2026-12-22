@@ -121,6 +121,7 @@ export function createCh3Story(C) {
   // the next page, or shut on the last one (the card's own button, and BUBBLE while it reads TALK)
   function next() {
     if (!up) return;
+    if (pager?.pages[pager.i]?.wait?.()) return;   // ch3 part 9: a page that waits on a pick (the baby's name tag)
     if (!pager || pager.i >= pager.pages.length - 1) { hide(); return; }
     pager.i++; showPage(); audio.stare?.();
   }
@@ -148,6 +149,7 @@ export function createCh3Story(C) {
   const q = (who, line) => ({ title: PEOPLE[who], html: `<span class="ch3-p ch3-q">"${esc(line)}"</span>` });
   function pagesFor(id) {
     const step = ch3.s.step;
+    const sn = C.parts.snails?.pagesFor?.(id, q); if (sn) return sn;   // ch3 part 9: the snails given (or Old Wanderer's line, the baby)
     const own = C.parts.mend?.pagesFor?.(id, q); if (own) return own;   // ch3 part 7: mending day's words (js/mend.js)
     const race = C.parts.derby?.pagesFor?.(id, q); if (race !== undefined) return race;   // ch3 part 8: the derby's (null: no card, it has started the race)
     switch (id) {
@@ -200,6 +202,7 @@ export function createCh3Story(C) {
     if (step === 'arrive' && !has('hello')) h += `<span class="ch3-p ch3-q">Tom: "${esc(LINES.tom)}"</span>`;
     else if (step === 'arrive') h += `<span class="ch3-p ch3-q">Ma Hattie: "${esc(LINES.dustyNext)}"</span>`;
     if (!(step === 'arrive' && has('hello'))) h += `<span class="ch3-p">${esc(goalText())}</span>`;
+    h += C.parts.snails?.goalHtml?.(esc) || '';   // ch3 part 9: the snails found
     return h;
   }
   let glowT = 0;

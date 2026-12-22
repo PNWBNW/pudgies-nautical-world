@@ -468,7 +468,7 @@ export function createTopside(scene, world, mapId) {
     near.push(box(-1, 0.9, 38.6, 4.2, 0.2, 1.8, 0xb08a62));   // the porch
     for (const px of [-2.9, 0.9]) near.push(box(px, 1.1, 37.9, 0.16, 2.2, 0.16, 0x8a6a4c));
     near.push(box(-1, 3.2, 38.4, 4.4, 0.12, 2.2, 0x7d6b5e));
-    near.push(box(-3.5, 0.9, 34.5, 1.6, 0.9, 1, 0x9fd8ff));   // the snail tank, glass-blue
+    // ch3 part 9: (the snail tank on the porch rail is js/snails.js's now: a frame, glass, sand, the kept snails)
     palm(5, 43, 4.2, 0.7); palm(-5, 38, 3.8, -0.6);
     // on the horizon: low golden shores with palms, all round
     for (let i = 0; i < 30; i++) {

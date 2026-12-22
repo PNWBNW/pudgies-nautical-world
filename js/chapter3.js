@@ -29,6 +29,7 @@ const PART_FILES = {
   care: ['./care.js', 'createCare'],              // part 6: the Wet Barn's three jobs, the saddle card
   mend: ['./mend.js', 'createMend'],              // part 7: mending day: corral #3's coral pieces, the kelp rope, supper
   derby: ['./derby.js', 'createDerby'],           // part 8: the Coral Derby: the line, the course, the riders, the race, the ribbon, Jinx
+  snails: ['./snails.js', 'createSnails'],        // ch3 part 9: the sea snails: finding, Hollis's tank, Old Wanderer, the baby, the slugs
 };
 const creators = {};
 for (const id of Object.keys(PART_FILES)) {   // (this module is only ever imported on Waterville, so main.js waits here on that map alone)

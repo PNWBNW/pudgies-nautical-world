@@ -94,3 +94,9 @@ FINAL STEP once wave 3, C and prep are done: rerun merge.sh with the finished ch
 ## 22:35 UTC Dec 22
 C body check 1: everything proven except Jinx's spurs sinking into the body while treading; fix 1 running. Derby check 3 and the trial merge still running.
 WAITING ON JOSHUA (asked about 22:30): free riding already works anywhere in Waterville once tamed, before and after the derby. Offered (a) a whistle button that calls the stallion from anywhere in Waterville and (b) a Ma Hattie line after the derby inviting free riding. Don't build either until Joshua says yes; the line would go in docs/CHAPTER3.md first.
+
+## 23:45 UTC Dec 22
+- Slimmer penguins (C) PASSED (run wf_2af216e0-f9d finished); the trial merge already holds the final files.
+- Derby check 3 FAILED on one real fault (a shallow bend at s 515-565 stops a stallion dead inside the ropes) and small ones. Being fixed in ch3c/release/derbyfix/build by run **wf_67000f6a-039** (script ch3-release-derbyfix-*.js, no args; 3-way base = release/now). Must be merged in the final step.
+- Wave 3 moved on to part 9 (snails). Release prep: trial merge done, words audit and code audit done, play audit running, then fixes.
+- FINAL STEP also: any story words the prep fixer changed must be in the docs too; ask Joshua before changing Old Brinewick's reef card or the name "Sawyer's Seal Pups" (it is live in the game and the repo; asked him about 23:50).
