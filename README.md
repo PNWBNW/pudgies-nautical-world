@@ -37,7 +37,7 @@ Then open the address it prints. On a phone, turn it sideways.
 | `js/story.js` | The clues, the echoes and the ending |
 | `js/penguin.js` | The diver's model and outfits |
 | `js/fx.js`, `js/hud.js`, `js/audio.js`, `js/input.js`, `js/util.js` | Effects, on-screen display, synthesized sound, touch and keys, helpers |
-| `docs/CHAPTER2.md` | Design draft for chapter 2, Sawyer's Seal Pups (not built yet) |
+| `docs/CHAPTER2.md` | Chapter 2, "Sawyer's Seal Pups": the design, built 2026-12-16 |
 | `vendor/` | Three.js r170 (MIT, see `vendor/THREE-LICENSE`) |
 
 ## Status
