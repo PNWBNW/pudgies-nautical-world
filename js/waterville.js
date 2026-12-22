@@ -390,7 +390,9 @@ export function createWatervilleWorld(scene) {
     box(x0 - 0.1, DOOR.top - 0.25, DOOR.z0 - 0.25, x0 + T + 0.1, DOOR.top, DOOR.z1 + 0.25, trim);                   // the door's lintel
     for (const z of [DOOR.z0 - 0.15, DOOR.z1 + 0.15]) box(x0 - 0.1, y0, z - 0.12, x0 + T + 0.1, DOOR.top, z + 0.12, trim);
     // the roof: two slopes from the eaves to the ridge (solid as one slab over the attic: the air is trapped under it)
-    solid('barn roof', [x0 - 0.6, eave, z0 - 0.6], [x1 + 0.6, ridge + 0.2, z1 + 0.6]);
+    // (part 7b: its top a hair under the ridge, so a penguin floating at the top, its middle 0.3 m down, glides over the
+    // roof a metre under the water as over any shallows: the barn is no wall to a snorkeller crossing it)
+    solid('barn roof', [x0 - 0.6, eave, z0 - 0.6], [x1 + 0.6, ridge - 0.02, z1 + 0.6]);
     const cz = (z0 + z1) / 2, half = (z1 - z0) / 2 + 0.7, rise = ridge - eave, slope = Math.atan2(rise, half), len = Math.hypot(rise, half);
     for (const s of [-1, 1]) {
       const g = new THREE.BoxGeometry(x1 - x0 + 1.4, 0.25, len);

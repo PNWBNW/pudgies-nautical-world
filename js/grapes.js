@@ -64,6 +64,7 @@ export function createGrapes(C) {
   const v1 = new THREE.Vector3(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3();
   // part 7b: ripe reads bright (a vivid green pushed past 1, so even the toon's shadow band stays bright) and a young or
   // picked one pale, yellowish and duller, a step down in brightness as well as in colour (seen from the surface too)
+  const GRAPE_TOP = 1.8;   // how much (green) light a ripe cluster gives off, seen from the air
   const RIPE = new THREE.Color('#a8ff52').multiplyScalar(1.6), PALE = new THREE.Color('#f0d860').multiplyScalar(0.6), BAIT = new THREE.Color('#8cff4a').multiplyScalar(1.3);
 
   // ---------- the clusters on the flats ----------
@@ -73,8 +74,17 @@ export function createGrapes(C) {
   // each fold. The grapes mark themselves soft (the alpha of the ink's off-screen picture, as the sand does), so the
   // ink keeps their outlines (where one grape stands in front of another, or of the rock) and drops the facets. Set
   // before the ink patches the material, with a stable program key; nothing else reads that alpha (the canvas is opaque)
-  mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n\tgl_FragColor.a = 0.5;'); };
-  mat.customProgramCacheKey = () => 'ch3-grapes-soft-1';
+  // From the top (part 7b fix): the sea's skin, seen from the air, lays 80-97% of its own colour over everything under
+  // it, so two clusters a step apart in brightness come up the same pale cyan. A ripe one (its colour pushed past 1 in
+  // green: ripe and bait, never a young or picked one) also gives off a light of its own, only while the camera is up
+  // in the air, strong enough to show through the skin as a green glint; under the water nothing changes
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\n\ttotalEmissiveRadiance += vec3(0.15, 1.0, 0.06) * (GRAPE_TOP * step(1.2, vColor.g) * smoothstep(0.1, 0.6, cameraPosition.y));\n#endif')
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n\tgl_FragColor.a = 0.5;');
+    sh.fragmentShader = '#define GRAPE_TOP ' + GRAPE_TOP.toFixed(2) + '\n' + sh.fragmentShader;
+  };
+  mat.customProgramCacheKey = () => 'ch3-grapes-soft-2';
   const clusters = [];
   (L.flats || []).forEach((f, fi) => {
     const r = mulberry32(9100 + fi * 31);

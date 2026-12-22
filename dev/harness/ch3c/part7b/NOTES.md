@@ -93,3 +93,74 @@ Shots, all at deviceScaleFactor 1, are in `part7b/shots/`:
 - In the sunpatch coat the ghost tint is near white because the coat itself is pale gold (85 vs 106). It is still nearer the coat.
 - The head lift uses the lab model's lookAt plus the eating flag. There is no separate rear-up animation.
 - vfy/perf-rime was not rerun. None of the changed code loads on that map.
+
+## Fix round 1 (after verify1)
+
+Edits in `/home/user/ch3-build`: `js/waterville.js`, `js/mend.js`, `js/grapes.js`. The files as they were before this round are in `part7b/fix1/before/`. Tests, logs and shots are in `part7b/fix1/`.
+
+### Failure 1: the swim from the barn got stuck on its corners. Fixed
+
+**Cause.** The barn's four corner posts stood 0.7 m off each corner, diagonally, just outside the roof slab's corner. Together with the roof (its solid top at -0.7 m, so a swimmer floating at the top, middle at -0.3 m and BODY_R 0.55, touched it) each post made a notch. Two contact normals, the wall face and the post, faced against any heading into the notch, so `SOL.push` cancelled all motion and the swimmer was pinned. That happened at the SW corner at (-54,-55) and the NE corner at (-41,-44).
+
+On top of that, from the north side the floats lie straight across the barn. A heading square onto the roof's north face has nothing to slide along: the portrait 'near' and 'beacon' bots got stuck at (-42,-44).
+
+**Fix** (`js/waterville.js`):
+1. The corner posts now stand in the barn's own corners and rise through the roof's edge to the deck. They are solid only from just above the eaves (r 0.2), inside the roof's footprint, so the barn is one convex block at every depth and a swimmer slides on round the corner. Visually each post sits inside the white corner trim below the eaves.
+2. The roof slab's solid top is now 0.02 m under the ridge (was 0.2 m over it). A penguin floating at the top glides over the roof, about a metre down, as over any shallows. The slab still caps the air pocket: its underside at the eaves is unchanged, and so are `inBarn` and the pocket. A diver below the top meets the roof as before.
+
+**Also** (`js/mend.js`, lamp program key `ch3-mend-lamp-2`): past 24 m each float's lamp and weight grows about its own middle with distance, in the vertex shader, up to 3.5 times. A float 50 to 60 m off then shows as a few pixels of warm light instead of a lost speck: 7 to 20 px against 2 to 10 px (`fix1/farlamp.js`, `farlamp-oldlamp.log`). No CPU cost and no new draw call.
+
+**Retest** (`verify1/guide2.js`, SURF=1). Every start now reaches corral #3 in 19 to 28 s, on the snorkel, with no air warning, on desktop, portrait and landscape mobile:
+- POLICY=centre, STARTS=topbarn,topf1,topnorth: 9/9 reach (logs `fix1/guide2-centre{,-m,-ml}.log`).
+- Default near and beacon policies, starts stall, topbarn and topnorth: 18/18 reach (`guide2-surf{,-m,-ml,-ml-b}.log`). Before, the barn and north starts were stuck after 9 to 18 s.
+- 'spawn' is report-only and was never reached in 240 s, as before.
+
+**Pixel checks still short.** The check "what it steered by was on screen in pixels" (90% needed) falls short on 1 to 3 picks in a few runs: centre topnorth on desktop and landscape, near or beacon topnorth on desktop, landscape, and topbarn portrait. Every miss is the bot steering by something a child could not see. Its sight line only tests solids and the floor, and these things are none of those:
+- floats behind Marlow Island's beach and houses (f3 and f4 at 52 to 64 m from the barn's NE corner; `fix1/shots/dbg-centre-topnorth-5.png` and `-6.png`);
+- floats behind the pier deck (f0 and f1 at 1.3 to 1.6 s from the north start);
+- a float straight ahead hidden behind the penguin's own hat (f1 at 11 m; `dbg-beacon-topbarn-2-m.png`).
+
+The bot still arrives each time. None of these is a game problem. Before this fix the bot got stuck before it could make those picks.
+
+### Failure 2: from the top, ripe and young sea grapes looked the same. Fixed
+
+**Cause.** Seen from the air, the sea's skin (`surface.js`, alpha 0.8 to 0.97) lays its own colour over everything under it. Brightness and hue gaps between clusters therefore shrink to a tenth or less.
+
+**Fix** (`js/grapes.js`, program key `ch3-grapes-soft-2`):
+- A ripe cluster also gives off a green light of its own, `vec3(0.15, 1, 0.06) * 1.8`. A cluster counts as ripe when its instance colour is past 1 in green: ripe and bait, never young or picked.
+- The light is on only while the camera is up in the air, `smoothstep(0.1, 0.6, cameraPosition.y)`. It is a uniform per pixel with no per-frame JS, and no program is built mid-dive.
+- Under water nothing changes: the `grapes-look` close and from-the-top numbers are as before, e.g. 122 vs 102 and 143 vs 93.
+
+**Retest.** `fix1/grapes-top.js` is verify1/grapes2.js with the top views really surfaced (P.surfaced, camera y 1.29) at 2.5, 3.75 and 5 m:
+- Ripe luma is 204 to 218 against young 164 to 184, a gap of 32 to 46 (was 2 to 13).
+- dE is 24 to 38 (was 8 to 16).
+- Ripe reads green-yellow (a* -25 to -43, b* +10) and young reads cyan (b* -10).
+- 54/55 pass on desktop and on mobile. The one miss each is flat 1 at 5 m, where the young cluster is out of view from that spot (0 and 12 px): framing, not colour.
+- Shots: `fix1/shots/gtop-new-*`.
+
+Note: verify1/grapes2.js's own 'over' and 'top' poses leave the camera under water on most flats (its pose sets y -0.35 each tick). Only its flat 2 'over' surfaced, and that is the case that failed (`fix1/grapes2-pre*.log` reproduces it). Young clusters are left as they were, dull olive under water. That point was optional and would narrow the under-water gap.
+
+### Regressions after both fixes (logs in `fix1/logs/`, `_status.txt`)
+
+| Group | Scenarios | Result |
+|---|---|---|
+| Earlier chapters | t4 --mobile; vfy/title; vfy/unlock; ch2/resume | all pass |
+| | ch2merge replay | 69/0 |
+| | ch2/full --mobile STRICT | the known "crowned" card flake once; passed alone |
+| ch3b/part3 | opening (both) | 27/0 |
+| | relics | 61/0 |
+| | replay3 | 41/0 |
+| | hat | 33/0 |
+| | titlefit | 19/0 |
+| | p2 bytes, unlock, edge, spike, swim (both) | all pass |
+| ch3c | part4 talk (both) | 34/0 |
+| | part5 careful (both) | 31/0 |
+| | part6 verify3 e2e (both) | 9/0 |
+| | part7 mend (both) | 16/0 |
+| | part7 replay (both) | 18/0 |
+| | part7b guide (both) | 15/0 |
+| | part7b grapes-look (both) | 20/0, after one run under 4-way load missed a cluster (0 px) and a 14.5 luma gap; passed alone |
+| Perf | part7 perf7 | 293k / 133, no program built mid-dive (110 -> 110) |
+| | perf-waterville | worst 259k / 123 |
+| | vfy/perf-reef | worst 522k tris, 218 draw calls |
+| | vfy/perf-rime | worst 460k / 170 |

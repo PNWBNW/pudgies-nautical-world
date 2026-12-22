@@ -5,7 +5,7 @@ module.exports = async (page, h) => {
   if (!mobile || process.env.LAND) await page.setViewportSize({ width: 844, height: 390 });
   await L.gotoWV(page, h, L.seed7());
   await L.dive(page, 'snorkel'); await L.setup(page);
-  const spots = [[-40, -46.5, 4], [-36, -49, 4], [-56, -61, 2], [-40, -64, 3], [-40, -64, 4], [-28, -74, 4], [-28, -74, 5]];
+  const spots = process.env.SPOTS ? JSON.parse(process.env.SPOTS) : [[-40, -46.5, 4], [-36, -49, 4], [-56, -61, 2], [-40, -64, 3], [-40, -64, 4], [-28, -74, 4], [-28, -74, 5]];
   for (const [x, z, fi] of spots) {
     const s = await page.evaluate(([x, z, fi]) => {
       const d = window.__dive, P = d.P, B = window.__b, m = window.__ch3.parts.mend, f = m.route[fi];
