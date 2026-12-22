@@ -574,7 +574,31 @@ export function createCowboys(C) {
   };
   // ch3 part 7c: a rider reined in (or parked) sits at the surface: the seat this far under the water, so the rider's
   // middle is just under the waterline, head and shoulders out (never so low the rider's feet near the sand)
-  const seatTop = (f, x, z) => Math.max(-0.12 - (B.sit.probe.top + B.sit.probe.under) * 0.5 * f.h, fyAt(x, z) + 0.9);
+  // (fix: never so low the stand-in stallion under them reaches the sand: the seat at least MOUNT_CLEAR over the floor
+  // anywhere under the stallion)
+  const midOf = (f) => (B.sit.probe.top + B.sit.probe.under) * 0.5 * f.h;   // seat -> the rider's middle
+  const topSeat = (f) => -0.12 - midOf(f);                                   // the seat that puts that middle just under the waterline
+  const MOUNT_CLEAR = SEAT.y * MOUNT_H + 0.3;
+  const floorUnder = (x, z) => { let fy = fyAt(x, z); for (let a = 0; a < 6; a++) fy = Math.max(fy, fyAt(x + Math.cos(a * 1.047) * 1.1, z + Math.sin(a * 1.047) * 1.1)); return fy; };
+  const seatTop = (f, x, z) => Math.max(topSeat(f), floorUnder(x, z) + MOUNT_CLEAR);
+  // a rider is talked to only at the surface: their middle within this of the waterline (the exit criterion's 0.6, less a margin)
+  const TALK_BAND = 0.55;
+  // where a rider whose card is open may rein in: water deep enough for the stallion under them at the surface seat, and
+  // nothing solid (an island, a cave's rock, a boulder) within a metre of rider or stallion
+  const _q = new THREE.Vector3();
+  function reinOk(f, x, z) {
+    const seat = topSeat(f);
+    if (floorUnder(x, z) + MOUNT_CLEAR > seat + 0.3) return false;
+    if (world.solidDist) for (const dy of [0.5, 0, -0.7, -1.3]) if (world.solidDist(_q.set(x, seat + dy, z)) < 1.1) return false;
+    for (const c of world.colliders || []) {
+      const dx = x - c.x, dz = z - c.z;
+      if (c.y !== undefined) { const dy = seat - 0.65 - c.y; if (dx * dx + dy * dy + dz * dz < (c.r + 1.6) ** 2) return false; }
+      else if (dx * dx + dz * dz < (c.r + 1.1) ** 2) return false;
+    }
+    return true;
+  }
+  // [side (1 = your right), metres to the side, metres ahead]: the first that is clear wins
+  const REIN_TRY = [[1, 2.4, 1.2], [-1, 2.4, 1.2], [1, 3.4, -0.6], [-1, 3.4, -0.6], [1, 2.2, 3], [-1, 2.2, 3], [1, 4.5, 1.2], [-1, 4.5, 1.2], [0, 0, 4], [0, 0, -3.5]];
   for (const id of Object.keys(LOOPS)) {
     const lp = LOOPS[id], f = folk[id];
     const curve = new THREE.CatmullRomCurve3(lp.pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'catmullrom', 0.5);
@@ -584,7 +608,8 @@ export function createCowboys(C) {
       curve.getPointAt(i / n, p); px[i] = p.x; pz[i] = p.z;
       const depth = -fyAt(p.x, p.z);
       // the rider's seat: a surface rider's head and hat are out and the stallion under; one under water rides as deep as the floor allows (to 2.6 m)
-      py[i] = lp.under ? -clamp(depth - 1.5, 1.6, 2.6) : -clamp(depth - 1.45, 0.3, 1.05);
+      // (fix: a surface rider's middle never more than ~0.3 m under the waterline: small Abe's seat is not as deep as Sunny's)
+      py[i] = lp.under ? -clamp(depth - 1.5, 1.6, 2.6) : -clamp(depth - 1.45, 0.3, Math.min(1.05, midOf(f) + 0.3));
     }
     for (let k = 0; k < 3; k++) for (let i = 0; i < n; i++) py[i] = (py[(i + n - 1) % n] + py[i] * 2 + py[(i + 1) % n]) / 4;   // (no steps in the ride's height)
     const mount = new THREE.Mesh(mountGeo(lp.coat, lp.pale), mat);
@@ -592,7 +617,7 @@ export function createCowboys(C) {
     mount.scale.setScalar(MOUNT_H); mount.visible = false;
     scene.add(mount);
     let stopS = 0; { let bd = 1e9; for (let i = 0; i < n; i++) { const d = (px[i] - lp.pts[lp.stop][0]) ** 2 + (pz[i] - lp.pts[lp.stop][1]) ** 2; if (d < bd) { bd = d; stopS = (i / n) * len; } } }
-    const r = { id, f, len, n, px, pz, py, mount, real: null, s: lp.s0 * len, v: TUNE.RIDE, stopS, rest: 0, rested: false, rein: 0, talked: false, linger: 0, y0: 0, wobble: !!lp.wobble, under: !!lp.under,
+    const r = { id, f, len, n, px, pz, py, mount, real: null, s: lp.s0 * len, v: TUNE.RIDE, stopS, rest: 0, rested: false, rein: 0, talked: false, linger: 0, y0: 0, u: 0, up: false, pkx: NaN, pkz: 0, wobble: !!lp.wobble, under: !!lp.under,
       pos: new THREE.Vector3(), yaw: 0, hx: 0, hy: 0, hz: 0 };
     f.rider = r; f.on = true; riders.push(r);
   }
@@ -604,6 +629,7 @@ export function createCowboys(C) {
       near(P) {
         if (!f.on || !f.shown || (f.room && !f.room(P))) return null;
         if (f.kind === 'swim' && f.u < 0.92 && C.parts.story?.speaker !== f.id) return null;   // (a swimmer talks once up at the surface)
+        if (f.rider && !(C.parts.story?.speaker === f.id && f.rider.rein > 0.9) && Math.abs(f.pos.y + midOf(f) - waveAt(f.pos.x, f.pos.z)) > TALK_BAND) return null;   // (a rider too: TALK, and the mark, only once up)
         const dx = P.pos.x - f.at.x, dy = P.pos.y - f.at.y, dz = P.pos.z - f.at.z, d2 = dx * dx + dy * dy + dz * dz;
         return d2 < TUNE.REACH * TUNE.REACH ? Math.sqrt(d2) : null;
       },
@@ -658,14 +684,35 @@ export function createCowboys(C) {
     const fi = (r.s / r.len) * n, i0 = Math.floor(fi) % n, i1 = (i0 + 1) % n, t = fi - Math.floor(fi);
     let x = lerp(r.px[i0], r.px[i1], t), z = lerp(r.pz[i0], r.pz[i1], t), y = lerp(r.py[i0], r.py[i1], t);
     let yaw = Math.atan2(r.px[i1] - r.px[i0], r.pz[i1] - r.pz[i0]);
+    // ch3 part 7c fix: they come up as the swimmers do: while you are near the top close by, they ride at the surface
+    // (Rosa, who rides under the water, rises to it), and go back to their own height once you have gone
+    const across = Math.hypot(P.pos.x - r.pos.x, P.pos.z - r.pos.z), pu = -P.pos.y;
+    if (!r.up) r.up = across < TUNE.RISE_R && pu < TUNE.TOP_BAND;
+    else r.up = across < TUNE.SINK_R && pu < TUNE.TOP_BAND + 0.9;
+    r.u = clamp(r.u + (r.up ? 1 : -1) * TUNE.RISE * dt * (calm ? 1.6 : 1), 0, 1);
+    if (r.u > 0) y = lerp(y, Math.max(y, topSeat(f)), sstep(0, 1, r.u));   // (only ever up: further off the sand)
     // reined in alongside you while their card is open (they come to you: you are never moved), up at the surface
     r.rein = lerp(r.rein, held ? 1 : 0, damp(talking ? 3 : held ? 6 : 0.9, dt));
+    if (!talking) r.pkx = NaN;
     if (r.rein > 0.002) {
-      if (talking) {
-        const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);   // to your right, a little ahead
-        r.hx = P.pos.x + cy * -TUNE.REIN + sy * 1.2; r.hz = P.pos.z + sy * TUNE.REIN + cy * 1.2;
-        r.hy = seatTop(f, r.hx, r.hz);
+      // where: to your right, a little ahead, where the water is deep and clear (else the other side, or further out);
+      // worked out as the card opens and again only if you swim off from there (turning doesn't swing them round)
+      if (talking && !((P.pos.x - r.pkx) ** 2 + (P.pos.z - r.pkz) ** 2 < 1.5 * 1.5)) {
+        const first = Number.isNaN(r.pkx);
+        r.pkx = P.pos.x; r.pkz = P.pos.z;
+        const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
+        let ok = false;
+        for (const [sd, side, ahead] of REIN_TRY) {
+          const hx = P.pos.x - cy * side * sd + sy * ahead, hz = P.pos.z + sy * side * sd + cy * ahead;
+          if (reinOk(f, hx, hz)) { r.hx = hx; r.hz = hz; ok = true; break; }
+        }
+        for (let k = 0; !ok && k < 36; k++) {   // (else anywhere round you out to 6 m, nearest first)
+          const a = (k % 12) * 0.5236, d = 3 + Math.floor(k / 12) * 1.5, hx = P.pos.x + Math.sin(a) * d, hz = P.pos.z + Math.cos(a) * d;
+          if (reinOk(f, hx, hz)) { r.hx = hx; r.hz = hz; ok = true; }
+        }
+        if (!ok && first) { r.hx = x; r.hz = z; }   // (nowhere clear near you, as in the shallows: they stop where they are, on their loop; or stay where they reined in)
       }
+      if (talking) r.hy = seatTop(f, r.hx, r.hz);
       x = lerp(x, r.hx, r.rein); z = lerp(z, r.hz, r.rein); y = lerp(y, r.hy, r.rein);
       yaw = turnTo(yaw, Math.atan2(P.pos.x - x, P.pos.z - z), r.rein * 0.85);
     }

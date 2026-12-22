@@ -1,7 +1,7 @@
 # Chapter 3, part 7c: penguins swim
 
 Built in `/home/user/ch3-build`. The live game, the git repo and the Hewn/PNW folders were not touched.
-Originals of every file changed are in `ch3c/part7c/before/`.
+Originals of every file changed are in `ch3c/part7c/before/`; `src/` holds the pieces cowboys.js was assembled from.
 
 ## What was built
 
@@ -26,7 +26,7 @@ to hover):
   down to the ring, Jinx's 'grumble' hangs back nose-up and sways, then 'hard' strokes fast and nods hard.
 - A swimmer comes up (`u` 0 -> 1 at 0.9/s, nose up, then upright treading at their spot) when you are at the top
   within 8 m of their spot, or when you swim right up to them (3.5 m) at any depth, or while their card is open. They
-  go back down (nose down, back to their loop) when you are 12 m off or 3 m deep. Mending-day workers come up only
+  go back down (nose down, back to their loop) once you are 12 m off or 2.5 m deep, and 5.5 m from where they swim. Mending-day workers come up only
   for someone at the top, so they don't keep popping up while you plant coral beside them.
 - TALK (and the speech mark) reaches a swimmer only once they are up (`u >= 0.92`), from their spot at the surface,
   so everyone you can talk to is at the surface. From the Wet Barn's floor Dusty is still talked to: he comes up to
@@ -92,7 +92,22 @@ swimming, `-b` the next stroke), `g-wave` (Hattie waving), `m-*` (mending day), 
 
 ## Regressions (GAME_ROOT=/home/user/ch3-build)
 
-RESULTS_PLACEHOLDER
+All pass (logs in `logs/ra`, `logs/w5`, `logs/perf`, `logs/perf2`):
+- `t4.js --mobile` (done, 0 errors), `vfy/title.js`, `vfy/unlock.js`, `ch2/resume.js`, `ch2merge/replay/replay.js` 69/0,
+  `STRICT=1 ch2/full.js --mobile` (failed once on chapter 2's opening card, "lacks crowned", nothing of ch3; ALL PASS on
+  the rerun).
+- `ch3b/part3`: opening 27/0, relics 61/0, replay3 41/0, hat 33/0, titlefit 19/0; `p2/` unlock, swim, bytes, edge, spike.
+- `ch3c/part4/talk.js` 34/0 desktop and --mobile, copy, smoke, `verify3/copy3`; `part5/careful.js` 31/0;
+  `part6/verify3/e2e.js` 9/0, care-test 16/0, flow 14/0; `part7/mend.js` 16/0 (also --mobile), `replay.js` 18/0 (also
+  --mobile), idle 9/0, calm7 4/0, `fix1/ring` 4/0.
+- Old tests that assumed standing folk fail as written (steps, air, fit, quiet, bytes, verify3/real, part7 arc: Dusty
+  no longer answers the instant you are teleported to the barn floor). Their copies in `old/` pass: steps 23/0, air 9/0,
+  fit 45/0, quiet 6/0, bytes 13/0, real 27/0, arc 10/0. The originals were not edited.
+- Perf, alone: Waterville's busiest view (`part7/perf7.js`, mending day with all ten folk) 307,105 tris / 135 calls
+  (was 293,093 / 131: the same triangles per person, the folk sit elsewhere now); free swim 237,148 / 121;
+  `part3b/perf-waterville` 246,955 / 125. Shader programs 114 -> 114 through mending day (was 100: the morph variants,
+  all compiled at the title's warm-up, none after). `vfy/perf-reef` 534,384 tris / 217 calls, `vfy/perf-rime` 457,040 /
+  170 (no folk there; as before within noise).
 
 ## Known gaps
 

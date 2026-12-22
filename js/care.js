@@ -266,9 +266,13 @@ export function createCare(C) {
   // the stall camera (js/ch3cam.js): asked for each frame while you are at the job point with your stallion in its stall
   // (a moment longer as a job finishes); the director eases in and back out to main.js's chase camera
   function stallCam(dt, P, r, h) {
-    const there = atStall(r) && !r.mounted && !C.parts.story?.open && P.pos.distanceTo(JP) < TUNE.REACH + (camOn ? TUNE.CAM_OFF : 0);
-    if (there) { camOn = true; camHold = TUNE.CAM_HOLD; }
-    else if (camOn && (camHold -= dt) <= 0) camOn = false;
+    // ch3 part 7c fix: while a card is open the camera stays as it is (talking never moves it): the stall view, if it
+    // was on, holds till the card is shut; if it was off, it doesn't come on
+    if (!C.parts.story?.open) {
+      const there = atStall(r) && !r.mounted && P.pos.distanceTo(JP) < TUNE.REACH + (camOn ? TUNE.CAM_OFF : 0);
+      if (there) { camOn = true; camHold = TUNE.CAM_HOLD; }
+      else if (camOn && (camHold -= dt) <= 0) camOn = false;
+    }
     if (!camOn || !h) return;
     // its head and flank, a little toward you (the food flies there, the brush is there)
     camAt.set(sx0 + TUNE.CAM_X, TUNE.CAM_Y, sz + TUNE.CAM_Z);

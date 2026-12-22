@@ -51,6 +51,12 @@ w3='$WF/wf_82b2a8b4-19c.json'
 if os.path.exists(w3): json.dump(json.load(open(w3))['args'],open('$D/workflows/ch3-build-wave3.args.json','w'),indent=1)
 "
 cp "$S"/backup-ch3.sh "$D"/backup-ch3.sh
+# the release labs (copies of the build): what each changed, as a patch against their frozen base
+mkdir -p "$D"/labs/release
+for l in slim sea; do
+  if [ -d "$S/ch3c/release/$l/build" ]; then (cd "$S/ch3c/release" && diff -ruN base "$l/build" > "$D/labs/release/$l.patch" || true); fi
+done
+for f in "$WF"/scripts/ch3-release-*.js; do [ -f "$f" ] && cp "$f" "$D"/workflows/; done
 [ -f "$S"/STATUS.md ] && cp "$S"/STATUS.md "$D"/STATUS.md
 
 # 3. privacy and secrets scan: refuse to push if anything turns up
@@ -64,6 +70,6 @@ git add -A
 if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
 git -c user.name="$(git -C "$REPO" config user.name)" -c user.email="$(git -C "$REPO" config user.email)" commit -q -m "wip: chapter 3 build snapshot ($(date -u +%Y-%m-%d\ %H:%M) UTC)
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
 for i in 1 2 3 4; do git -c push.negotiate=true push -q -u origin $BR && break || sleep $((i*4)); done
 git log --oneline -1
