@@ -297,3 +297,6 @@ docs/CHAPTER3.md section 2 now opens Ma Hattie's first hello with: "Tom Finley s
 
 ## Addendum 8 (orchestrator, 22:40 UTC)
 The `tide` coat's label is now 'Ocean blue' (js/stallions.js COAT_LABEL), so cards no longer read "your tide blue tide stallion". Keep labels free of the word "tide".
+
+## Addendum 9 (orchestrator, 00:40 UTC Dec 22)
+Part 7 passed. Leftover for wave 3 (part 10 polish or earlier): on mending day nothing guides a player from the Wet Barn to corral #3 (glows hidden beyond TUNE.SEE 95 m; the door is 112.8 m away; glow columns stop under the surface). Give the snorkel player a visible pointer (e.g. a surface marker/ripple or the usual waypoint) without new spoken lines.

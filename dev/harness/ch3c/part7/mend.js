@@ -125,14 +125,14 @@ module.exports = async (page, h) => {
     const d = window.__dive, P = d.P, B = window.__b, c = window.__ch3, p = c.parts, m = p.mend, M = m.meshes;
     p.story.hide();
     for (let i = 0; i < 30; i++) B.tick();
-    const o = { glow: M.glow.visible, loose: M.loose.visible, set: M.set.visible, rope: M.ropeWhole.visible, frayed: M.ropeFrayed.visible, strand: M.strand.visible };
+    const o = { ring: m.state().ring, glow: M.glow.visible, loose: M.loose.visible, set: M.set.visible, rope: M.ropeWhole.visible, frayed: M.ropeFrayed.visible, strand: M.strand.visible };
     for (let i = 0; i < 60; i++) { P.pos.set(-60, -0.6, -60); P.vel.set(0, 0, 0); B.tick(); }
     o.where = m.state().where; o.hattie = p.cowboys.where('hattie'); o.sunnyParked = p.cowboys.parked('sunny');
     o.goal = p.story.goalText();
     return o;
   });
   console.log(JSON.stringify(after));
-  L.check('after: the corral whole (all five set), no glow, no loose piece, the rope tied', after.set && !after.glow && !after.loose && after.rope && !after.frayed && !after.strand, JSON.stringify(after));
+  L.check('after: the corral whole (the ring as part 2 drew it, no set piece), no glow, no loose piece, the rope tied', after.ring === 5 && !after.set && !after.glow && !after.loose && after.rope && !after.frayed && !after.strand, JSON.stringify(after));
   L.check('the folk go back home once out of sight; Sunny rides on', Object.values(after.where).every((w) => w === 'home') && !after.sunnyParked, JSON.stringify(after.where));
   L.summary(h);
 };

@@ -4,7 +4,7 @@ const vis = (page) => page.evaluate(() => {
   const m = window.__ch3.parts.mend, M = m.meshes, e = new window.__dive.P.pos.constructor(), mat = new (window.__dive.camera.matrix.constructor)();
   const shown = (mesh, i) => { mesh.getMatrixAt(i, mat); e.setFromMatrixScale(mat); return e.x > 0.01; };
   const st = m.state();
-  return { set: [0, 1, 2, 3, 4].filter((i) => shown(M.set, i)).length, loose: [0, 1, 2, 3, 4].filter((i) => shown(M.loose, i)).length, sand: m.pieces.filter((p) => p.where === 'sand').length, glow: M.glow.visible, glowN: [0, 1, 2, 3, 4].filter((i) => shown(M.glow, i)).length, rope: M.ropeWhole.visible, frayed: M.ropeFrayed.visible, strand: M.strand.visible, on: st.on, mended: st.mended, filled: st.filled, held: st.held, holdStrand: st.holdStrand, step: window.__ch3.ch3.s.step, open: window.__ch3.parts.story.open, title: document.getElementById('story-title').textContent };
+  return { ring: st.ring, set: [0, 1, 2, 3, 4].filter((i) => shown(M.set, i)).length, loose: [0, 1, 2, 3, 4].filter((i) => shown(M.loose, i)).length, sand: m.pieces.filter((p) => p.where === 'sand').length, glow: M.glow.visible, glowN: [0, 1, 2, 3, 4].filter((i) => shown(M.glow, i)).length, rope: M.ropeWhole.visible, frayed: M.ropeFrayed.visible, strand: M.strand.visible, on: st.on, mended: st.mended, filled: st.filled, held: st.held, holdStrand: st.holdStrand, step: window.__ch3.ch3.s.step, open: window.__ch3.parts.story.open, title: document.getElementById('story-title').textContent };
 });
 const toCorral = (page) => page.evaluate(() => { const c = window.__ch3, P = window.__dive.P, B = window.__b, cr = c.C.L.corrals.find((k) => k.id === 3); for (let k = 0; k < 20; k++) { P.pos.set(cr.x - 12, -0.6, cr.z); P.vel.set(0, 0, 0); B.tick(); } });
 async function load(page, h, save) { await L.gotoWV(page, h, save); await L.dive(page, 'snorkel'); await L.setup(page); await toCorral(page); }
@@ -28,7 +28,7 @@ module.exports = async (page, h) => {
   const sB = L.seed7({ mended: 3, talked: [...L.TALKED7, 'rope'] });
   await load(page, h, sB);
   v = await vis(page);
-  check('B rope tied + 3: rope whole, no strand, 3 set, 2 on the sand, 2 glows', v.on && v.rope && !v.frayed && !v.strand && v.set === 3 && v.sand === 2 && v.glowN === 2, JSON.stringify(v));
+  check('B rope tied + 3: rope whole, no strand, 3 set, 2 on the sand, 2 glows', v.on && v.rope && !v.frayed && !v.strand && v.set === 3 && v.ring === 3 && v.sand === 2 && v.glowN === 2, JSON.stringify(v));
   const goal = await page.evaluate(() => window.__ch3.parts.story.goalHtml());
   check("B '?' shows the tally and only the pieces left to do (no rope line)", /ch3-tally/.test(goal) && !/kelp by Saddle Key/.test(goal), goal.replace(/<svg[\s\S]*?<\/svg>/g, '[svg]'));
   await page.evaluate(() => { const m = window.__ch3.parts.mend; m.pickNow(); m.plantNow(); window.__ch3.parts.story.hide(); m.pickNow(); m.plantNow(); for (let i = 0; i < 90; i++) window.__b.tick(); });
@@ -46,7 +46,7 @@ module.exports = async (page, h) => {
     await load(page, h, s);
     v = await vis(page);
     const exp = tag === '9' ? 5 : tag === '2.6' ? 3 : 0;
-    check(`D mended ${tag} loads as ${exp}`, v.mended === exp && v.set === exp && v.sand === 5 - exp, JSON.stringify(v));
+    check(`D mended ${tag} loads as ${exp}`, v.mended === exp && v.set === exp && v.ring === exp && v.sand === 5 - exp, JSON.stringify(v));
   }
   // E: a ch3 from before part 7 (no mended key) at 'mend'
   const sE = L.seed7(); delete sE.ch3.mended;
@@ -57,7 +57,7 @@ module.exports = async (page, h) => {
   for (const step of ['care', 'derby', 'done', 'grapes']) {
     await load(page, h, L.seed7({ mended: step === 'derby' || step === 'done' ? 5 : 0 }, step));
     v = await vis(page);
-    check(`F step ${step}: the corral whole, nothing loose, no glow, rope tied`, !v.on && v.set === 5 && v.loose === 0 && !v.glow && v.rope && !v.frayed && !v.strand, JSON.stringify(v));
+    check(`F step ${step}: the corral whole, nothing loose, no glow, rope tied`, !v.on && v.ring === 5 && v.set === 0 && v.loose === 0 && !v.glow && v.rope && !v.frayed && !v.strand, JSON.stringify(v));
   }
   // G: bytes: a mending day dive keeps the chapter 1/2 parts of the save byte-identical
   const sG = L.seed7();

@@ -542,6 +542,7 @@ export function createWatervilleWorld(scene) {
   }
   // the coral corrals: rings of branching coral, a gap for the kelp-rope gate; and coral gardens on the ranch reef,
   // round Saddle Key and along the reef crest in the south-west, in pink, orange and lilac
+  const gapCorals = {};   // ch3 part 7: corral id -> per gap, the ring's corals there (reef.hideable handles)
   {
     const r = mulberry32(5602);
     for (const cr of WV.corrals) {
@@ -550,12 +551,14 @@ export function createWatervilleWorld(scene) {
       for (let i = 0; i < N; i++) {
         const a = (i / N) * 6.283;
         if (Math.abs(Math.atan2(Math.sin(a - gate), Math.cos(a - gate))) < 0.28) continue;
-        // ch3 part 7: corral #3's gaps (js/mend.js sets their pieces back): drawn at no size, so every random number is
-        // drawn as before and the rest of the map is exactly as it was
-        const gap = !!cr.gaps && cr.gaps.some((g) => Math.abs(i - g) <= 1) ? 1e-4 : 1;
+        // ch3 part 7: corral #3's gaps: the ring's corals there are drawn as always, and js/mend.js takes them away only
+        // on mending day (reef.hide), giving each gap's back as its piece is set
+        const gap = cr.gaps ? cr.gaps.findIndex((g) => Math.abs(i - g) <= 1) : -1;
         for (let k = 0; k < 2; k++) {
           const q = cr.r + (r() - 0.5) * 0.9, x = cr.x + Math.cos(a + (r() - 0.5) * 0.06) * q, z = cr.z + Math.sin(a) * q, d = floorDepth(x, z);
-          reef.coral(k ? 'staghorn' : pick(r, ['staghorn', 'staghorn', 'pillar', 'tubes']), x, -d, z, r, (1.25 + r() * 0.4) * gap);
+          const name = k ? 'staghorn' : pick(r, ['staghorn', 'staghorn', 'pillar', 'tubes']);
+          reef.coral(name, x, -d, z, r, 1.25 + r() * 0.4);
+          if (gap >= 0) (gapCorals[cr.id] ||= cr.gaps.map(() => []))[gap].push(reef.hideable(name, reef.T[name].n - 1));
         }
       }
       habitats.push({ kind: 'reef', x: cr.x, y: -floorDepth(cr.x, cr.z) + 2, z: cr.z, r: cr.r + 2 });
@@ -741,6 +744,8 @@ export function createWatervilleWorld(scene) {
       pocket: { x: barnC.x, y: BARN.water, z: barnC.z, r: 4.5 }, stall: { x: BARN.x1 - 1.8, y: -BARN.floor + 0.9, z: barnC.z } },
     saddleKey: { x: K.x, z: K.z, r: 8, porch: { x: K.x - 2, y: 1.2, z: K.z - 5 }, tank: { x: K.x - 3.5, y: 1.2, z: K.z - 5.5 } },
     corrals: WV.corrals.map((cr) => ({ id: cr.id, x: cr.x, z: cr.z, r: cr.r, y: fyAt(cr.x, cr.z), ...(cr.gaps ? { gaps: cr.gaps.map((i) => { const N = Math.round(cr.r * 6.2), a = (i / N) * 6.283; return { a, x: cr.x + Math.cos(a) * cr.r, z: cr.z + Math.sin(a) * cr.r, y: fyAt(cr.x + Math.cos(a) * cr.r, cr.z + Math.sin(a) * cr.r) }; }) } : {}) })),   // ch3 part 7: (+ gaps)
+    // ch3 part 7: corral #3's gaps open (the swell) or whole: showGap(id, gap, true|false), on an event, never per frame
+    showGap(id, g, whole) { for (const h of gapCorals[id]?.[g] || []) reef.hide(h, !whole); },
     weeds: WV.weeds.map((w) => ({ id: w.id, x: w.x, z: w.z, w: w.w, h: w.h, yaw: w.yaw, floor: fyAt(w.x, w.z) })),
     flats: WV.flats.map((f) => ({ id: f.id, x: f.x, z: f.z, r: f.r, y: fyAt(f.x, f.z) })),
     snailSpots,

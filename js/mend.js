@@ -160,7 +160,8 @@ export function createMend(C) {
   loose.frustumCulled = false; loose.name = 'ch3-mend-pieces';
   for (let i = 0; i < loose.count; i++) { loose.setMatrixAt(i, m4.makeScale(0, 0, 0)); loose.setColorAt(i, col.set(COLS[i % 5])); }
   loose.visible = false; scene.add(loose);
-  // the set ones, standing in the ring's gaps (a size up: grown back)
+  // the set ones, standing in the ring's gaps on mending day (a size up: grown back), among the ring's own corals there
+  // again (js/waterville.js L.showGap: the ring is whole whenever it isn't mending day)
   const set = new THREE.InstancedMesh(pieceGeo, pieceMat, 5);
   set.frustumCulled = false; set.name = 'ch3-mend-set';
   for (let i = 0; i < 5; i++) { set.setMatrixAt(i, m4.makeScale(0, 0, 0)); set.setColorAt(i, col.set(COLS[i])); }
@@ -397,18 +398,30 @@ export function createMend(C) {
 
   // ---------- each frame ----------
   function setPose(i) { eu.set(0, GAPS[i].a * 3.1, 0); qq.setFromEuler(eu); return m4.compose(v1.set(GAPS[i].x, GAPS[i].y - 0.05, GAPS[i].z), qq, sc.set(1.55, 1.7, 1.55)); }
-  for (let i = 0; i < 5; i++) set.setMatrixAt(i, setPose(i));   // (whole, until a dive says otherwise: the title's view too)
+  // the ring's corals in each gap: there (whole) unless it is mending day and the gap isn't mended yet; changed only
+  // when that flips (the title's view and every other step: the corral as part 2 drew it)
+  const whole = [true, true, true, true, true];
+  function ringGaps() {
+    for (let i = 0; i < 5; i++) {
+      const want = !on || filled[i];
+      if (want !== whole[i]) { whole[i] = want; L.showGap?.(3, i, want); }
+    }
+  }
+  const setShown = [false, false, false, false, false];
   function draw(dt, camera, calm) {
     const cp = camera ? camera.position : C.P.pos;
     const near = Math.hypot(cp.x - cr.x, cp.z - cr.z) < TUNE.SEE;
-    // the set pieces: all five whenever it isn't mending day (the corral is whole), else the ones set so far
+    ringGaps();
+    // the set pieces: on mending day, the ones set so far (any other day the ring's own corals stand there)
+    let dirty = false;
     for (let i = 0; i < 5; i++) {
-      const showSet = !on || filled[i];
-      if (showSet) set.setMatrixAt(i, setPose(i));
-      else set.setMatrixAt(i, m4.makeScale(0, 0, 0));
+      const showSet = on && filled[i];
+      if (showSet === setShown[i]) continue;
+      setShown[i] = showSet; dirty = true;
+      set.setMatrixAt(i, showSet ? setPose(i) : m4.makeScale(0, 0, 0));
     }
-    set.instanceMatrix.needsUpdate = true;
-    set.visible = near;
+    if (dirty) set.instanceMatrix.needsUpdate = true;
+    set.visible = near && on;
     // the loose pieces: on the sand, or carried in front of you
     for (let i = 0; i < 5; i++) {
       const p = PIECES[i];
@@ -465,7 +478,7 @@ export function createMend(C) {
       if (on) { enter(); plan('mend', true); checkDone(); }
       paintPip(false);
     },
-    end() { active = false; pip.classList.add('hidden'); },
+    end() { active = false; pip.classList.add('hidden'); on = false; ringGaps(); },
     update(dt, P, t, camera) {
       if (!active) return;
       now = t; time += dt;
@@ -524,7 +537,7 @@ export function createMend(C) {
       if (!r) h += `<span class="ch3-p">${esc(holdStrand ? 'Hand it to Sunny.' : 'One gate needs new rope; fetch a strand from the kelp by Saddle Key and hand it to Sunny.')}</span>`;
       return h;
     },
-    state: () => ({ on, held, holdStrand, filled: filled.slice(), mended: ch3.s.mended, rope: roped(), supperT, where: { ...where }, abe: abe.drops }),
+    state: () => ({ on, ring: whole.filter(Boolean).length, held, holdStrand, filled: filled.slice(), mended: ch3.s.mended, rope: roped(), supperT, where: { ...where }, abe: abe.drops }),
     // (for tests) where things are, and the jobs done at once
     pieces: PIECES, gaps: GAPS, kelpAt: KELP, strandAt: STRAND, gate: GATE,
     meshes: { loose, set, glow, kelp, strand, ropeWhole, ropeFrayed },

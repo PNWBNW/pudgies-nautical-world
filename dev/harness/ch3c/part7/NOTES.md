@@ -13,6 +13,7 @@ The doc's "Mending day" section: a big swell has knocked loose the posts of corr
 - Each gap has a soft gold glowing spot, a ring with a fading column. It brightens while you carry something.
 - At a spot, BUBBLE reads **PLANT**. A tap, or E, sets the piece in place: a tock, a chime, a puff of sand.
 - `ch3.mended` counts 1 to 5 and is saved at once.
+- The ring itself: on mending day the ring's own corals in each gap (30 in all, three ring steps a gap) are gone; when a piece is set there, that gap's corals come back and the set piece stands among them. On every other step the ring is exactly as part 2 drew it, with no set piece (see Fix 1).
 - The first time, Hollis's tip toast shows: "A broken piece set back in place will grow again."
 
 **Kelp rope.**
@@ -43,7 +44,7 @@ Every line is taken word for word from CHAPTER3.md, so the part-4 copy tests pas
 
 **No way to fail.** There is no timer, no loss and no fail card. A carried piece is never lost. The air stays easy: the bot's lowest air was 27 s of 30, and spots are planted from about 2.4 m above. Riding or swimming both work.
 
-**On Replay.** After `replayChapter(3)`, the corral stands whole until the story reaches `mend` again. Then it breaks again from zero.
+**On Replay.** After `replayChapter(3)`, the corral stands whole (part 2's ring) until the story reaches `mend` again. Then it breaks again from zero.
 
 **Reduced motion.** With prefers-reduced-motion, the glows don't breathe, the kelp and the strand don't sway, the carried piece doesn't wobble, and the folk's work bob stops.
 
@@ -64,9 +65,10 @@ Originals are in `ch3c/part7/before/`.
 - **`cowboys.js`** (about 30 lines, marked `// ch3 part 7:`):
   - `park(id, spot|null)` and `parked(id)`: a rider holds a spot and turns to face you while talking. Unparking picks the loop up at its nearest point.
   - Two new idle kinds, `'hard'` and `'grumble'`.
-- **`waterville.js`** (part 2's file; please review, about 9 lines):
-  - Corral #3 gains `gaps: [3, 11, 19, 26, 39]`. The coral pieces at those ring positions (and either side) are drawn at size 1e-4, so the random numbers are drawn in the same order and the rest of the map is unchanged. `p2/bytes.js` passes.
-  - The corral landmark gains `gaps: [{a, x, z, y}]`.
+- **`waterville.js`** (part 2's file; please review, about 12 lines):
+  - Corral #3 gains `gaps: [3, 11, 19, 26, 39]`. The ring's corals are drawn exactly as before (same random stream, same sizes); the ones at those ring steps and either side are registered with `reef.hideable` (Fix 1).
+  - The corral landmark gains `gaps: [{a, x, z, y}]`; the landmarks gain `showGap(id, gap, whole)`.
+- **`reef.js`** (shared with chapters 1 and 2; about 22 lines, marked `// ch3:`, Fix 1): `hideable(name, index)` before `build()`, and `hide(h, on)`. Hidden, the near copy's matrix is shrunk to nothing and the far copy's vertices fold onto its root; shown, both are restored. Nothing else calls it, so the reef and the Rime Coast are unchanged (`rime/base` fingerprint byte-identical).
 
 ## How to test
 
@@ -115,3 +117,27 @@ Known failures and flakes:
 - **No corral #3 herd.** The doc has none; the corral is empty while it is mended.
 - **The carried piece is backlit** from the default camera. It reads as a branching coral in the right flipper (`shots/m3`), but it is darker than on the sand.
 - **The folk move only out of sight.** If you stare at someone's home spot when the step changes, they stay there until you look away. At the start everyone moves at once, and that happens under the saddle card.
+
+## Fix 1 (verify1: corral #3 never looked whole outside mending day)
+
+**The failure was real.** `waterville.js` drew the 30 ring corals round the five gaps at scale 1e-4 for good, and outside mending day `mend.js` stood one thin set piece in each gap, so from arrival on (and at `derby`, `done`, after Replay) the ring had five wide holes with a twig in each. Reproduced with `verify1/whole.js` (`h1..h3-build.png` against `-base`).
+
+**Root cause and fix.** The gaps were baked into part 2's map instead of being story state. Now:
+- `waterville.js` draws the ring as part 2 did (no 1e-4) and registers the 30 gap corals as hideable, per gap.
+- `reef.js` gains `hideable` / `hide` (near pool matrix and the far baked copy, so the gaps also show from past 24 m on mending day and close again after).
+- `mend.js`: a gap's ring corals are hidden only while `step === 'mend'` and that gap isn't filled (`ringGaps()`, called from `draw` but it touches the reef only when a gap flips). The set pieces show only on mending day, in filled gaps; `set.visible = near && on`. `end()` gives every gap back. `state().ring` = gaps whole (0..5).
+- Result: `verify1/whole.js` with `OUT=fix`: `h2-fix` matches `h2-base` except moving fish and caustics; `h1` differs in 131 pixels (fish), `h3` only in the animated surface (`fix1/shots/h*-cmp-fix.png`, top base, bottom fix).
+
+**New test** `fix1/ring.js` (4/0 desktop and --mobile): on mending day the 30 gap corals are hidden in the reef's own data, ring 0; two set gives ring 2 (18 still hidden); at `derby` all back, ring 5, no set piece drawn. Shots `fix1/shots/r0, r2, r5` (near) and `fa, fb` (35 m: the far copies open on mending day, whole after).
+
+**Tests changed** (the old "whole" meant five set pieces drawn; whole now means the ring's corals are all there and no set piece is drawn: `v.ring === 5 && v.set === 0`). Originals in `fix1/orig/`:
+- `replay.js` (title, before the dive, after: whole; mending day: `ring 0` too), `mend.js` (after: `ring 5`, set hidden).
+- The verifier's `verify1/replay.js` (`R title`, `arrive`, mending day `ring 0`) and `verify1/resume.js` (`F` steps whole; `D` and `B` also check `ring` equals the set count).
+
+**Reruns after Fix 1** (GAME_ROOT=/home/user/ch3-build, logs `logs/reg/fix1_*`):
+- part7: `verify1/whole` (shots), `fix1/ring` (4/0 both), `verify1/replay` 15/0, `verify1/resume` 22/0, `verify1/oldsave` 7/0, `verify1/failproof` 11/0, `verify1/real` 13/0 (both), `verify1/calm` 7/0, `replay` 18/0, `mend` 16/0 (both), `calm7` 4/0, `arc` 10/0, `idle` 9/0.
+- `t4 --mobile` (errors 0), `vfy/title`, `vfy/unlock`, `ch2/resume`, `ch2merge/replay` (69/0): pass.
+- `STRICT=1 ch2/full --mobile`: failed once under PAR=3 ("opening card lacks crowned", a paging-timing flake), passed alone (`fix1b_`).
+- ch3b part3: `opening`, `relics`, `replay3`, `hat`, `titlefit` (desktop and --mobile), `p2/{unlock, swim, swim --mobile, bytes, edge, spike}`; ch3b part2 `unlock`, `edge` (both): pass. (Part 2's own `swim`, `bytes`, `spike` fail as they have since part 3: they meet the opening cutscene; part 3's `p2/` copies are the ones to run, and pass.)
+- `stills-perf --mobile`: pass. `rime/base` with `OUT=fix1/fp-reef.json`: byte-identical to `bfix/fp-reef-deep-dive.json`.
+- Perf, alone: `vfy/perf-reef` worst 544,734 tris / 221 calls; `vfy/perf-rime` 447,182 / 171; `perf7` worst 293,093 / 131 (mend, 0 set), free swim 238,708 / 121, programs 100 -> 100.

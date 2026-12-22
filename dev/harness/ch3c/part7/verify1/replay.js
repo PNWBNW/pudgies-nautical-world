@@ -8,7 +8,7 @@ const vis = (page) => page.evaluate(() => {
   const m = window.__ch3.parts.mend, M = m.meshes, e = new window.__dive.P.pos.constructor(), mat = new (window.__dive.camera.matrix.constructor)();
   const shown = (mesh, i) => { mesh.getMatrixAt(i, mat); e.setFromMatrixScale(mat); return e.x > 0.01; };
   const st = m.state();
-  return { set: [0, 1, 2, 3, 4].filter((i) => shown(M.set, i)).length, sand: m.pieces.filter((p) => p.where === 'sand').length, glow: M.glow.visible, rope: M.ropeWhole.visible, frayed: M.ropeFrayed.visible, strand: M.strand.visible, on: st.on, mended: st.mended, step: window.__ch3.ch3.s.step, where: st.where };
+  return { ring: st.ring, set: [0, 1, 2, 3, 4].filter((i) => shown(M.set, i)).length, sand: m.pieces.filter((p) => p.where === 'sand').length, glow: M.glow.visible, rope: M.ropeWhole.visible, frayed: M.ropeFrayed.visible, strand: M.strand.visible, on: st.on, mended: st.mended, step: window.__ch3.ch3.s.step, where: st.where };
 });
 module.exports = async (page, h) => {
   const { check } = L;
@@ -26,7 +26,7 @@ module.exports = async (page, h) => {
     const keep = ['ch2', 'story', 'completed', 'shellIds', 'rimeShellIds'];
     check(`R${round} replay keeps ch2, story, completed, shells; ch3 and ranch gone`, keep.every((k) => JSON.stringify(s[k]) === JSON.stringify(before[k])) && !s.ch3 && !s.ranch, keep.filter((k) => JSON.stringify(s[k]) !== JSON.stringify(before[k])).join());
     let v = await vis(page);
-    check(`R${round} title: corral whole`, v.set === 5 && v.rope && !v.on, JSON.stringify(v));
+    check(`R${round} title: corral whole`, v.ring === 5 && v.set === 0 && v.rope && !v.on, JSON.stringify(v));
     await page.click('#start');
     await L.waitStills(page);
     await page.keyboard.press('Escape');
@@ -35,7 +35,7 @@ module.exports = async (page, h) => {
     await page.evaluate(() => window.__dive.setOutfit('snorkel'));
     await L.setup(page);
     v = await vis(page);
-    check(`R${round} after the opening, at arrive: corral whole, mend asleep`, v.step === 'arrive' && v.set === 5 && !v.on && v.mended === 0, JSON.stringify(v));
+    check(`R${round} after the opening, at arrive: corral whole, mend asleep`, v.step === 'arrive' && v.ring === 5 && v.set === 0 && !v.on && v.mended === 0, JSON.stringify(v));
     // bring the story to 'care' (earlier parts are proven elsewhere), then the evening's last job at the stall
     const a = await page.evaluate(() => {
       const c = window.__ch3, p = c.parts, P = window.__dive.P, B = window.__b;
@@ -60,7 +60,7 @@ module.exports = async (page, h) => {
     // swim to the corral (away from everyone's sight lines) and look
     await page.evaluate(() => { const B = window.__b, V = B.V, wb = window.__ch3.C.L.wetBarn; B.swim(new V(wb.door.x + 3, -3.6, wb.door.z), 1, 1, 20, 0.45); B.swim(new V(wb.door.x - 2, -3.6, wb.door.z), 1, 1, 20, 0.45); B.swim(new V(wb.door.x - 3, -0.5, wb.door.z - 2), 1, 0.8, 10, 0.45); for (const [x, z] of [[-34, -80], [18, -86]]) B.swim(new V(x, -0.55, z), 1, 2.5, 60, 0.35); });
     v = await vis(page);
-    check(`R${round} mending day from zero: 0 set, 5 on the sand, glows, rope frayed, strand back, the ranch out`, v.on && v.set === 0 && v.sand === 5 && v.glow && v.frayed && !v.rope && v.strand && v.mended === 0 && Object.values(v.where).every((w) => w === 'mend'), JSON.stringify(v));
+    check(`R${round} mending day from zero: 0 set, 5 on the sand, glows, rope frayed, strand back, the ranch out`, v.on && v.ring === 0 && v.set === 0 && v.sand === 5 && v.glow && v.frayed && !v.rope && v.strand && v.mended === 0 && Object.values(v.where).every((w) => w === 'mend'), JSON.stringify(v));
     if (round === 1) await page.screenshot({ path: __dirname + '/shots/replay-mend.png' });
     // one piece by swimming + E, the rest through the doors
     await page.evaluate(() => { const B = window.__b, V = B.V, m = window.__ch3.parts.mend, q = m.pieces[1], g = m.gaps[1]; B.swim(new V(q.x, -0.55, q.z), 1, 1.5, 30, 0.35); B.swim(q.at, 0.8, 0.6, 12, 0.45); B.wait(0.1); B.swim(new V(g.x, g.y + 2.4, g.z), 0.8, 0.9, 12, 0.45); B.wait(0.2); });
