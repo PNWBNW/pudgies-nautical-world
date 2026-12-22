@@ -169,3 +169,15 @@ Tests and logs for this round: `fix1/` (`fix1/run.sh` = the batch runner, logs i
 waterline check. That check had also flagged Rosa "talkable" while she was the speaker and rising, because the scan
 opens riders' cards with a direct `talkTo` while she is deep. In the game, `talkTo` is reached only through a valid
 row. The speaker exception now waits for the rein-in.
+
+Regressions after the fix (logs in `fix1/logs/{a..d,scan*,reg1,reg2,reg3,perf,perf2}`):
+- All pass: `t4.js --mobile` (done, 0 errors), `vfy/title.js`, `vfy/unlock.js`, `STRICT=1 ch2/full.js --mobile`,
+  `ch2/resume.js`, `ch2merge/replay/replay.js` (69/0).
+- `ch3b/part3`: opening 27/0, relics 61/0, replay3 41/0, hat 33/0 and titlefit 19/0, plus `p2/` unlock, swim, bytes,
+  edge and spike.
+- Earlier parts: `part4/talk.js` 34/0 (desktop and mobile), `part5/careful.js` 31/0, `part6/verify3/e2e.js` 9/0,
+  care-test 16/0, flow 14/0; `part7/mend.js` 16/0 (desktop and mobile), `part7/replay.js` 18/0 (desktop and mobile).
+- 7c's own: `water.js` passes every step (arrive..mend 9/0 each in one run, which hit the batch's 25-minute cap
+  after mend; derby and done 10/0 rerun on their own). `calm.js` 7/0.
+- Perf, run alone. `part7/perf7.js`: 304,643 tris / 135 calls at the busiest view, free swim 227,466 / 119, shader
+  programs 114 -> 114. `vfy/perf-reef` worst 549,562 / 199. `vfy/perf-rime` worst 454,336 / 172.

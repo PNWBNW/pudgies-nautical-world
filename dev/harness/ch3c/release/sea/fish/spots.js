@@ -32,5 +32,5 @@ module.exports = async (page, h) => {
   const all = rows.flatMap(([, r]) => r), avg = (k) => (all.reduce((n, q) => n + q[k], 0) / all.length).toFixed(1);
   console.log('AVERAGE most at once', avg('most'), 'catchable at once', avg('big'), 'catchable met', avg('met'), 'kinds', avg('kinds'), '; goes with 3 in view inside 5 s:', all.filter((q) => q.first !== null).length, 'of', all.length);
   if (L.SEA) L.check('three fish in view within 5 s, every spot, every go', all.every((q) => q.first !== null), '');
-  L.summary && L.summary();
+  L.summary(h);
 };

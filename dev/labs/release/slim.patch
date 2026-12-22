@@ -1,6 +1,39 @@
+diff -ruN base/js/cowboys.js slim/build/js/cowboys.js
+--- base/js/cowboys.js	2026-12-22 12:15:32.181127318 +0000
++++ slim/build/js/cowboys.js	2026-12-22 12:48:07.922462015 +0000
+@@ -241,7 +241,11 @@
+ // a person's own copy of the penguin's skin material: their colour, the same shader (one program for all of them)
+ function skinFor(tpl, color) {
+   const m = tpl.clone();
+-  m.onBeforeCompile = tpl.onBeforeCompile; m.customProgramCacheKey = tpl.customProgramCacheKey; m.userData = {};
++  // (where the face is painted, their own copy: a swimmer's face slides from the crown to the front as they come up to
++  // tread, so setPose sets it again; the same shader and program)
++  const own = {}; for (const k in tpl.userData.pgU) own[k] = { value: tpl.userData.pgU[k].value.clone() };
++  m.onBeforeCompile = (sh, r) => { tpl.onBeforeCompile(sh, r); Object.assign(sh.uniforms, own); };
++  m.customProgramCacheKey = tpl.customProgramCacheKey; m.userData = { pgU: own };
+   m.color.set(color); m.emissive.copy(m.color); m.emissiveIntensity = tpl.emissiveIntensity;
+   return m;
+ }
+@@ -503,7 +507,7 @@
+     const poseNames = kind === 'ride' ? ['sit'] : kind === 'swim' ? ['swim', 'tread'] : o.wave ? ['tread', 'twave'] : ['tread'];
+     const skinMat = skinFor(B[poseNames[0]].skinMat, o.body);
+     const poses = {};
+-    for (const nm of poseNames) { const bk = B[nm], pg = personGeo(o, bk), sg = skinGeos(bk); poses[nm] = { geo: pg.geo, M: pg.M, top: pg.top, bottom: pg.bottom, near: sg.near, far: sg.far }; }
++    for (const nm of poseNames) { const bk = B[nm], pg = personGeo(o, bk), sg = skinGeos(bk); poses[nm] = { geo: pg.geo, M: pg.M, top: pg.top, bottom: pg.bottom, near: sg.near, far: sg.far, face: bk.skinMat.userData.pgU }; }
+     const q0 = poses[poseNames[0]];
+     const mesh = new THREE.Mesh(q0.geo, mat);
+     const near = new THREE.Mesh(q0.near, skinMat), far = new THREE.Mesh(q0.far, skinMat);
+@@ -527,6 +531,7 @@
+     const q = f.poses[nm]; f.pose = nm;
+     f.mesh.geometry = q.geo; f.near.geometry = q.near; f.far.geometry = q.far;
+     f.near.matrix.copy(q.M); f.far.matrix.copy(q.M); f.top = q.top;
++    const u = f.near.material.userData.pgU; for (const k in q.face) u[k].value.copy(q.face[k].value);   // (the face paint goes with the face)
+   }
+   // the hat's top over each of them, for the speech mark
+   const markAt = (f, out) => out.set(f.mesh.position.x, f.mesh.position.y + f.h * f.top + 0.2, f.mesh.position.z);
 diff -ruN base/js/penguin.js slim/build/js/penguin.js
 --- base/js/penguin.js	2026-12-21 03:05:43.037346931 +0000
-+++ slim/build/js/penguin.js	2026-12-22 12:32:48.290262740 +0000
++++ slim/build/js/penguin.js	2026-12-22 12:48:07.921645158 +0000
 @@ -107,15 +107,19 @@
  
  // ---------- the body's silhouette: one tall egg, widest low at the belly, a round ball of a head on top ----------
@@ -26,7 +59,15 @@ diff -ruN base/js/penguin.js slim/build/js/penguin.js
  }
  // A point on the skin: a = angle round the long axis (0 = the +X side, -PI/2 = the belly, +PI/2 = the back).
  function surf(a, z, out) {
-@@ -216,16 +220,17 @@
+@@ -204,6 +208,7 @@
+       .replace('#include <opaque_fragment>', 'vec3 pgFlat = outgoingLight;\n#include <opaque_fragment>\ngl_FragColor.rgb = pgFlat;');
+   };
+   m.customProgramCacheKey = () => 'pg-skin4-' + key;
++  m.userData.pgU = uniforms;   // (where the face is painted: js/cowboys.js keeps a copy per person, changed with their pose)
+   return m;
+ }
+ 
+@@ -216,16 +221,17 @@
  uniform mat3 pgHead;
  uniform vec2 pgSl;
  vec3 pgMask(vec3 p) {
@@ -47,7 +88,7 @@ diff -ruN base/js/penguin.js slim/build/js/penguin.js
    float hx = sqrt(h.x * h.x + 0.0009), k = pgSl.y;
    float f = length(vec2(hx, h.z) - vec2(0.14, 0.065 - 0.1 * k)) - (0.265 - 0.03 * k);   // the face's sides, one lobe per eye
    float q = clamp(1.0 - hx / 0.16, 0.0, 1.0), o = max(hx - 0.16, 0.0);           // its top: the soft M, round shoulders
-@@ -320,7 +325,7 @@
+@@ -320,7 +326,7 @@
      const t = (o.y + 1) / 2, w = Math.sqrt(Math.max(0, Math.sin(Math.PI * Math.pow(t, 1.35)))) * wid;
      const x = o.x * w, y = o.z * w * 0.62, z = len * t;
      const a = lean * (0.55 + 0.5 * t), c = Math.cos(a), s = Math.sin(a);
@@ -56,7 +97,7 @@ diff -ruN base/js/penguin.js slim/build/js/penguin.js
    });
    const tuft = add(mergeGeos([feather(0, 0.25, 0.085), feather(0.95, 0.21, 0.075), feather(-0.95, 0.21, 0.075)]), flipperSkin, null, null, null, head);
    const tuftOn = opts.tuft !== false;
-@@ -359,7 +364,7 @@
+@@ -359,7 +365,7 @@
    const flippers = [];
    for (const s of [-1, 1]) {
      const pivot = new THREE.Group();
@@ -65,7 +106,7 @@ diff -ruN base/js/penguin.js slim/build/js/penguin.js
      pivot.rotation.order = 'YZX';
      body.add(pivot);
      add(blob(12, 18, (o) => {
-@@ -370,7 +375,7 @@
+@@ -370,7 +376,7 @@
    }
    // feet: big soft orange ovals. Built with the toes pointing to the belly side (-Y), as it stands.
    const feet = [];
@@ -74,7 +115,7 @@ diff -ruN base/js/penguin.js slim/build/js/penguin.js
    const feetMat = mat(opts.feet ?? 0xffa238, lift(opts.feet ?? 0xff9422, 0.66));
    const footGeo = blob(12, 16, (o) => {
      const f = o.z, k = f * 0.5 + 0.5;
-@@ -499,8 +504,8 @@
+@@ -499,8 +505,8 @@
      const strap = liveBand(40, 6, 0.028, 0.012, pink, strapLine(A, SZ, 0.022));                     // the strap, round the back of the head
      const parts = [strap, buildMask(snorkel, pink, lens, A, B)];
      // the tube: a mouthpiece from under the beak, low round the cheek, then straight up beside the head, clear of a hat's brim
@@ -85,7 +126,7 @@ diff -ruN base/js/penguin.js slim/build/js/penguin.js
      findLive(bake(parts, snorkel), strap);
    }
  
-@@ -513,7 +518,7 @@
+@@ -513,7 +519,7 @@
    const lens2 = mat(0x9ff0ff, { ...lensProps, opacity: 0.36, emissive: 0x2a8fb5, emissiveIntensity: 0.5 });
    let lampGlow;
    {
@@ -94,21 +135,21 @@ diff -ruN base/js/penguin.js slim/build/js/penguin.js
      // tank on the back: rounded base, shoulders and a neck, with two bands
      parts.push(part(lathe([[0, -0.47], [0.09, -0.455], [0.155, -0.4], [0.172, -0.32], [0.172, 0.14], [0.155, 0.23], [0.09, 0.29], [0.06, 0.31]], 24), suitYellow, [0, TY, TZ]));
      for (const z of [-0.24, 0.1]) parts.push(part(new THREE.TorusGeometry(0.172, 0.02, 6, 24), suitTeal, [0, TY, TZ + z], [1, 1, 1.6]));
-@@ -531,7 +536,7 @@
+@@ -531,7 +537,7 @@
      // the regulator sits under the beak (the beak shows above it); its hose runs low round the cheek to the back of the
      // head and on to the tank's valve (it never crosses the chest). Its far end belongs to the tank, not the head: as
      // the face slides up, the hose bends to follow it and stays on the skin.
 -    const mouth = HS(0, -0.36, 0.035);
-+    const mouth = HS(0, -0.36, 0.028);
++    const mouth = HS(0, -0.36, 0.032);
      const hose = liveBand(32, 8, 0.024, 0.024, black, (() => {
        const P = [[0.07, mouth[1] + 0.005, mouth[2]], HS(0.5, -0.4, 0.04), HS(1.2, -0.34, 0.045), HS(2.0, -0.28, 0.05), HS(2.75, -0.2, 0.06)].map((q) => new THREE.Vector3(...q));
        const K = [1, 1, 0.8, 0.55, 0.35], W = [...P.map(() => new THREE.Vector3()), new THREE.Vector3(0.05, TY - 0.02, TZ + 0.38)];
-@@ -547,7 +552,7 @@
+@@ -547,7 +553,7 @@
      // headlamp on the brow
      const LZ = 0.315, tilt = 0.62;
      headN(0, LZ, v1, v2);
 -    const ly = v1.y - 0.03, tip = [0, -Math.sin(Math.PI / 2 - tilt), Math.cos(Math.PI / 2 - tilt)];
-+    const ly = v1.y - 0.036, tip = [0, -Math.sin(Math.PI / 2 - tilt), Math.cos(Math.PI / 2 - tilt)];
++    const ly = v1.y - 0.04, tip = [0, -Math.sin(Math.PI / 2 - tilt), Math.cos(Math.PI / 2 - tilt)];
      hp.push(part(lathe([[0, -0.07], [0.06, -0.06], [0.075, -0.02], [0.088, 0.05], [0.08, 0.065], [0.06, 0.06]], 18), grey, [0, ly, LZ], null, [Math.PI / 2 - tilt, 0, 0]));
      const hm = bake(hp, scubaHead);
      findLive(hm, strap); findLive(hm, hose);

@@ -33,7 +33,7 @@ const eyes = (page) => page.evaluate(() => {
   window.__seen = () => {
     const out = [];
     for (const f of d.fish.fish) if (!f.dead && f.grow > 0.5 && !(f.camo > 0.5) && f.sp.quirk !== 'bury' && sees(f.pos.x, f.pos.y, f.pos.z, f.sp.size)) out.push(f);
-    let amb = 0; d.fish.shoals?.each?.((x, y, z, s) => { if (sees(x, y, z, s)) amb++; });
+    let amb = 0; d.fish.shoals?.each?.((x, y, z, s, seen) => { if (seen && sees(x, y, z, s)) amb++; });
     return { fish: out, amb };
   };
 });

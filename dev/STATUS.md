@@ -41,7 +41,7 @@ changes once the whole chapter passes.
 - **Part 6:** taming, riding and care. PASSED verify r3 (22:35 UTC): first-timer bots tame 20/20 on the first try; ride home, feed, brush, bedding, saddle card. Coat label "Tide blue" renamed "Ocean blue" (no "tide blue tide stallion").
 - **Part 7:** mending day. PASSED verify r2 (00:35 UTC). Leftover to fix in wave 3: nothing points the player from the barn to corral #3 (glows hidden beyond 95 m, barn door is 113 m away).
 - **Full regression** of chapters 1-3: PASSED (02:40 UTC Dec 22), no build regressions; the failures it saw are out-of-date or flaky tests (list in ch3c/regress/).
-- **Wave 3 running** (run wf_82b2a8b4-19c, started 02:45 UTC Dec 22): 7b leftovers (grazing stallion notices you, brighter ripe grapes, coat-tinted ghost, a pointer to corral #3), 7c penguins swim (Joshua: nobody stands on the sea floor; talkers tread water at the surface; doc Decided 10, main 2827455), then 8 derby + after the race, 9 snails, 10 replay, tiers and the ending card, then full regression and a whole-chapter snorkel bot. Progress 12:45 UTC: 7b PASSED; 7c built, check 1 failed (Rosa can be talked to while still under water), fix 1 running.
+- **Wave 3 running** (run wf_82b2a8b4-19c, started 02:45 UTC Dec 22): 7b leftovers (grazing stallion notices you, brighter ripe grapes, coat-tinted ghost, a pointer to corral #3), 7c penguins swim (Joshua: nobody stands on the sea floor; talkers tread water at the surface; doc Decided 10, main 2827455), then 8 derby + after the race, 9 snails, 10 replay, tiers and the ending card, then full regression and a whole-chapter snorkel bot. Progress 14:35 UTC: 7b PASSED; 7c fix 1 done (riders come up to the surface before you can talk to them), check 2 running.
 - **Then wave 3:**
   - Part 8: the Coral Derby.
   - Part 9: the sea snails.
@@ -49,8 +49,8 @@ changes once the whole chapter passes.
 
 ## Release pass (Joshua, Dec 22: a full once-through, 100%, ready for release)
 - **Labs running now** beside wave 3 (run wf_4b5e0c32-e59, no args), in copies under ch3c/release/; each lab's changes are saved as a patch in dev/labs/release/:
-  - `slim`: every in-play penguin 10% lighter by volume at the same height, still pudgy (doc Decided 11).
-  - `sea`: two new Waterville fish and fuller schools, then small details and ambient life (doc Decided 12).
+  - `slim`: every in-play penguin 10% lighter by volume at the same height, still pudgy (doc Decided 11). Built 14:35 UTC, check 1 running.
+  - `sea`: two new Waterville fish and fuller schools, then small details and ambient life (doc Decided 12). Fish being built.
 - **Then, when wave 3 and the labs are done** (a new workflow):
   1. Merge slim and sea into the build (NOTES.md in each lab has merge notes). Check the derby riders and snails too.
   2. Audit the whole game, all three chapters: story and copy against the docs, play and pictures, saves, speed and load, code clean-up, the leftovers below.

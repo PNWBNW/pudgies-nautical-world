@@ -34,7 +34,8 @@ function build(c) {
     st = createStallion({ coat: c.on, saddled: true, seed: 3 }); node.add(st.group);
   }
   if (c.folk) {
-    f = folkOf(c.mod).folk[c.folk]; const q = f.poses[c.pose || f.pose], mesh = new THREE.Mesh(q.geo, f.mesh.material), sk = new THREE.Mesh(q.near, f.near.material);
+    f = folkOf(c.mod).folk[c.folk]; const q = f.poses[c.pose || f.pose], mesh = new THREE.Mesh(q.geo, f.mesh.material), sk = new THREE.Mesh(q.near, f.near.material); if (q.face) for (const k in q.face) f.near.material.userData.pgU[k].value.copy(q.face[k].value);   // (as setPose does)
+   
     sk.matrixAutoUpdate = false; sk.matrix.copy(q.M); sk.userData.inkHero = mesh.userData.inkHero = true; mesh.add(sk); mesh.scale.copy(f.mesh.scale);
     if (q.geo.morphAttributes.position) { const p = c.ph ?? 0; mesh.morphTargetInfluences = sk.morphTargetInfluences = [Math.cos(p), Math.sin(p)]; }
     mesh.rotation.y = c.yaw || 0; mesh.userData.skin = sk; node.add(mesh); f = { f, mesh, sk };

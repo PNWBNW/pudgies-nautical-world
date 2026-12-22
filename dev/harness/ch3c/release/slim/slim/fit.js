@@ -21,18 +21,18 @@ module.exports = async (page, h) => {
   // ---- what is worn ----
   const poses = { tread: { stance: 'up', args: { tread: 1 } }, wade: { stance: 'up', args: { tread: 1, speed: 3 } }, idle: { args: { speed: 0 } }, cruise: { args: { speed: 6 } }, turn: { args: { speed: 4, turn: 2.2 } }, dash: { args: { speed: 14, dashing: true } }, charge: { args: { speed: 1, charge: 1 } }, dive: { rx: 1.2, args: { speed: 5 } }, climb: { rx: -1.2, args: { speed: 5 } }, ride: { stance: 'ride', args: { ride: 1, speed: 3 } }, leap: { rx: -0.5, args: { speed: 9, leap: 1 } }, stunned: { args: { speed: 1, stunned: true } } };
   const judge = (tag, R) => {
-    const bad = []; let carried = 0, worstF = 0, worstC = 0;
+    const bad = []; let worstK = "", carried = 0, worstF = 0, worstC = 0;
     for (const k of Object.keys(R.base)) {
       const [b0, b1] = R.base[k], [n0, n1] = R.now[k] || [9, 9];
       const f = n0 - Math.max(FLOAT, b0), c = Math.max(0, -n0) - Math.max(0, -b0);
-      worstF = Math.max(worstF, n0 > FLOAT ? n0 - b0 : 0); worstC = Math.max(worstC, c);
+      worstF = Math.max(worstF, n0 > FLOAT ? n0 - b0 : 0); if (c > worstC) { worstC = c; worstK = k; }
       if (b0 > FLOAT && R.carry) {   // (it never touched the skin: it rides on something else worn, and must still)
         const [cb, cn] = [R.carry.base[k], R.carry.now[k]]; carried++;
         if (cn > Math.max(cb + TOL, 0.004)) bad.push(`${k} off what carries it ${(cb * 100).toFixed(1)}->${(cn * 100).toFixed(1)} cm`); continue;
       }
       if (f > TOL || c > TOL) bad.push(`${k} gap ${(b0 * 100).toFixed(1)}->${(n0 * 100).toFixed(1)} cm, mean ${(b1 * 100).toFixed(1)}->${(n1 * 100).toFixed(1)}`);
     }
-    S.check(`worn: ${tag}`, !bad.length && Object.keys(R.base).length === Object.keys(R.now).length, bad.length ? bad.join('; ') : `${Object.keys(R.base).length} pieces (${carried} ride on others); cuts in at most ${(worstC * 1000).toFixed(1)} mm more`);
+    S.check(`worn: ${tag}`, !bad.length && Object.keys(R.base).length === Object.keys(R.now).length, bad.length ? bad.join('; ') : `${Object.keys(R.base).length} pieces (${carried} ride on others); cuts in at most ${(worstC * 1000).toFixed(1)} mm more${worstC > 0.0005 ? ` (${worstK})` : ""}`);
   };
   for (const outfit of ['none', 'snorkel', 'scuba']) for (const hat of [0, 1]) for (const [pn, pc] of Object.entries(poses)) {
     const R = await page.evaluate(([c]) => { const out = {}; for (const mod of ['base', 'now']) { const it = S.build({ ...c, mod, t: 1.5 }), acc = {}; for (let m = 0; m < 4; m++) { for (let i = 0; i < 9; i++) it.step(); for (const [k, [a, b]] of Object.entries(F.player(it))) { const p = acc[k]; acc[k] = p ? [Math.min(p[0], a), (p[1] * m + b) / (m + 1)] : [a, b]; } } out[mod] = acc; const pts = []; F.player(it, pts); (out.carry ??= {})[mod] = [pts]; } const far = Object.keys(out.base).filter((k) => out.base[k][0] > 0.02); for (const m of ['base', 'now']) out.carry[m] = F.carried(out.carry[m][0], far); return out; }, [{ ...pc, outfit, hat }]);

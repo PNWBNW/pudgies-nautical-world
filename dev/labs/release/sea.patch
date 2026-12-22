@@ -11,7 +11,7 @@ diff -ruN base/js/chapter3.js sea/build/js/chapter3.js
    const each = (fn, ...a) => { for (const p of order) { try { p[fn]?.(...a); } catch (e) { console.warn('chapter three: ' + fn, e); } } };
 diff -ruN base/js/fish.js sea/build/js/fish.js
 --- base/js/fish.js	2026-12-20 02:07:22.917799445 +0000
-+++ sea/build/js/fish.js	2026-12-22 12:33:45.758893973 +0000
++++ sea/build/js/fish.js	2026-12-22 13:58:45.204958587 +0000
 @@ -1,7 +1,10 @@
 -// Fish and squid: made-up creatures (fifteen on the reef, eight on the Rime Coast), how they look, how they behave, where they live.
 +// Fish and squid: made-up creatures (fifteen on the reef, eight on the Rime Coast, eleven in Waterville), how they look, how they behave, where they live.
@@ -80,7 +80,22 @@ diff -ruN base/js/fish.js sea/build/js/fish.js
  // 12400 -> "12,400 g"
  export const fmtGrams = (g) => Math.round(g).toLocaleString('en-US') + ' g';
  
-@@ -266,17 +286,17 @@
+@@ -138,10 +158,13 @@
+ const C = (c) => new THREE.Color(c);
+ const tint = (c, to, k) => C(c).lerp(C(to), k);
+ const sstep = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+-const S = (w = 10, h = 7) => new THREE.SphereGeometry(0.5, w, h);
++let rough = false;   // sea: (while true, everything below comes out with about half the sides each way: the far-off models)
++const half = (n, least) => (rough ? Math.max(least, Math.round(n * 0.5)) : n);
++const S = (w = 10, h = 7) => new THREE.SphereGeometry(0.5, half(w, 5), half(h, 3));
+ 
+ // A smooth closed skin through n rings of m points. ring(t) gives { c: centre, a, b: half-axes, low?: gain below the centre }.
+ function skin(n, m, ring, color, { t0 = 0, t1 = 1, open = false, ease = 'both' } = {}) {
++  n = half(n, 4); m = half(m, 5);   // sea:
+   const pos = [], col = [], idx = [];
+   // rings crowd toward the ends they round off: both, only the far one ('tip'), or neither
+   const T = (i) => { const u = i / n; return t0 + (t1 - t0) * (ease === 'both' ? 0.5 - 0.5 * Math.cos(Math.PI * u) : ease === 'tip' ? Math.sin(Math.PI * 0.5 * u) : u); };
+@@ -266,17 +289,17 @@
    }
  }
  // Eyes on the skin: white, a dark pupil looking a little forward, and a glint.
@@ -102,7 +117,7 @@ diff -ruN base/js/fish.js sea/build/js/fish.js
      if (lid) p.push({ geo: new THREE.SphereGeometry(0.5, 22, 6, 0, Math.PI * 2, 0, Math.PI * 0.36), color: lid, pos: c.toArray(), quat: new THREE.Quaternion().setFromUnitVectors(Y_AXIS, new THREE.Vector3(n.x * 0.45, 1, -0.25).normalize()), scale: r * 2.5 });
    }
  }
-@@ -557,7 +577,7 @@
+@@ -557,7 +580,7 @@
      eyes(p, B, 0.83, 0.5, 0.055, { fine: true, lid: '#4a5866', look: 0.6 });
      for (const s of [-1, 1]) p.push({ geo: S(8, 5), color: '#3b4856', pos: [s * 0.07, 0.12, 0.34], rot: [0.2, 0, s * -0.45], scale: [0.085, 0.024, 0.05] });
    },
@@ -111,7 +126,7 @@ diff -ruN base/js/fish.js sea/build/js/fish.js
    sergeant(p, sp) {
      const B = body({ z0: -0.33, z1: 0.45, w: 0.12, h: 0.26, peak: 0.58, full: 0.58, n: 14, m: 14, color: tone(sp.main, '#fff8d6', '#ffcf3a') });
      p.push({ geo: B.geo });
-@@ -645,6 +665,46 @@
+@@ -645,6 +668,46 @@
      eyes(p, B, 0.82, 0.25, 0.036, { fine: true });
    },
    wvsquid(p, sp) { squidShape(p, sp, { fins: 0.3, tent: 0.5, dots: false }); },
@@ -158,7 +173,7 @@ diff -ruN base/js/fish.js sea/build/js/fish.js
    shiver(p, sp) { squidShape(p, sp, { fins: 0.36, tent: 0.52, dots: false, frost: true }); },
    squib(p, sp) { squidShape(p, sp, { fins: 0.2, tent: 0.46, dots: false }); },
    jetter(p, sp) { squidShape(p, sp, { fins: 0.3, tent: 0.6, dots: true }); },
-@@ -805,6 +865,26 @@
+@@ -805,6 +868,26 @@
            .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (uGlow + 0.08 + vRim * 0.3);');
        };
        mat.customProgramCacheKey = () => 'fish' + (glass ? 'g' : '');
@@ -185,7 +200,18 @@ diff -ruN base/js/fish.js sea/build/js/fish.js
      }
      const mesh = new THREE.InstancedMesh(geo, mat, cap);
      mesh.userData.inkHero = true;   // ink: bold outline
-@@ -819,7 +899,7 @@
+@@ -815,11 +898,18 @@
+     const live = sp.map === MAP_ID;
+     if (live) scene.add(mesh);
+     meshes.push({ mesh, fxAttr, camAttr, sqAttr, cap, triangles: geo.index.count / 3, live });
++    if (WVF && live && WVF.FAR.kinds.includes(sp.id)) {   // sea: the big schools, a good way off, are drawn with a simpler model (the same skin on a quarter of the triangles)
++      rough = true; const fp = []; SHAPES[sp.id](fp, sp); const fg = merge(fp); rough = false;
++      const fa = new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2); fa.setUsage(THREE.DynamicDrawUsage); fg.setAttribute('aFx', fa);
++      const fm = new THREE.InstancedMesh(fg, mat, cap);
++      fm.userData.inkHero = true; fm.count = 0; fm.frustumCulled = false; fm.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(fm);
++      meshes[meshes.length - 1].far = { mesh: fm, fxAttr: fa, n: 0, cap, triangles: fg.index.count / 3 };
++    }
+   }
  
    const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
    const eul = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -194,7 +220,7 @@ diff -ruN base/js/fish.js sea/build/js/fish.js
    const camFwd = new THREE.Vector3();
    let camCos = 0;
    const q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m4 = new THREE.Matrix4(), scl = new THREE.Vector3();
-@@ -827,6 +907,10 @@
+@@ -827,6 +917,10 @@
    const emit = (type, f) => { if (api.onEvent) api.onEvent(type, f); };
    const vE = new THREE.Vector3(), tA = new THREE.Vector3(), tB = new THREE.Vector3();
  
@@ -205,7 +231,7 @@ diff -ruN base/js/fish.js sea/build/js/fish.js
    function countOf(sp) { let n = 0; for (const f of fish) if (f.sp === sp) n++; return n; }
  
    function makeGroup(sp, x, depth, z, n) {
-@@ -852,6 +936,7 @@
+@@ -852,6 +946,7 @@
      }
      if (sp.hug) g.hug = lerp(sp.hug[0], sp.hug[1], rng());
      if (sp.quirk === 'zip') { g.legT = ZIP_LEG * (0.5 + rng() * 0.5); g.pauseT = 0; }
@@ -213,24 +239,26 @@ diff -ruN base/js/fish.js sea/build/js/fish.js
      if (sp.quirk === 'glide') g.spot = g.anchor.clone();   // a ray keeps to its own patch of sand
      groups.push(g);
      return g;
-@@ -1102,6 +1187,8 @@
+@@ -1102,6 +1197,9 @@
      if (free + sp.group > cap) return null;
      if (sp.map === 'rime') return rimeSpawn(sp, px, pz, heading, minD, maxD, arc, nearDepth);
      if (sp.place === 'vent') return spawnAtVent(sp, px, -(nearDepth ?? 60), pz);
-+    if (W && minD === 30) { minD = W.ROOM.next[0]; maxD = W.ROOM.next[1]; }   // sea: (a clear, shallow lagoon: schools keep nearer)
++    const later = W && minD === 30;
++    if (later) { minD = W.ROOM.next[0]; maxD = W.ROOM.next[1]; }   // sea: (a clear, shallow lagoon: schools keep nearer)
 +    const byCoral = W && sp.quirk === 'pair' ? W.coral(sp, px, pz, minD, maxD) : null;   // sea:
      for (let k = 0; k < 6; k++) {
        const a = heading + (rng() - 0.5) * 2 * arc, d = lerp(minD, maxD, rng());
        let x = px + Math.sin(a) * d, z = pz + Math.cos(a) * d;
-@@ -1111,6 +1198,7 @@
+@@ -1111,6 +1209,8 @@
          for (const hb of world.habitats) { const q = (hb.x - x) ** 2 + (hb.z - z) ** 2; if (q < bd && -hb.y + 2 > sp.band[0]) { bd = q; best = hb; } }
          if (best) { const a2 = rng() * 6.283, r2 = best.r * (0.5 + rng() * 0.6); x = best.x + Math.cos(a2) * r2; z = best.z + Math.sin(a2) * r2; if (Math.hypot(x - px, z - pz) < minD * 0.8) continue; }
        }
 +      if (byCoral) { x = byCoral.x; z = byCoral.z; }   // sea:
++      if (later && (x - px) ** 2 + (z - pz) ** 2 < W.ROOM.unseen ** 2 && (x - px) * camFwd.x + (z - pz) * camFwd.z > -4) continue;   // sea: (near by, only behind the camera: nobody sees a school turn up)
        if (world.edge ? world.edge(x, z) < 8 : Math.hypot(x, z) > WORLD.radius - 12) continue;   // ch3: (a map with walls: inside them)
        const fd = floorDepth(x, z);
        let depth;
-@@ -1139,6 +1227,7 @@
+@@ -1139,6 +1239,7 @@
          }
        }
        if (world.solids && world.solids.dist(x, -depth, z) < 2.5 + sp.size) continue;   // never inside rock or ice
@@ -238,7 +266,7 @@ diff -ruN base/js/fish.js sea/build/js/fish.js
        const n = sp.group > 2 ? Math.max(3, Math.round(sp.group * (0.75 + rng() * 0.35))) : sp.group;
        const g = makeGroup(sp, x, depth, z, Math.min(n, sp.group));
        if (sp.hug) { g.hug = fd - depth; if (sp.place === 'sand') for (const f of g.members) { f.pos.set(x, -depth, z); f.band = [sp.band[0] - 3, WORLD.maxDepth]; } }
-@@ -1276,6 +1365,8 @@
+@@ -1276,6 +1377,8 @@
      species: SPECIES, fish, groups, meshes,
      onEvent: null,          // (type, fish): 'ink' a squid squirted, 'jet' it shot off, 'burst' a flatfish broke out of the sand
      setRandom(fn) { rng = fn; },
@@ -247,7 +275,11 @@ diff -ruN base/js/fish.js sea/build/js/fish.js
  
      reset() {
        fish.length = 0; groups.length = 0;
-@@ -1288,7 +1379,7 @@
+@@ -1285,10 +1388,11 @@
+ 
+     // Fill the water around the diver before the first frame.
+     populate(px, pz, heading) {
++      if (W) W.shoals.ready(px, pz);   // sea:
        for (let pass = 0; pass < 4; pass++) {
          for (const sp of SPECIES) {
            const near = groups.filter((g) => g.sp === sp).length;
@@ -256,7 +288,7 @@ diff -ruN base/js/fish.js sea/build/js/fish.js
          }
        }
        stockCaves(null);
-@@ -1331,7 +1422,7 @@
+@@ -1331,7 +1435,7 @@
        return false;
      },
      dizzy(f, seconds) {
@@ -265,7 +297,7 @@ diff -ruN base/js/fish.js sea/build/js/fish.js
        if (f.sp.quirk === 'squid' && (f.state === 'jet' || f.state === 'alarm')) return;   // already gone
        f.state = 'dizzy'; f.t = seconds; f.spin = 0;
      },
-@@ -1351,6 +1442,7 @@
+@@ -1351,6 +1455,7 @@
      // What the aim ring says over one of the Rime Coast's creatures doing its trick (null: its name, as usual).
      label(f) {
        const q = f.sp.quirk, s = f.state;
@@ -273,7 +305,7 @@ diff -ruN base/js/fish.js sea/build/js/fish.js
        if (q === 'cling') return s === 'cling' ? 'Stuck fast: dash it loose' : s === 'tumble' || s === 'home' ? 'Loose: now!' : null;
        if (q === 'shy') return s === 'curious' ? 'Curious: now!' : s === 'shy' ? 'Shy: try a bubble' : null;
        if (q === 'peek') return s === 'out' ? 'Peeking: now!' : s === 'duck' ? 'Ducking!' : null;
-@@ -1366,7 +1458,7 @@
+@@ -1366,7 +1471,7 @@
          if (f.dead || f.state === 'stare') continue;
          if (f.pos.distanceToSquared(point) > radius * radius) continue;
          if (f.sp.quirk === 'squid') { if (f.state === 'jet') continue; f.reveal = 1; f.quietT = 0; }   // it forgets to hide
@@ -282,7 +314,7 @@ diff -ruN base/js/fish.js sea/build/js/fish.js
          f.state = 'stare'; f.t = f.sp.stareT; f.hideSpot = null; f.noHide = 6; f.alarmT = 0; n++;
        }
        return n;
-@@ -1378,6 +1470,7 @@
+@@ -1378,6 +1483,7 @@
        let best = null, bestScore = Infinity, curScore = Infinity;
        for (const f of fish) {
          if (f.dead || f.alpha < 0.3 || f.grow < 0.5) continue;
@@ -290,7 +322,7 @@ diff -ruN base/js/fish.js sea/build/js/fish.js
          if (f.camo > 0.5) continue;        // a squid that matches what is behind it is not pointed out
          v1.subVectors(f.pos, origin);
          const d = v1.length();
-@@ -1423,11 +1516,12 @@
+@@ -1423,11 +1529,12 @@
          const g = groups[i], sp = g.sp;
          if (!g.members.length) { groups.splice(i, 1); continue; }
          const hx = g.home.x - player.pos.x, hz = g.home.z - player.pos.z;
@@ -304,7 +336,16 @@ diff -ruN base/js/fish.js sea/build/js/fish.js
          if (sp.quirk === 'hop' || sp.quirk === 'cling' || sp.quirk === 'peek' || sp.quirk === 'grump') continue;   // (each keeps to its own spot)
          if (g.ball) {
            // a krill swarm balled up: the ball itself runs, jinking every second or so, and slows as it tires
-@@ -1519,8 +1613,10 @@
+@@ -1503,7 +1610,7 @@
+       }
+ 
+       // ---- each fish ----
+-      for (const m of meshes) m.n = 0;
++      for (const m of meshes) { m.n = 0; if (m.far) m.far.n = 0; }   // sea: (+ far)
+       for (let i = fish.length - 1; i >= 0; i--) {
+         const f = fish[i];
+         if (f.dead) { fish[i] = fish[fish.length - 1]; fish.pop(); continue; }
+@@ -1519,8 +1626,10 @@
          const want = v2.set(0, 0, 0);
          let face = null;
          const squid = quirk === 'squid';
@@ -316,7 +357,7 @@ diff -ruN base/js/fish.js sea/build/js/fish.js
            // ---- a squid: hover, square up, jet, glide ----
            f.quietT += dt;
            if (f.state === 'calm') {
-@@ -1841,9 +1937,13 @@
+@@ -1841,9 +1950,13 @@
          if (r > WORLD.radius - 6 && speed > 0) { want.x -= (f.pos.x / r) * 1.5; want.z -= (f.pos.z / r) * 1.5; want.normalize(); }
          if (world.edge && speed > 0 && world.edge(f.pos.x, f.pos.z, vE) < 6) { want.x += vE.x * 1.5; want.z += vE.z * 1.5; want.normalize(); }   // (a map with walls)
          if (quirk === 'glide' && speed > 0) want.y = clamp((-floorDepth(f.pos.x, f.pos.z) + g.hug - f.pos.y) * 0.5, -0.6, 0.6);   // a ray follows the bottom
@@ -331,7 +372,7 @@ diff -ruN base/js/fish.js sea/build/js/fish.js
            // on the sand when it lies still, skimming just over it when it runs
            const lying = f.state === 'calm' || f.state === 'stare' || f.state === 'dizzy';
            f.pos.y = lerp(f.pos.y, drawnFloorY(f.pos.x, f.pos.z) + (lying ? 0.035 : 0.5), damp(lying ? 5 : 9, dt));
-@@ -1866,6 +1966,7 @@
+@@ -1866,6 +1979,7 @@
              if (f.pos.y < floorTop - 0.3) f.pos.y = floorTop - 0.3;   // (and a rock must not shove one down through the sand)
            }
          }
@@ -339,8 +380,18 @@ diff -ruN base/js/fish.js sea/build/js/fish.js
  
          // look where it's going
          const sp1 = f.vel.length();
-@@ -1918,7 +2019,7 @@
+@@ -1910,15 +2024,16 @@
+         }
+ 
+         // draw
+-        const md = meshes[sp.index];
++        let md = meshes[sp.index];
+         let inView = true;
+         if (camera) {
+           v3.subVectors(f.pos, camera.position);
+           const dc = v3.length();
            inView = dc < 8 + sp.size * 3 || (dc < 120 && v3.dot(camFwd) > dc * camCos);
++          if (md.far) { f.farOff = dc > (f.farOff ? WVF.FAR.near : WVF.FAR.off); if (f.farOff) md = md.far; }   // sea:
          }
          if (inView && md.n < md.cap) {
 -          q.setFromEuler(eul.set(-Math.asin(clamp(f.heading.y, -1, 1)), Math.atan2(f.heading.x, f.heading.z), 0));
@@ -348,7 +399,7 @@ diff -ruN base/js/fish.js sea/build/js/fish.js
            if ((quirk === 'bury' || (quirk === 'hop' && f.state !== 'hop')) && f.vel.lengthSq() < 4) {   // lying on the sand, it lies the way the sand slopes
              const x = f.pos.x, z = f.pos.z;
              v3.set((drawnFloorY(x - 0.4, z) - drawnFloorY(x + 0.4, z)) / 0.8, 1, (drawnFloorY(x, z - 0.4) - drawnFloorY(x, z + 0.4)) / 0.8).normalize();
-@@ -1928,11 +2029,12 @@
+@@ -1928,16 +2043,18 @@
            const s = sp.size * f.scl * f.puff * (0.2 + 0.8 * f.grow) * (f.state === 'hide' ? 0.8 : 1);
            m4.compose(f.pos, q, scl.set(s, s, s));
            md.mesh.setMatrixAt(md.n, m4);
@@ -362,6 +413,12 @@ diff -ruN base/js/fish.js sea/build/js/fish.js
        for (const md of meshes) {
          md.mesh.count = md.n;
          md.mesh.instanceMatrix.needsUpdate = true;
+         md.fxAttr.needsUpdate = true;
+         if (md.camAttr) { md.camAttr.needsUpdate = true; md.sqAttr.needsUpdate = true; }
++        if (md.far) { md.far.mesh.count = md.far.n; md.far.mesh.instanceMatrix.needsUpdate = true; md.far.fxAttr.needsUpdate = true; }   // sea:
+       }
+     },
+   };
 diff -ruN base/js/hud.js sea/build/js/hud.js
 --- base/js/hud.js	2026-12-21 08:56:58.648921999 +0000
 +++ sea/build/js/hud.js	2026-12-22 12:32:05.106582106 +0000
@@ -447,8 +504,8 @@ diff -ruN base/js/portrait.js sea/build/js/portrait.js
  
 diff -ruN base/js/wvfish.js sea/build/js/wvfish.js
 --- base/js/wvfish.js	1970-01-01 00:00:00.000000000 +0000
-+++ sea/build/js/wvfish.js	2026-12-22 12:33:45.759472035 +0000
-@@ -0,0 +1,292 @@
++++ sea/build/js/wvfish.js	2026-12-22 13:58:35.416886586 +0000
+@@ -0,0 +1,303 @@
 +// Waterville's fish tricks (js/fish.js loads this on Waterville and nowhere else): the Kite Skippers' flights over the
 +// waves, the Sweetheart Flutters' pairs, where the lagoon's fish may not swim (the coral corrals, the Wet Barn, the ranch
 +// folk), and the little shoals that fill the water between them (js/wvshoals.js).
@@ -466,7 +523,9 @@ diff -ruN base/js/wvfish.js sea/build/js/wvfish.js
 +import { WV } from './waterville.js';
 +import { createShoals } from './wvshoals.js';
 +
-+export const ROOM = { first: [9, 46], next: [24, 46], tidy: 76 };   // metres from the diver: schools at the start, a new one, and when one is let go (the fog has it by then)
++export const ROOM = { first: [8, 36], next: [17, 38], unseen: 30, tidy: 54 };   // metres from the diver: schools at the start, a new one (nearer than `unseen`, only behind the camera), and when one is let go (a speck by then)
++
++export const FAR = { kinds: ['sergeant', 'boxfish', 'parrot'], off: 15, near: 13 };   // these are drawn with a simpler model past `off` metres, till they are back within `near`
 +
 +const FLY = {
 +  V: 8.4,              // m/s along the glide (a snorkeller swims 6.5)
@@ -516,10 +575,18 @@ diff -ruN base/js/wvfish.js sea/build/js/wvfish.js
 +    return moved;
 +  }
 +  // a school's middle: round the pens and the barn, turning away as it meets them
-+  function home(g) { if (evict(g.home, 1.2 + g.sp.size * 0.5)) { g.dir += 0.9; if (evict(g.anchor, 1.5 + g.sp.size * 0.5)) g.anchor.y = g.home.y; } }
++  function home(g) {
++    if (floor(g.home.x, g.home.z) < 1.7) { g.home.x += (g.anchor.x - g.home.x) * 0.06; g.home.z += (g.anchor.z - g.home.z) * 0.06; g.dir += 0.05; }   // (not up a beach)
++    if (evict(g.home, 1.2 + g.sp.size * 0.5)) { g.dir += 0.9; if (evict(g.anchor, 1.5 + g.sp.size * 0.5)) g.anchor.y = g.home.y; }
++  }
 +  function push(f, r) {
 +    const p = f.pos;
 +    evict(p, r);
++    const deep = floor(p.x, p.z);
++    if (deep < 1.3) {   // off the beaches, back down to where there is water to swim in
++      const gx = floor(p.x + 0.7, p.z) - floor(p.x - 0.7, p.z), gz = floor(p.x, p.z + 0.7) - floor(p.x, p.z - 0.7), gl = Math.hypot(gx, gz) || 1, k = Math.min(0.12, (1.3 - deep) * 0.3);
++      p.x += gx / gl * k; p.z += gz / gl * k;
++    }
 +    for (const k of folk) {   // swimming folk, and the riders on their stallions: fish part round them
 +      if (!k.on) continue;
 +      const dx = p.x - k.pos.x, dy = p.y - k.pos.y + (k.rider ? 0.5 : 0), dz = p.z - k.pos.z, R = folkR(k) + r, d2 = dx * dx + dy * dy + dz * dz;
@@ -528,6 +595,7 @@ diff -ruN base/js/wvfish.js sea/build/js/wvfish.js
 +      if (h > 0.2) { const want = Math.sqrt(Math.max(0, R * R - dy * dy)) / h; p.x = k.pos.x + dx * want; p.z = k.pos.z + dz * want; }   // (sideways: never up through the top or down into the sand)
 +      else { p.x += R - d; }
 +    }
++    if (p.y > -0.16) { p.y = -0.16; if (f.vel.y > 0) f.vel.y = 0; }   // (only a Kite Skipper in flight is ever above the water)
 +  }
 +
 +  // ---------- Kite Skippers: over the waves ----------
@@ -743,13 +811,13 @@ diff -ruN base/js/wvfish.js sea/build/js/wvfish.js
 +}
 diff -ruN base/js/wvshoals.js sea/build/js/wvshoals.js
 --- base/js/wvshoals.js	1970-01-01 00:00:00.000000000 +0000
-+++ sea/build/js/wvshoals.js	2026-12-22 12:34:33.310496925 +0000
-@@ -0,0 +1,155 @@
-+// Waterville's little shoals: some two hundred and fifty tiny fish (nobody can catch them; each is one small low-poly model)
-+// that stream round set loops through the places the story goes, so there is always something swimming by. One instanced
-+// mesh, one draw call; each about 60 triangles; only the shoals near the camera and in front of it are worked out or drawn.
++++ sea/build/js/wvshoals.js	2026-12-22 14:05:21.440412150 +0000
+@@ -0,0 +1,173 @@
++// Waterville's little shoals: small fish (nobody can catch them; each is one low-poly model) that stream round set loops,
++// some by the places the story goes, the rest all over the lagoon, so there is always something swimming by. One instanced
++// mesh, one draw call; each 58 triangles; only the shoals near the camera and in front of it are worked out or drawn.
 +// They part round the diver and the ranch folk like a curtain, and hurry on when somebody dashes.
-+// Each loop is worked out the first time anyone comes near it: kept off the sand, under the surface, and clear of rock,
++// Each loop is worked out as somebody comes near it, a little a frame: kept off the sand, under the surface, and clear of rock,
 +// the barn, the corrals and the folk's own spots, with room over for the parting.
 +import * as THREE from '../vendor/three.module.min.js';
 +import { clamp, lerp, damp, mulberry32 } from './util.js';
@@ -765,7 +833,8 @@ diff -ruN base/js/wvshoals.js sea/build/js/wvshoals.js
 +  [-70, 118, 6, 7, 13, PEACH], [-126, 40, 6, 6, 12, SKY], [124, 51, 8, 4, 12, ROSE], [-110, 6, 5, 6, 10, LILAC], [106, 30, 5, 7, 10, GOLD],   // by the grape flats
 +  [50, 76, 12, 8, 18, GOLD], [-58, 58, 10, 9, 16, LILAC], [64, 14, 9, 9, 15, SKY], [84, -53, 10, 8, 15, MINT], [-10, 88, 11, 7, 14, ROSE],    // the derby lagoon and round it
 +];
-+const PTS = 28, SEE = 62;          // points along a loop; metres from the camera a shoal is drawn
++const FILL = { step: 16, x: 150, z: 138, apart: 13 };   // the rest: one about every `step` metres, not on top of those above
++const PTS = 28, SEE = 44, CAP = 420;   // points along a loop; metres from the camera a shoal is drawn; fish drawn at once, at most
 +const SIDE = 1.15, TALL = 0.6;     // how far off its loop a fish swims, sideways and up or down
 +const OUTER = 3.4;                 // they start to part this far from a swimmer
 +
@@ -796,7 +865,7 @@ diff -ruN base/js/wvshoals.js sea/build/js/wvshoals.js
 +}
 +
 +export function createShoals({ scene, world, floor, solids, clear, folkR, calm }) {
-+  const total = LOOPS.reduce((n, l) => n + l[4], 0), geo = fishGeo();
++  const total = CAP, geo = fishGeo();
 +  const phase = new THREE.InstancedBufferAttribute(new Float32Array(total), 1); phase.setUsage(THREE.DynamicDrawUsage);
 +  geo.setAttribute('aPh', phase);
 +  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -814,24 +883,33 @@ diff -ruN base/js/wvshoals.js sea/build/js/wvshoals.js
 +  scene.add(mesh);
 +
 +  const r = mulberry32(8123), c = new THREE.Color();
-+  const shoals = LOOPS.map(([x, z, rx, rz, n, col], i) => ({ x, z, rx, rz, col: c.set(col).clone(), s: r() * 100, v: 1.1 + r() * 0.5, way: i % 2 ? 1 : -1, hurry: 0, route: null, len: 0,
-+    fish: Array.from({ length: n }, (_, k) => { const a = r() * 6.283, q = Math.sqrt(r()); return { back: (k / n) * (n * 0.34) + r() * 0.5, side: Math.cos(a) * q * SIDE, up: Math.sin(a) * q * TALL, ph: r() * 6.283, size: 0.34 + r() * 0.12 }; }) }));
++  const loops = LOOPS.slice(), cols = [GOLD, ROSE, MINT, SKY, PEACH, LILAC];
++  for (let x = -FILL.x; x <= FILL.x; x += FILL.step) for (let z = -FILL.z; z <= FILL.z; z += FILL.step) {
++    const lx = x + (r() - 0.5) * 8, lz = z + (r() - 0.5) * 8, n = 11 + ((r() * 9) | 0), k = (r() * 6) | 0;
++    if (!LOOPS.some((l) => Math.hypot(l[0] - lx, l[1] - lz) < FILL.apart)) loops.push([lx, lz, 4 + r() * 4, 4 + r() * 4, n, cols[k]]);
++  }
++  const shoals = loops.map(([x, z, rx, rz, n, col], i) => ({ x, z, rx, rz, col: c.set(col).clone(), s: r() * 100, v: 1.1 + r() * 0.5, way: i % 2 ? 1 : -1, hurry: 0, pts: [], laid: 0, route: null, len: 0, high: 0.3 + r() * 0.3,
++    fish: Array.from({ length: n }, (_, k) => { const a = r() * 6.283, q = Math.sqrt(r()); return { back: (k / n) * (n * 0.34) + r() * 0.5, side: Math.cos(a) * q * SIDE, up: Math.sin(a) * q * TALL, ph: r() * 6.283, size: 0.46 + r() * 0.2, x: 0, y: 0, z: 0, seen: false }; }) }));
 +
 +  // a shoal's loop: an ellipse, each point drawn in toward the middle until it has clear water all round
 +  const room = SIDE + OUTER * 0.45;
 +  const good = (x, y, z) => floor(x, z) > 2.5 && world.edge(x, z) > 7 && solids.dist(x, y, z) > room && clear(x, y, z, SIDE + 0.4);
-+  const depthAt = (x, z) => { let d = floor(x, z); for (let a = 0; a < 6.28; a += 1.57) d = Math.min(d, floor(x + Math.cos(a) * SIDE, z + Math.sin(a) * SIDE)); return -clamp(d * 0.52, 0.55 + TALL, Math.max(0.56 + TALL, d - 0.7 - TALL)); };
-+  function lay(s) {
-+    const P = [];
-+    for (let i = 0; i < PTS; i++) {
-+      const a = (i / PTS) * Math.PI * 2 * s.way, wob = 1 + 0.12 * Math.sin(a * 3 + s.x);
-+      let k = 1, x = 0, y = 0, z = 0, ok = false;
-+      for (; k > 0.2 && !ok; k -= 0.1) { x = s.x + Math.cos(a) * s.rx * k * wob; z = s.z + Math.sin(a) * s.rz * k * wob; y = depthAt(x, z); ok = good(x, y, z); }
-+      if (ok) P.push([x, y, z]);
-+    }
++  const depthAt = (x, z, high) => { let d = floor(x, z); for (let a = 0; a < 6.28; a += 1.57) d = Math.min(d, floor(x + Math.cos(a) * SIDE, z + Math.sin(a) * SIDE)); return -clamp(d * high, 0.55 + TALL, Math.max(0.56 + TALL, d - 0.7 - TALL)); };
++  function layPoint(s) {   // one more point of a loop; the last one closes it
++    const a = (s.laid / PTS) * Math.PI * 2 * s.way, wob = 1 + 0.12 * Math.sin(a * 3 + s.x);
++    let x = 0, y = 0, z = 0, ok = false;
++    for (let k = 1; k > 0.2 && !ok; k -= 0.16) { x = s.x + Math.cos(a) * s.rx * k * wob; z = s.z + Math.sin(a) * s.rz * k * wob; y = depthAt(x, z, s.high); ok = good(x, y, z); }
++    if (ok) s.pts.push([x, y, z]);
++    if (++s.laid < PTS && s.laid - s.pts.length <= PTS * 0.4) return;
++    const P = s.pts;
 +    s.route = P;
 +    if (P.length < PTS * 0.6) { s.route = []; return; }   // (nowhere to swim after all: this shoal stays away)
 +    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < P.length; i++) { const a = P[(i + P.length - 1) % P.length], b = P[(i + 1) % P.length]; for (let j = 0; j < 3; j++) P[i][j] = P[i][j] * 0.5 + (a[j] + b[j]) * 0.25; }
++    // (between its points too: a corner cut through a rock and it tries again, smaller; then it stays away)
++    for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; for (let t = 0; t < 1; t += 0.25) if (solids.dist(lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)) < SIDE + 0.25) {
++      if (s.again) s.route = []; else { s.again = true; s.route = null; s.pts = []; s.laid = 0; s.rx *= 0.55; s.rz *= 0.55; }
++      return;
++    } }
 +    s.acc = [0];
 +    for (let i = 1; i <= P.length; i++) { const a = P[i - 1], b = P[i % P.length]; s.acc.push(s.acc[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])); }
 +    s.len = s.acc[P.length];
@@ -850,23 +928,28 @@ diff -ruN base/js/wvshoals.js sea/build/js/wvshoals.js
 +  // round a swimmer: whoever would be within OUTER is moved out along the way from it, nobody nearer than `inner`
 +  function round(x, y, z, inner) {
 +    const dx = p.x - x, dy = (p.y - y) * 0.5, dz = p.z - z, g = Math.hypot(dx, dy, dz);
-+    if (g >= OUTER) return;
++    if (g >= OUTER) return false;
 +    const want = inner + g * (OUTER - inner) / OUTER, h = Math.hypot(dx, dz);
-+    if (h < 0.05) { p.x += want; return; }
++    if (h < 0.05) { p.x += want; return true; }
 +    const k = Math.sqrt(Math.max(0, want * want - dy * dy)) / h;
 +    if (k > 1) { p.x = x + dx * k; p.z = z + dz * k; }
++    return true;
 +  }
-+  let folk = [], drawn = 0, laid = 0;
++  let folk = [], drawn = 0, want = null;
 +  const near = [];   // the folk near one shoal
 +
 +  function update(dt, player, time, camera) {
 +    const cam = camera ? camera.position : player.pos, slow = calm() ? 0.6 : 1;
 +    if (camera) camera.getWorldDirection(fwd);
-+    let n = 0; laid = 0;
++    if (want) for (let i = 0; i < 2 && !want.route; i++) layPoint(want);   // (two points a frame: nobody notices)
++    want = null; let wd = 1e9;
++    let n = 0;
 +    for (const s of shoals) {
 +      const far = Math.hypot(s.x - cam.x, s.z - cam.z) - Math.max(s.rx, s.rz);
-+      if (far > SEE) continue;
-+      if (!s.route) { if (laid) continue; laid++; lay(s); }   // (one a frame at most)
++      const cx = s.x - cam.x, cz = s.z - cam.z, big = Math.max(s.rx, s.rz) + 9;
++      s.on = far <= SEE && !(camera && cx * cx + cz * cz > big * big && cx * fwd.x + cz * fwd.z < -big);   // (near enough, and not all of it behind the camera)
++      if (!s.on) { if (s.route) s.s += s.v * slow * dt; else if (far <= SEE && !want) want = s; continue; }
++      if (!s.route) { const q = cx * cx + cz * cz; if (q < wd) { wd = q; want = s; } continue; }   // (its loop is not worked out yet: the nearest such is next)
 +      if (!s.route.length) continue;
 +      const pd = Math.hypot(player.pos.x - s.x, player.pos.z - s.z), by = !player.ghost && pd < Math.max(s.rx, s.rz) + 7;
 +      s.hurry = lerp(s.hurry, by && player.dashing ? 1 : 0, damp(by && player.dashing ? 8 : 0.7, dt));
@@ -877,11 +960,12 @@ diff -ruN base/js/wvshoals.js sea/build/js/wvshoals.js
 +        along(s, s.s - f.back);
 +        const a = time * 0.8 + f.ph, side = f.side * (0.85 + 0.15 * Math.sin(a)), wag = Math.cos(a) * 0.12;
 +        p.x += -d.z * side; p.z += d.x * side; p.y += f.up + Math.sin(a * 1.3) * 0.06;
-+        if (by) round(player.pos.x, player.pos.y, player.pos.z, 1.1 + s.hurry * 0.5);
-+        for (let i = 0; i < near.length; i++) { const k = near[i]; round(k.pos.x, k.pos.y - (k.rider ? 0.5 : 0), k.pos.z, folkR(k) + 0.35); }
++        let moved = by && round(player.pos.x, player.pos.y, player.pos.z, 1.1 + s.hurry * 0.5);
++        for (let i = 0; i < near.length; i++) { const k = near[i]; if (round(k.pos.x, k.pos.y - (k.rider ? 0.5 : 0), k.pos.z, folkR(k) + 0.35)) moved = true; }
++        if (moved) solids.push(p, 0.3);
 +        if (p.y > -0.3) p.y = -0.3;
 +        const vx = p.x - cam.x, vy = p.y - cam.y, vz = p.z - cam.z, dc = Math.hypot(vx, vy, vz);
-+        if (camera && dc > 6 && (dc > SEE || vx * fwd.x + vy * fwd.y + vz * fwd.z < dc * 0.2)) { f.x = p.x; f.y = p.y; f.z = p.z; f.seen = false; continue; }
++        if (n >= total || camera && dc > 6 && (dc > SEE || vx * fwd.x + vy * fwd.y + vz * fwd.z < dc * 0.2)) { f.x = p.x; f.y = p.y; f.z = p.z; f.seen = false; continue; }
 +        f.x = p.x; f.y = p.y; f.z = p.z; f.seen = true;
 +        q.setFromEuler(eul.set(0, Math.atan2(d.x, d.z) + wag, 0));
 +        m4.compose(p, q, scl.setScalar(f.size));
@@ -895,8 +979,10 @@ diff -ruN base/js/wvshoals.js sea/build/js/wvshoals.js
 +    if (n) { mesh.instanceMatrix.needsUpdate = true; tints.needsUpdate = true; phase.needsUpdate = true; }
 +  }
 +  return {
-+    update, mesh, list: shoals, setFolk(l) { folk = l; }, get drawn() { return drawn; },
++    update, mesh, list: shoals,
++    // work out every loop round here now (as a dive begins)
++    ready(x, z, r = 34) { for (const s of shoals) if (Math.hypot(s.x - x, s.z - z) < r) while (!s.route) layPoint(s); }, setFolk(l) { folk = l; }, get drawn() { return drawn; },
 +    // (for tests) every fish that has been worked out: fn(x, y, z, size)
-+    each(fn) { for (const s of shoals) if (s.route && s.route.length) for (const f of s.fish) if (f.x !== undefined) fn(f.x, f.y, f.z, f.size, f.seen); },
++    each(fn) { for (const s of shoals) if (s.on && s.route && s.route.length) for (const f of s.fish) fn(f.x, f.y, f.z, f.size, f.seen); },
 +  };
 +}
