@@ -40,7 +40,8 @@ changes once the whole chapter passes.
 ## Building now
 - **Part 6:** taming, riding and care. PASSED verify r3 (22:35 UTC): first-timer bots tame 20/20 on the first try; ride home, feed, brush, bedding, saddle card. Coat label "Tide blue" renamed "Ocean blue" (no "tide blue tide stallion").
 - **Part 7:** mending day. PASSED verify r2 (00:35 UTC). Leftover to fix in wave 3: nothing points the player from the barn to corral #3 (glows hidden beyond 95 m, barn door is 113 m away).
-- **Full regression** of chapters 1-3 running now (wave 2 last step).
+- **Full regression** of chapters 1-3: PASSED (02:40 UTC Dec 22), no build regressions; the failures it saw are out-of-date or flaky tests (list in ch3c/regress/).
+- **Wave 3 running** (run wf_82b2a8b4-19c, started 02:45 UTC Dec 22): 7b leftovers (grazing stallion notices you, brighter ripe grapes, coat-tinted ghost, a pointer to corral #3), then 8 derby + after the race, 9 snails, 10 replay, tiers and the ending card, then full regression and a whole-chapter snorkel bot.
 - **Then wave 3:**
   - Part 8: the Coral Derby.
   - Part 9: the sea snails.

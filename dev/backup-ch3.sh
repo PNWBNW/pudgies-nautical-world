@@ -46,6 +46,9 @@ python3 -I -c "
 import json,sys
 d=json.load(open('$WF/wf_badf0ed1-894.json'))
 json.dump(d['args'],open('$D/workflows/ch3-build-wave.args.json','w'),indent=1)
+import os
+w3='$WF/wf_82b2a8b4-19c.json'
+if os.path.exists(w3): json.dump(json.load(open(w3))['args'],open('$D/workflows/ch3-build-wave3.args.json','w'),indent=1)
 "
 cp "$S"/backup-ch3.sh "$D"/backup-ch3.sh
 [ -f "$S"/STATUS.md ] && cp "$S"/STATUS.md "$D"/STATUS.md
