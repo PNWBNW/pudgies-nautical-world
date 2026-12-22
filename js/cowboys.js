@@ -1,12 +1,17 @@
-// The ranch folk of Waterville (build-plan part 4; docs/CHAPTER3.md "Characters", "Arriving at Waterville"): Ma Hattie
-// on the pier, Dusty in the Wet Barn (by its air pocket), Hollis and the kids on Saddle Key's porch, and three riders
-// out training on set loops (Sunny, Rosa, Little Abe). Barnaby and Jinx are built too and wait, hidden, for mending
-// day and the derby. They are the same species as you: each is the player's own pudgy penguin (js/penguin.js
-// createPenguin), stood up, sat in a saddle or in Hollis's rocking chair, baked once into two meshes (its own skin, and
-// one vertex-coloured mesh for beak, eyes, feet, hat, bandana and what they carry), with a cowboy hat in their colours
-// and a bandana; see "the body" below. Nothing is added to the scene after the page has loaded, and there are no lights.
+// The ranch folk of Waterville (build-plan parts 4 and 7c; docs/CHAPTER3.md "Characters", "Arriving at Waterville",
+// "Decided" 10): penguins in the water swim, and nobody stands on the sea floor, a pier, a porch or an island. Ma Hattie
+// treads water off the pier, Hollis off Saddle Key's porch; Dusty swims about the Wet Barn, and Pip and Tumble play in
+// the water by the porch, and each of them comes up to the surface to talk when you are near the top close by. Three
+// riders are out training on set loops (Sunny, Rosa, Little Abe), seated on their stallions; one whose card is open
+// reins in alongside you at the surface. Barnaby and Jinx are built too and wait, hidden, for mending day and the derby.
+// They are the same species as you: each is the player's own pudgy penguin (js/penguin.js createPenguin), treading
+// water as you do at the surface (upright, the root pitched -PI/2, flippers sculling), swimming (prone, flippers
+// stroking), or sat in a saddle, baked once into two meshes (its own skin, and one vertex-coloured mesh for beak, eyes,
+// feet, hat, bandana and what they carry), with a cowboy hat in their colours and a bandana; see "the body" below. The
+// strokes are two morph targets on those same meshes (the first harmonic of the stroke, so any phase is one cos/sin
+// pair of influences): no extra draw calls, nothing added to the scene after the page has loaded, and no lights.
 //   createCowboys(C) -> { begin, end, update, folk, riders, where(id), place(id, spot|null), setIdle(id, kind),
-//                         setMount(id, h|null), TUNE }
+//                         setMount(id, h|null), park(id, spot|null), parked(id), holdAt(id, out), TUNE }
 // Each of them is a row in js/talk.js's table (TALK within 6 m, a speech mark over the hat); what they say is
 // js/ch3story.js's. A rider whose card is open reins in alongside you; talking never moves you or the camera.
 import * as THREE from '../vendor/three.module.min.js';
@@ -16,8 +21,8 @@ import { createPenguin, LOOKS } from './penguin.js';
 const TAU = Math.PI * 2;
 
 // ---------- the body: the player's own pudgy penguin (js/penguin.js), baked ----------
-// The folk are the same species as you: each is built from createPenguin(), stood up (or sat in a saddle or a chair),
-// and baked, so it has exactly the hero's egg, face and belly. Two pieces each, both moved as a whole:
+// The folk are the same species as you: each is built from createPenguin(), in a pose, and baked, so it has exactly the
+// hero's egg, face and belly. Two pieces each, both moved as a whole:
 //   the skin: the penguin's own skin mesh, untouched in its own space (its white face-and-belly is painted by the
 //     penguin's skin shader from that space, so it keeps its crisp widow's-peak face flowing into the belly and its
 //     self-lit white), with the flippers merged in; a copy of the penguin's skin material per person (their colour;
@@ -25,22 +30,31 @@ const TAU = Math.PI * 2;
 //     triangles; the same vertices).
 //   the rest: beak, eyes, feet, the hat (in their colours), bandana and whatever they carry, ONE merged vertex-coloured
 //     mesh in one material shared by all the folk (a per-vertex lift, as the penguin's beak, feet and hat glow).
-// Unit: one penguin tall from the soles to the crown (hat on top), facing +z; standing, the soles are at y 0; sat, the
-// underside is (a rider on the saddle, Hollis on his chair's seat).
+// Unit: one standing penguin tall from the soles to the crown (hat on top). The poses:
+//   'tread'  upright in the water as you tread it at the surface (penguin.update's tread), origin at the egg's middle;
+//            `waterAt` is where the waterline crosses it (as on you: 0.18 above the root, at the chest)
+//   'twave'  the same, Ma Hattie's right flipper up, waving you over
+//   'swim'   prone, facing +z, flippers stroking together and the feet kicking (penguin.update's swim), origin at the
+//            egg's middle (pitch the mesh to hover nose-up, to rise, to dive)
+//   'sit'    in a saddle (penguin.update's ride), the underside at y 0 (the riders)
+// The moving poses carry two morph targets (position offsets): influences (cos p, sin p) give the stroke at phase p.
 const LEAN_BACK = 0.05;                   // a little proud, as the player stands up to tread water
 const HAT_KEY = [0xff0000, 0x00ff00, 0x0000ff];   // brim, crown, band while baking: swapped for each person's colours
 const FAR = 12;                           // metres from the camera: past this the skin is the half-ring one
+const WATER_ROOT = 0.18;                  // the player treads with the water this far over its root (js/main.js placePenguin)
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _v = new THREE.Vector3(), _col = new THREE.Color();
 const shownIn = (o) => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
 const liftOf = (m) => (m.isMeshBasicMaterial ? 1 : m.isMeshLambertMaterial ? 0.3 : clamp(m.emissiveIntensity ?? 0, 0, 0.7));
 
-// a penguin in a pose, its root at the origin: 'stand' (on its feet), 'sit' (in a saddle: penguin.update's ride)
+// a penguin in a pose, its root at the origin
 function posed(pose) {
   const p = createPenguin({ ...LOOKS.ranchHand, color: 0x808080, tuft: false, satchel: false, outfit: 'none', hatOn: true,
     hat: { brim: HAT_KEY[0], crown: HAT_KEY[1], band: HAT_KEY[2], shells: false, scale: 1.06 } });
-  p.root.rotation.set(-Math.PI / 2 + LEAN_BACK, 0, 0);
-  for (let i = 0; i < 150; i++) p.update(1 / 60, pose === 'sit' ? { ride: 1 } : {});
-  p.body.rotation.set(0, 0, 0);   // (no waddle caught in the picture)
+  if (pose === 'swim') p.root.rotation.set(0, 0, 0);   // prone, the crown ahead (+z), the belly down
+  else p.root.rotation.set(-Math.PI / 2 + LEAN_BACK, 0, 0);
+  const o = pose === 'sit' ? { ride: 1 } : pose === 'swim' ? { speed: 2.4 } : pose === 'stand' ? {} : { tread: 1 };
+  for (let i = 0; i < 150; i++) p.update(1 / 60, o);
+  p.body.rotation.set(pose === 'swim' ? p.body.rotation.x : 0, 0, 0);   // (no waddle caught in the picture; the swimmer's nose-up lean kept)
   p.root.updateMatrixWorld(true);
   return p;
 }
@@ -55,19 +69,53 @@ function sortOut(p) {
   });
   return { skin, flips, rest };
 }
-// the unit space of the standing penguin: K metres per root unit, soles at 0 (for 'sit', the same K, the underside at 0)
-function unitOf(p, sit) {
+// the flippers' and the feet's pivots, and a stroke at phase `ph` set on them (the formulas are penguin.update's own:
+// tread sculling, the swimmer's strokes together at a cruise; the feet paddle at the strokes' own beat)
+function pivotsOf(p) {
+  const fl = sortOut(p).flips.map((f) => ({ pv: f.parent, s: Math.sign(f.parent.position.x) || 1 }));
+  const ft = p.body.children.filter((c) => c.isGroup && Math.abs(Math.abs(c.position.x) - 0.235) < 0.06 && c.position.y < 0).map((pv) => ({ pv, s: Math.sign(pv.position.x) || 1 }));
+  return { fl, ft, lean: p.lean };
+}
+function stroke(pose, P, ph) {
+  for (const { pv, s } of P.fl) {
+    if (pose === 'swim') { const c = Math.cos(ph), sn = Math.sin(ph); pv.rotation.set(c * 0.4, (0.42 + 0.24 * c) * s, (sn * 0.55 - 0.08) * s); continue; }
+    if (pose === 'twave' && s > 0) { pv.rotation.set(0.45 + 0.12 * Math.cos(ph), -0.8 + 0.1 * Math.sin(ph), 0.3 + 0.32 * Math.cos(ph)); continue; }   // (up and out, waving)
+    const tp = ph + (s > 0 ? 0 : Math.PI);
+    pv.rotation.set(1.1 + 0.25 * Math.cos(tp), (1.08 + 0.1 * Math.sin(tp)) * s, (0.06 + 0.14 * Math.sin(tp)) * s);
+  }
+  for (const { pv, s } of P.ft) {
+    const k = Math.sin(ph + (s > 0 ? 0 : Math.PI));
+    if (pose === 'swim') pv.rotation.set(1.72 - 0.55 * P.lean + k * 0.34, 0.55 * s, 0.12 * s);
+    else pv.rotation.set(0.3 + k * 0.34, 0, 0.2 * s);
+  }
+}
+// the unit space: K metres per root unit (from the standing penguin, the same for every pose), and the offset taken
+// off first: the egg's middle (or, `under`, the egg's underside on y 0, as the riders sit)
+function unitOf(p, k = null, under = false) {
   const { skin, rest } = sortOut(p);
-  let lo = 1e9, hi = -1e9, slo = 1e9;
-  const scan = (o, f) => { const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i++) { _v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld); f(_v.y); } };
-  scan(skin, (y) => { hi = Math.max(hi, y); slo = Math.min(slo, y); lo = Math.min(lo, y); });
-  for (const o of rest) if (!o.material.isMeshLambertMaterial) scan(o, (y) => { lo = Math.min(lo, y); });   // (feet; not the hat)
-  return { k: 1 / (hi - lo), lo: sit ? slo : lo };
+  const b = new THREE.Box3(); let lo = 1e9;
+  const scan = (o, f) => { const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i++) { _v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld); f(_v); } };
+  scan(skin, (v) => b.expandByPoint(v));
+  for (const o of rest) if (!o.material.isMeshLambertMaterial) scan(o, (v) => { lo = Math.min(lo, v.y); });   // (feet; not the hat)
+  if (k === null) return { k: 1 / (b.max.y - Math.min(lo, b.min.y)), off: new THREE.Vector3(0, Math.min(lo, b.min.y), 0) };   // (standing: the soles at 0)
+  return { k, off: under ? new THREE.Vector3(0, b.min.y, 0) : b.getCenter(new THREE.Vector3()) };
+}
+const unitM = (U) => new THREE.Matrix4().makeScale(U.k, U.k, U.k).multiply(_m.makeTranslation(-U.off.x, -U.off.y, -U.off.z));
+// where every vertex bake() keeps is, as it is posed now: the skin and flippers in the skin's own space, the rest in unit
+// space (the same order as bake's)
+function sample(p, U) {
+  const N = unitM(U), { skin, flips, rest } = sortOut(p);
+  const inv = new THREE.Matrix4().copy(skin.matrixWorld).invert();
+  const sk = Array.from(skin.geometry.attributes.position.array);
+  for (const f of flips) { const g = f.geometry.clone().applyMatrix4(_m2.multiplyMatrices(inv, f.matrixWorld)); sk.push(...g.attributes.position.array); g.dispose(); }
+  const re = [];
+  for (const o of rest) { const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(_m2.multiplyMatrices(N, o.matrixWorld)); re.push(...g.attributes.position.array); g.dispose(); }
+  return { sk: Float32Array.from(sk), re: Float32Array.from(re) };
 }
 // bake one pose: { skinGeo (skin space, flippers in), full/half index, skinMat (the template), skinM (skin -> unit),
 // rest { pos, nor, col, lift, hat (0..2 brim/crown/band, -1) }, hatAt (unit), probe {...} }
 function bake(p, U) {
-  const N = new THREE.Matrix4().makeScale(U.k, U.k, U.k).multiply(_m.makeTranslation(0, -U.lo, 0));
+  const N = unitM(U);
   const { skin, flips, rest } = sortOut(p);
   const out = { skinMat: skin.material, skinM: new THREE.Matrix4().multiplyMatrices(N, skin.matrixWorld) };
   // the skin and the flippers, in the skin's own space
@@ -75,6 +123,7 @@ function bake(p, U) {
   const sg = skin.geometry, nSkin = sg.attributes.position.count;
   const pos = Array.from(sg.attributes.position.array), nor = Array.from(sg.attributes.normal.array), full = Array.from(sg.index.array);
   const flipIdx = [], tips = [];
+  out.nSkin = nSkin;
   for (const f of flips) {
     const g = f.geometry.clone().applyMatrix4(_m2.multiplyMatrices(inv, f.matrixWorld)), base = pos.length / 3;
     pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array);
@@ -146,19 +195,47 @@ function bake(p, U) {
     tips: tips.sort((p0, p1) => p0.x - p1.x),
     width: sb.max.x, back: sb.min.z, front: sb.max.z, under: sb.min.y, top: sb.max.y, rAt,
   };
+  // the root's origin (and, treading, the waterline over it) in unit space
+  out.rootAt = new THREE.Vector3().applyMatrix4(N);
+  out.waterAt = out.rootAt.y + WATER_ROOT * U.k;
   return out;
 }
-let BAKED = null;   // { stand, wave, sit }: baked once, the first time the folk are made
+// a moving pose: bake() at its middle, and the stroke as two morph targets. Four strokes sampled a quarter-turn apart
+// give the stroke's first harmonic exactly: pos(p) = mid + cos(p) A + sin(p) B, in each mesh's own space
+function bakeMoving(p, pose, U) {
+  const P = pivotsOf(p), S = [];
+  for (let k = 0; k < 4; k++) { stroke(pose, P, (k * Math.PI) / 2); p.root.updateMatrixWorld(true); S.push(sample(p, U)); }
+  stroke(pose, P, 0); p.root.updateMatrixWorld(true);
+  const out = bake(p, U);
+  const fourier = (key) => {
+    const n = S[0][key].length, mid = new Float32Array(n), A = new Float32Array(n), B = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const a = S[0][key][i], b = S[1][key][i], c = S[2][key][i], d = S[3][key][i]; mid[i] = (a + b + c + d) / 4; A[i] = (a - c) / 2; B[i] = (b - d) / 2; }
+    return { mid, A, B };
+  };
+  const sk = fourier('sk'), re = fourier('re');
+  out.skinPos.array.set(sk.mid); out.skinPos.needsUpdate = true;
+  out.skinA = sk.A; out.skinB = sk.B;
+  out.rest.pos = Array.from(re.mid); out.rest.A = re.A; out.rest.B = re.B;
+  // the flippers' own vertices (unit space, and their stroke), for anything worn on a flipper tip (Dusty's gloves)
+  const L = out.skinM, lin = new THREE.Matrix3().setFromMatrix4(L), q = new THREE.Vector3();
+  out.flipU = [];
+  for (let i = out.nSkin; i < sk.mid.length / 3; i++) {
+    const at = new THREE.Vector3(sk.mid[i * 3], sk.mid[i * 3 + 1], sk.mid[i * 3 + 2]).applyMatrix4(L);
+    out.flipU.push({ at, A: q.set(sk.A[i * 3], sk.A[i * 3 + 1], sk.A[i * 3 + 2]).applyMatrix3(lin).toArray(), B: q.set(sk.B[i * 3], sk.B[i * 3 + 1], sk.B[i * 3 + 2]).applyMatrix3(lin).toArray() });
+  }
+  out.moving = true;
+  return out;
+}
+let BAKED = null;   // { tread, twave, swim, sit }: baked once, the first time the folk are made
 function bakeAll() {
   if (BAKED) return BAKED;
-  const st = posed('stand'), U = unitOf(st, false), si = posed('sit'), Us = { k: U.k, lo: unitOf(si, true).lo };
-  const stand = bake(st, U);
-  // Ma Hattie waving you over: the right flipper up and out (on its pivot: twist, sweep, flap)
-  const fl = sortOut(st).flips.filter((f) => f.parent.position.x > 0).map((f) => f.parent);
-  for (const pv of fl) pv.rotation.set(0.5, -0.75, 0.25);
-  st.root.updateMatrixWorld(true);
-  const wave = bake(st, U);
-  BAKED = { stand, wave, sit: bake(si, Us) };
+  const k = unitOf(posed('stand')).k;
+  const tr = posed('tread'), Ut = unitOf(tr, k);
+  const tread = bakeMoving(tr, 'tread', Ut);
+  const twave = bakeMoving(tr, 'twave', Ut);   // (the same frame as tread's: the swap between them doesn't jump)
+  const sw = posed('swim'), swim = bakeMoving(sw, 'swim', unitOf(sw, k));
+  const si = posed('sit'), sit = bake(si, unitOf(si, k, true));
+  BAKED = { tread, twave, swim, sit, k };
   return BAKED;
 }
 // a person's own copy of the penguin's skin material: their colour, the same shader (one program for all of them)
@@ -216,7 +293,7 @@ function tri(p0, p1, p2) {   // one flat triangle, seen from both sides
   g.computeVertexNormals();
   return g;
 }
-// one person: { geo (the rest, unit space), skin: { mat, geo near, geo far, M }, top }
+// one person in one pose: { geo (the rest, unit space; with the stroke's two morph targets if the pose moves), M, top }
 function personGeo(o, B) {
   const hc = [new THREE.Color(o.hat).multiplyScalar(0.92), new THREE.Color(o.hat), new THREE.Color(o.band)];
   const R = B.rest, n = R.pos.length / 3, hs = o.hatScale ?? 1, Q = B.probe;
@@ -230,47 +307,89 @@ function personGeo(o, B) {
   const parts = [];
   const yN = Q.beak.lo - 0.065, y0 = yN - 0.026, y1 = yN + 0.026;
   const at = (a, y, k = 1.04) => { const r = Q.rAt(a, y) * k + 0.004; return [Math.sin(a) * r, y, Math.cos(a) * r]; };
-  parts.push({ geo: sheet(22, 1, (u, t, out) => out.set(...at(u * TAU, lerp(y0, y1, t)))), color: o.bandana });
-  parts.push({ geo: tri(at(-0.36, y0 + 0.01, 1.05), at(0.36, y0 + 0.01, 1.05), at(0, y0 - 0.095, 1.08)), color: o.bandana });
-  o.extras?.(parts, Q);
-  // (merged a group per lift: a part may glow a little more, as Hollis's white moustache does)
+  if (B === BAKED.swim) {   // (prone: the neck runs along z; the bandana is a ring round the body just behind the face)
+    const zN = Q.beak.c.z - 0.11, ring = (u, t, out) => { const a = u * TAU, z = zN + (t - 0.5) * 0.052; const r = radiusAt(B, a, z) * 1.04 + 0.004; out.set(Math.sin(a) * r, Math.cos(a) * r + B.ringY, z); };
+    parts.push({ geo: sheet(22, 1, ring, (p, u, v, nn) => nn.x * p.x + nn.y * (p.y - B.ringY) < 0), color: o.bandana });
+    const c0 = [], c1 = [], c2 = []; ring(0.47, 0.5, _a); c0.push(_a.x, _a.y, _a.z); ring(0.53, 0.5, _a); c1.push(_a.x, _a.y, _a.z); ring(0.5, 0.5, _a); c2.push(_a.x, _a.y - 0.09, _a.z - 0.03);
+    parts.push({ geo: tri(c0, c1, c2), color: o.bandana });
+  } else {
+    parts.push({ geo: sheet(22, 1, (u, t, out) => out.set(...at(u * TAU, lerp(y0, y1, t)))), color: o.bandana });
+    parts.push({ geo: tri(at(-0.36, y0 + 0.01, 1.05), at(0.36, y0 + 0.01, 1.05), at(0, y0 - 0.095, 1.08)), color: o.bandana });
+  }
+  o.extras?.(parts, Q, B);
+  // (merged a group per lift: a part may glow a little more, as Hollis's white moustache does; a part that rides a
+  // flipper tip (`follow`) takes that tip's stroke)
   const groups = new Map();
-  for (const q of parts) { const k = q.lift ?? 0.22; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(q); }
-  const mine = [...groups].map(([k, ps]) => ({ k, g: mergeColored(ps) }));
+  for (const q of parts) {
+    const k = q.lift ?? 0.22; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(q);
+    q.count = q.geo.index ? q.geo.index.count : q.geo.attributes.position.count;
+    q.mA = null;
+    if (q.follow && B.flipU) {
+      let best = null, bd = Infinity;
+      for (const f of B.flipU) { const d = (f.at.x + f.A[0] - q.pos[0]) ** 2 + (f.at.y + f.A[1] - q.pos[1]) ** 2 + (f.at.z + f.A[2] - q.pos[2]) ** 2; if (d < bd) { bd = d; best = f; } }
+      if (best) { q.pos = [q.pos[0] - best.A[0], q.pos[1] - best.A[1], q.pos[2] - best.A[2]]; q.mA = best.A; q.mB = best.B; }
+    }
+  }
+  const mine = [...groups].map(([k, ps]) => ({ k, ps: ps.map((q) => ({ count: q.count, mA: q.mA, mB: q.mB })), g: mergeColored(ps) }));
   const m = mine.reduce((a, q) => a + q.g.attributes.position.count, 0);
   const P = new Float32Array((n + m) * 3), Nn = new Float32Array((n + m) * 3), Cc = new Float32Array((n + m) * 3), Lf = new Float32Array(n + m);
+  const MA = B.moving ? new Float32Array((n + m) * 3) : null, MB = B.moving ? new Float32Array((n + m) * 3) : null;
   P.set(pos); Nn.set(nor); Cc.set(col); Lf.set(lift);
+  if (MA) { MA.set(R.A); MB.set(R.B); }
   let o0 = n;
-  for (const { k, g } of mine) {
+  for (const { k, ps, g } of mine) {
     const c = g.attributes.position.count;
     P.set(g.attributes.position.array, o0 * 3); Nn.set(g.attributes.normal.array, o0 * 3); Cc.set(g.attributes.color.array, o0 * 3); Lf.fill(k, o0, o0 + c);
+    if (MA) { let j = o0; for (const q of ps) { if (q.mA) for (let i = 0; i < q.count; i++) { MA.set(q.mA, (j + i) * 3); MB.set(q.mB, (j + i) * 3); } j += q.count; } }
     o0 += c; g.dispose();
   }
-  const raise = o.raise || 0;   // (Hollis: up by his chair's seat)
-  if (raise) for (let i = 1; i < P.length; i += 3) P[i] += raise;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Nn, 3));
   g.setAttribute('color', new THREE.BufferAttribute(Cc, 3)); g.setAttribute('pgLift', new THREE.BufferAttribute(Lf, 1));
+  if (MA) { g.morphAttributes.position = [new THREE.BufferAttribute(MA, 3), new THREE.BufferAttribute(MB, 3)]; g.morphTargetsRelative = true; }
   g.computeBoundingSphere(); g.computeBoundingBox();
   g.userData.triangles = (n + m) / 3;
-  const M = B.skinM.clone(); if (raise) M.premultiply(_m.makeTranslation(0, raise, 0));
-  return { geo: g, M, top: Math.max(g.boundingBox.max.y, Q.top + raise) };
+  return { geo: g, M: B.skinM.clone(), top: Math.max(g.boundingBox.max.y, Q.top), bottom: Math.min(g.boundingBox.min.y, Q.under) };
 }
-// the skin geometries of a pose (shared by everyone in that pose): all the rings, and half of them
+// the swimmer's body is long along z: its radius round that axis at angle a (0 = up, the back) and depth z, about the
+// body's own line (ringY: the egg's middle height)
+function radiusAt(B, a, z) {
+  if (!B.ringS) {
+    B.ringS = []; let lo = 1e9, hi = -1e9;
+    const a0 = B.skinPos; for (let i = 0; i < B.nSkin; i++) { _v.fromBufferAttribute(a0, i).applyMatrix4(B.skinM); B.ringS.push(_v.clone()); lo = Math.min(lo, _v.y); hi = Math.max(hi, _v.y); }
+    B.ringY = (lo + hi) / 2;
+  }
+  let r = 0;
+  for (const q of B.ringS) {
+    if (Math.abs(q.z - z) > 0.03) continue;
+    let d = Math.atan2(q.x, q.y - B.ringY) - a; d -= Math.round(d / TAU) * TAU;
+    if (Math.abs(d) < 0.16) r = Math.max(r, Math.hypot(q.x, q.y - B.ringY));
+  }
+  return r || 0.2;
+}
+// the skin geometries of a pose (shared by everyone in that pose): all the rings, and half of them; the stroke's two
+// morph targets on both
 function skinGeos(B) {
   if (B.geos) return B.geos;
-  const mk = (idx) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', B.skinPos); g.setAttribute('normal', B.skinNor); g.setIndex(idx); g.computeBoundingSphere(); return g; };
+  const morph = B.moving ? [new THREE.BufferAttribute(B.skinA, 3), new THREE.BufferAttribute(B.skinB, 3)] : null;
+  const mk = (idx) => {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', B.skinPos); g.setAttribute('normal', B.skinNor); g.setIndex(idx);
+    if (morph) { g.morphAttributes.position = morph; g.morphTargetsRelative = true; }
+    g.computeBoundingSphere(); return g;
+  };
   B.geos = { near: mk(B.full), far: mk(B.half) };
   return B.geos;
 }
 
 // ---------- who they are (looks: docs/CHAPTER3.md "Characters"; colours ours) ----------
-// pose: 'stand' | 'wave' | 'sit'. extras(parts, Q): Q is where things are on the baked penguin (bake()'s probe), so
-// what they wear sits on the hero's own shape. hatScale: Abe's hat is a size too big. wide: across, against the hero.
+// kind: 'tread' (waits at the surface, treading water), 'swim' (swims about below, comes up to talk), 'ride' (in a
+// saddle). extras(parts, Q, B): Q is where things are on the baked penguin (bake()'s probe), so what they wear sits on
+// the hero's own shape (B: the pose, for what sits differently on a swimmer). hatScale: Abe's hat is a size too big.
+// wide: across, against the hero.
 const out3 = (c, n, d) => [c.x + n.x * d, c.y + n.y * d, c.z + n.z * d];
 const flat = (c) => new THREE.Vector3(c.x, 0, c.z).normalize();   // a horizontal way out from the body's axis
 const CAST = {
-  hattie: { h: 1.75, body: '#7388d8', hat: '#f3e3b6', band: '#c8473d', bandana: '#d9483e', pose: 'wave',
+  hattie: { h: 1.75, body: '#7388d8', hat: '#f3e3b6', band: '#c8473d', bandana: '#d9483e', kind: 'tread', wave: true,
     extras(parts, Q) {   // glasses on a cord
       for (const e of Q.eyes) {
         const n = flat(e.c), r = Math.max(e.rx, e.ry) * 1.02;
@@ -281,33 +400,29 @@ const CAST = {
       const [l, r] = Q.eyes, mid = l.c.clone().add(r.c).multiplyScalar(0.5);
       parts.push({ geo: new THREE.BoxGeometry(Math.abs(r.c.x - l.c.x) * 0.45, 0.012, 0.012), pos: [mid.x, mid.y + 0.01, mid.z + 0.03], color: '#e7b84a' });
     } },
-  dusty: { h: 1.6, body: '#7fa0ea', hat: '#e6c873', band: '#8a6a4c', bandana: '#4fae6a',
-    extras(parts, Q) {   // a straw in the beak, big work gloves
-      const b = Q.beak;
-      parts.push({ geo: new THREE.CylinderGeometry(0.007, 0.007, 0.26, 3), pos: [b.c.x + b.w + 0.07, b.c.y - 0.01, b.front - 0.01], rot: [0.4, 0, -1.25], color: '#f0d98a' });
-      for (const t of Q.tips) parts.push({ geo: ball(6, 4), pos: [t.x, t.y, t.z], scale: [0.075, 0.085, 0.09], color: '#c9a26a' });
+  dusty: { h: 1.6, body: '#7fa0ea', hat: '#e6c873', band: '#8a6a4c', bandana: '#4fae6a', kind: 'swim',
+    extras(parts, Q, B) {   // a straw in the beak, big work gloves (on the flipper tips: they stroke with them)
+      const b = Q.beak, sw = B === BAKED.swim;
+      parts.push({ geo: new THREE.CylinderGeometry(0.007, 0.007, 0.26, 3), pos: sw ? [b.c.x + b.w + 0.07, b.c.y - 0.02, b.c.z + 0.02] : [b.c.x + b.w + 0.07, b.c.y - 0.01, b.front - 0.01], rot: sw ? [0, 0.35, -1.57] : [0.4, 0, -1.25], color: '#f0d98a' });
+      for (const t of Q.tips) parts.push({ geo: ball(6, 4), pos: [t.x, t.y, t.z], scale: [0.075, 0.085, 0.09], color: '#c9a26a', follow: true });
     } },
-  hollis: { h: 1.6, body: '#7b84a2', hat: '#8a5a34', band: '#3b2a1c', bandana: '#2f4f86', pose: 'sit', sit: true, raise: 0.3,
-    extras(parts, Q) {   // long moustache feathers, and the rocking chair (its seat under him: the body is raised by it)
+  hollis: { h: 1.6, body: '#7b84a2', hat: '#8a5a34', band: '#3b2a1c', bandana: '#2f4f86', kind: 'tread',
+    extras(parts, Q) {   // long moustache feathers
       const b = Q.beak;
       for (const s of [-1, 1]) parts.push({ geo: ball(6, 4), pos: [b.c.x + s * (b.w + 0.025), b.lo - 0.015, b.front - 0.035], rot: [0.25, 0, 0.6 * s], scale: [0.022, 0.075, 0.016], color: '#ffffff', lift: 0.6 });
-      const wood = '#8a5f3a', w = Q.width * 2.4, d = (Q.front - Q.back) * 1.05, zc = (Q.front + Q.back) / 2 - 0.04;
-      parts.push({ geo: new THREE.BoxGeometry(w, 0.045, d), pos: [0, -0.022, zc], color: wood });                                            // the seat
-      parts.push({ geo: new THREE.BoxGeometry(w, 0.8, 0.05), pos: [0, 0.38, Q.back - 0.06], rot: [-0.1, 0, 0], color: wood });                // its back
-      for (const s of [-1, 1]) parts.push({ geo: new THREE.BoxGeometry(0.05, 0.05, d * 1.5), pos: [w / 2 * 0.9 * s, -0.275, zc], color: '#6f4a2c' });   // the rockers
-      for (const s of [-1, 1]) for (const z of [zc - d * 0.4, zc + d * 0.4]) parts.push({ geo: new THREE.BoxGeometry(0.045, 0.25, 0.045), pos: [w / 2 * 0.9 * s, -0.15, z], color: wood });
     } },
-  pip: { h: 0.95, body: '#86aaf5', hat: '#ef7fa8', band: '#ffffff', bandana: '#ffd23f' },
-  tumble: { h: 1.0, body: '#58c0c8', hat: '#7fcf6a', band: '#ffffff', bandana: '#ff8a3a' },
-  sunny: { h: 1.6, body: '#6f8fe6', hat: '#ffd23f', band: '#ff8a3a', bandana: '#7fd0f0', pose: 'sit' },
-  rosa: { h: 1.6, body: '#9478d6', hat: '#e0607e', band: '#f4e7c8', bandana: '#f4e7c8', pose: 'sit' },
-  abe: { h: 1.25, body: '#6fb0ea', hat: '#8fd0f4', band: '#3a6ad0', bandana: '#d9483e', pose: 'sit', hatScale: 1.18 },   // the hat is a size too big
-  barnaby: { h: 1.75, body: '#8794ac', hat: '#a9a294', band: '#5e4a3a', bandana: '#8a5a34', wide: 1.06 },
-  jinx: { h: 1.75, body: '#5c6690', hat: '#1c1c26', band: '#c9d2e0', bandana: '#6a5aa8', wide: 0.88,   // lean
-    extras(parts, Q) {   // a reed in the beak; silver spurs that only jingle
-      const b = Q.beak;
-      parts.push({ geo: new THREE.CylinderGeometry(0.007, 0.007, 0.3, 3), pos: [b.c.x - b.w - 0.08, b.c.y - 0.01, b.front - 0.01], rot: [0.4, 0, 1.3], color: '#8fbf6a' });
-      for (const s of [-1, 1]) parts.push({ geo: new THREE.ConeGeometry(0.03, 0.08, 5), pos: [0.15 * s, 0.04, Q.back + 0.12], rot: [-1.4, 0, 0], color: '#dfe6f0' });
+  pip: { h: 0.95, body: '#86aaf5', hat: '#ef7fa8', band: '#ffffff', bandana: '#ffd23f', kind: 'swim', play: true },
+  tumble: { h: 1.0, body: '#58c0c8', hat: '#7fcf6a', band: '#ffffff', bandana: '#ff8a3a', kind: 'swim', play: true },
+  sunny: { h: 1.6, body: '#6f8fe6', hat: '#ffd23f', band: '#ff8a3a', bandana: '#7fd0f0', kind: 'ride' },
+  rosa: { h: 1.6, body: '#9478d6', hat: '#e0607e', band: '#f4e7c8', bandana: '#f4e7c8', kind: 'ride' },
+  abe: { h: 1.25, body: '#6fb0ea', hat: '#8fd0f4', band: '#3a6ad0', bandana: '#d9483e', kind: 'ride', hatScale: 1.18 },   // the hat is a size too big
+  barnaby: { h: 1.75, body: '#8794ac', hat: '#a9a294', band: '#5e4a3a', bandana: '#8a5a34', wide: 1.06, kind: 'swim' },
+  jinx: { h: 1.75, body: '#5c6690', hat: '#1c1c26', band: '#c9d2e0', bandana: '#6a5aa8', wide: 0.88, kind: 'swim',   // lean
+    extras(parts, Q, B) {   // a reed in the beak; silver spurs that only jingle (at the heels, behind the feet)
+      const b = Q.beak, sw = B === BAKED.swim;
+      parts.push({ geo: new THREE.CylinderGeometry(0.007, 0.007, 0.3, 3), pos: sw ? [b.c.x - b.w - 0.08, b.c.y - 0.02, b.c.z + 0.02] : [b.c.x - b.w - 0.08, b.c.y - 0.01, b.front - 0.01], rot: sw ? [0, -0.35, 1.57] : [0.4, 0, 1.3], color: '#8fbf6a' });
+      if (sw) for (const s of [-1, 1]) parts.push({ geo: new THREE.ConeGeometry(0.03, 0.08, 5), pos: [0.15 * s, Q.under + 0.16, Q.back + 0.02], rot: [-1.4, 0, 0], color: '#dfe6f0' });
+      else for (const s of [-1, 1]) parts.push({ geo: new THREE.ConeGeometry(0.03, 0.08, 5), pos: [0.15 * s, Q.under + 0.04, Q.back + 0.12], rot: [-1.4, 0, 0], color: '#dfe6f0' });
     } },
 };
 const ORDER = ['hattie', 'dusty', 'hollis', 'pip', 'tumble', 'sunny', 'rosa', 'abe', 'barnaby', 'jinx'];
@@ -348,53 +463,106 @@ export function createCowboys(C) {
     STOP: 7,             // seconds a rider rests at a corral each lap
     REIN: 2.4,           // metres: where a rider whose card is open pulls up beside you
     LINGER: 2.5,         // seconds they stay there once the card is shut, before riding on (from there)
+    // ch3 part 7c: in the water
+    RISE_R: 8, SINK_R: 12,   // metres (across) from their spot at the surface: a swimmer comes up when you are this near the top, goes back down past SINK_R
+    TOP_BAND: 1.6,       // ... "near the top": within this many metres under the water's surface (and down to 3 m while they are up)
+    CLOSE_R: 3.5,        // ... or when you swim right up to them, at any depth (not while they work on mending day)
+    RISE: 0.9,           // a swimmer's rise to the top (and back down) per second, 0..1
+    CLEAR: 0.55,         // metres: a swimmer's lowest point keeps at least this far off the sea floor
+    BOB: 0.035,          // metres: treading water, a gentle bob over the waves
+    TREAD_RATE: 3.2, SWIM_RATE: 4.6,   // the strokes' beat, rad/s (penguin.update's tread; a slow cruise)
   };
   const mat = restMaterial();   // (beaks, eyes, feet, hats, bandanas and the riders' stand-in stallions: one material)
   const B = bakeAll();
   const fyAt = (x, z) => -(world.floorDepth ? world.floorDepth(x, z) : 4);
+  const _w = new THREE.Vector3();
+  const waterAt = (x, y, z) => { const s = world.surfaceAt ? world.surfaceAt(_w.set(x, y, z)) : 0; return s ?? 0; };
+  const ts = () => hooks.topside;
+  const waveAt = (x, z) => { const t = ts(); return t?.waveY ? t.waveY(x, z) : 0; };
   const folk = {}, list = [], riders = [];
 
-  // ---------- where they stand ----------
+  // ---------- where they are ----------
+  // a spot: { x, z, yaw, turn }: their place at the surface (treading water there, or coming up there to talk); a
+  // swimmer's also { hx, hy, hz } (where they swim about below; hy: how deep) and `wander` (metres: how far about)
   const pier = L.pier, barn = L.wetBarn, key = L.saddleKey, spawn = L.spawn || { x: -98, z: -130 };
   const SPOTS = {};
-  if (pier) { const x = pier.x0 - 12, z = pier.z - 0.75; SPOTS.hattie = { x, y: 0.88, z, yaw: Math.atan2(spawn.x - x, spawn.z - z), at: { x, y: -0.3, z: z - 1 }, turn: true }; }
-  if (barn) { const x = barn.x1 - 5.2, z = barn.z + 1.1; SPOTS.dusty = { x, y: Math.max(fyAt(x, z), barn.y - 0.6), z, yaw: -Math.PI / 2, turn: true }; }
-  if (key) {
-    const z = key.z - 1.9, shore = { y: -0.3, z: key.z - 6 };   // the porch faces south; you talk from the water off it
-    SPOTS.hollis = { x: key.x + 0.2, y: 1.0, z: z + 0.25, yaw: Math.PI, at: { x: key.x + 0.2, ...shore }, air: true };
-    SPOTS.pip = { x: key.x - 1.7, y: 1.0, z: z - 0.1, yaw: Math.PI - 0.25, at: { x: key.x - 1.7, ...shore }, air: true, turn: true };
-    SPOTS.tumble = { x: key.x - 2.75, y: 1.0, z: z + 0.1, yaw: Math.PI + 0.2, at: { x: key.x - 2.75, ...shore }, air: true, turn: true };
+  if (pier) { const x = pier.x0 - 12, z = pier.z - 2.8; SPOTS.hattie = { x, z, yaw: Math.atan2(spawn.x - x, spawn.z - z), turn: true }; }   // in the water off the pier, south of it
+  if (barn) {   // swimming about by the stalls, under the air pocket; up into the pocket to talk
+    const x = barn.x1 - 5.2, z = barn.z + 1.1;
+    SPOTS.dusty = { x, z, yaw: -Math.PI / 2, turn: true, hx: x + 0.4, hy: barn.y + 1.75, hz: z - 0.6, wander: 0.9 };
+  }
+  if (key) {   // in the water off Saddle Key's porch (the porch faces south), where it is deep enough to tread
+    const z = key.z - 11.5;
+    SPOTS.hollis = { x: key.x + 0.6, z, yaw: Math.PI, turn: true };
+    SPOTS.pip = { x: key.x - 2.2, z: z - 0.6, yaw: Math.PI - 0.25, turn: true, hx: key.x - 3.6, hy: -1.15, hz: z - 3.2, wander: 1.5 };
+    SPOTS.tumble = { x: key.x - 3.9, z: z + 0.4, yaw: Math.PI + 0.2, turn: true, hx: key.x - 1.2, hy: -1.2, hz: z - 4.4, wander: 1.4 };
   }
 
   for (const id of ORDER) {
-    const o = CAST[id], bk = B[o.pose || 'stand'], pg = personGeo(o, bk), sg = skinGeos(bk), skinMat = skinFor(bk.skinMat, o.body);
-    const mesh = new THREE.Mesh(pg.geo, mat);
-    const near = new THREE.Mesh(sg.near, skinMat), far = new THREE.Mesh(sg.far, skinMat);
-    for (const sk of [near, far]) { sk.matrixAutoUpdate = false; sk.matrix.copy(pg.M); sk.userData.inkHero = true; mesh.add(sk); }
+    const o = CAST[id], kind = o.kind;
+    const poseNames = kind === 'ride' ? ['sit'] : kind === 'swim' ? ['swim', 'tread'] : o.wave ? ['tread', 'twave'] : ['tread'];
+    const skinMat = skinFor(B[poseNames[0]].skinMat, o.body);
+    const poses = {};
+    for (const nm of poseNames) { const bk = B[nm], pg = personGeo(o, bk), sg = skinGeos(bk); poses[nm] = { geo: pg.geo, M: pg.M, top: pg.top, bottom: pg.bottom, near: sg.near, far: sg.far }; }
+    const q0 = poses[poseNames[0]];
+    const mesh = new THREE.Mesh(q0.geo, mat);
+    const near = new THREE.Mesh(q0.near, skinMat), far = new THREE.Mesh(q0.far, skinMat);
+    for (const sk of [near, far]) { sk.matrixAutoUpdate = false; sk.matrix.copy(q0.M); sk.userData.inkHero = true; mesh.add(sk); }
     far.visible = false;
     mesh.userData.inkHero = true;   // ink: bold outline, as the penguin and the fish
     mesh.scale.set(o.h * (o.wide || 1), o.h, o.h);
     mesh.visible = false; mesh.frustumCulled = true;
+    // (the strokes: one pair of influences shared by the skin and the rest)
+    const infl = kind === 'ride' ? null : [0, 0];
+    if (infl) { mesh.morphTargetInfluences = infl; near.morphTargetInfluences = infl; far.morphTargetInfluences = infl; }
     scene.add(mesh);
-    const f = { id, name: NAMES[id], mesh, near, far, h: o.h, wide: o.wide || 1, top: pg.top, sit: !!o.sit, on: false, air: false, turn: false, idle: 'stand',
-      shown: false, room: null, pos: new THREE.Vector3(), at: new THREE.Vector3(), yaw: 0, yaw0: 0, ph: list.length * 1.7, rider: null, row: null };
+    const f = { id, name: NAMES[id], kind, mesh, near, far, poses, pose: poseNames[0], infl, h: o.h, wide: o.wide || 1, top: q0.top, sit: kind === 'ride', play: !!o.play,
+      on: false, air: false, turn: false, idle: 'stand', shown: false, room: null, pos: new THREE.Vector3(), at: new THREE.Vector3(), yaw: 0, yaw0: 0, pitch: 0,
+      ph: list.length * 1.7, stroke: list.length * 0.9, rider: null, row: null,
+      spot: { x: 0, z: 0 }, home: new THREE.Vector3(), wander: 0, u: kind === 'tread' ? 1 : 0, up: false, water: 0 };
     folk[id] = f; list.push(f);
+  }
+  function setPose(f, nm) {
+    if (f.pose === nm || !f.poses[nm]) return;
+    const q = f.poses[nm]; f.pose = nm;
+    f.mesh.geometry = q.geo; f.near.geometry = q.near; f.far.geometry = q.far;
+    f.near.matrix.copy(q.M); f.far.matrix.copy(q.M); f.top = q.top;
   }
   // the hat's top over each of them, for the speech mark
   const markAt = (f, out) => out.set(f.mesh.position.x, f.mesh.position.y + f.h * f.top + 0.2, f.mesh.position.z);
+  // the treading body's middle, for a waterline at `wy` (the water at the chest, as yours)
+  const treadY = (f, wy) => wy - B.tread.waterAt * f.h;
+  // how deep a swimmer may swim here: its lowest point (pitched as it hovers, nose up a little) clear of the sand
+  const hoverMin = (f, x, z) => {
+    let fy = fyAt(x, z); for (let a = 0; a < 6; a++) fy = Math.max(fy, fyAt(x + Math.cos(a * 1.047) * 0.8, z + Math.sin(a * 1.047) * 0.8));
+    return fy + TUNE.CLEAR + f.h * 0.62;
+  };
   function place(id, spot) {
     const f = folk[id]; if (!f) return null;
     if (!spot) { f.on = false; f.mesh.visible = false; return f; }
-    f.on = true; f.pos.set(spot.x, spot.y, spot.z); f.yaw = f.yaw0 = spot.yaw || 0; f.air = !!spot.air; f.turn = !!spot.turn;
-    if (spot.at) f.at.set(spot.at.x, spot.at.y, spot.at.z); else f.at.set(spot.x, spot.y + f.h * 0.5, spot.z);
-    f.mesh.position.copy(f.pos); f.mesh.rotation.set(0, f.yaw, 0);
+    f.on = true; f.yaw = f.yaw0 = spot.yaw || 0; f.turn = !!spot.turn; f.air = false;
+    f.spot.x = spot.x; f.spot.z = spot.z;
+    if (f.kind === 'swim') {
+      const hx = spot.hx ?? spot.x, hz = spot.hz ?? spot.z;
+      f.water = waterAt(spot.x, spot.hy ?? -2, spot.z);
+      const deep = Math.max(hoverMin(f, hx, hz), Math.min(spot.hy ?? (f.water - 1.8), f.water - 1.2));
+      f.home.set(hx, deep, hz); f.wander = spot.wander ?? 0.4;
+      f.u = 0; f.up = false; setPose(f, 'swim');
+      f.pos.copy(f.home);
+    } else {
+      f.water = waterAt(spot.x, -0.5, spot.z);
+      f.u = 1; setPose(f, 'tread');
+      f.pos.set(spot.x, treadY(f, f.water), spot.z);
+    }
+    f.at.set(spot.x, f.water - 0.3, spot.z);   // (talking: from the water by their spot at the surface)
+    f.mesh.position.copy(f.pos); f.mesh.rotation.set(0, f.yaw, 0, 'YXZ');
     return f;
   }
   for (const id of Object.keys(SPOTS)) place(id, SPOTS[id]);
   // the same room: nobody is talked to through the Wet Barn's walls or roof (Dusty from outside it, anyone outside from
   // in it). In it = inside its footprint and under its eaves (the air pocket is; the door is further than talking reach)
   const inBarn = (p) => p.x > barn.x0 - 0.5 && p.x < barn.x1 && p.z > barn.z0 && p.z < barn.z1 && p.y < -1.95;
-  if (barn) for (const f of list) f.room = (P) => inBarn(P.pos) === inBarn(f.pos);
+  if (barn) for (const f of list) f.room = (P) => inBarn(P.pos) === inBarn(f.kind === 'swim' ? f.home : f.pos);
 
   // ---------- the riders out training: set loops, a rest at a corral each lap ----------
   // (x, z) round the ranch; `under`: this one rides under the water, the others with the stallion under and the rider's
@@ -404,6 +572,9 @@ export function createCowboys(C) {
     rosa: { coat: '#b48be0', pale: '#f0dcff', under: true, pts: [[-20, 40], [-12, 58], [8, 61], [24, 47], [26.5, 34], [22, 20], [9, 21.5], [-10, 24]], stop: 6, s0: 0.2 },
     abe: { coat: '#6fcfc0', pale: '#d8fff2', pts: [[30, -80], [42, -82.5], [55, -84], [58, -98], [46, -108], [30, -102]], stop: 1, s0: 0.7, wobble: true },
   };
+  // ch3 part 7c: a rider reined in (or parked) sits at the surface: the seat this far under the water, so the rider's
+  // middle is just under the waterline, head and shoulders out (never so low the rider's feet near the sand)
+  const seatTop = (f, x, z) => Math.max(-0.12 - (B.sit.probe.top + B.sit.probe.under) * 0.5 * f.h, fyAt(x, z) + 0.9);
   for (const id of Object.keys(LOOPS)) {
     const lp = LOOPS[id], f = folk[id];
     const curve = new THREE.CatmullRomCurve3(lp.pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'catmullrom', 0.5);
@@ -432,11 +603,12 @@ export function createCowboys(C) {
       id: 'talk-' + f.id, word: 'TALK', label: 'Talk to ' + f.name, glyph: 'talk',
       near(P) {
         if (!f.on || !f.shown || (f.room && !f.room(P))) return null;
+        if (f.kind === 'swim' && f.u < 0.92 && C.parts.story?.speaker !== f.id) return null;   // (a swimmer talks once up at the surface)
         const dx = P.pos.x - f.at.x, dy = P.pos.y - f.at.y, dz = P.pos.z - f.at.z, d2 = dx * dx + dy * dy + dz * dz;
         return d2 < TUNE.REACH * TUNE.REACH ? Math.sqrt(d2) : null;
       },
       run() { C.parts.story?.talkTo(f.id); },
-      mark(out) { if (!f.mesh.visible) return false; markAt(f, out); return true; },   // (no mark over someone not drawn: the porch from under the water)
+      mark(out) { if (!f.mesh.visible) return false; markAt(f, out); return true; },
     };
   }
 
@@ -444,19 +616,20 @@ export function createCowboys(C) {
   const cam = new THREE.Vector3();
   const turnTo = (cur, want, k) => { let d = want - cur; d -= Math.round(d / TAU) * TAU; return cur + d * k; };
 
-  // ch3 part 7: a rider parked (mending day): off the loop, still in the saddle, turned to whoever they are talking to,
-  // working from the saddle if their idle is 'work'
+  // ch3 part 7: a rider parked (mending day): off the loop, still in the saddle at the surface, turned to whoever they
+  // are talking to, working from the saddle if their idle is 'work'
   function parked(r, dt, P, time, calm, speaker) {
     const f = r.f, k = r.park, talking = speaker === f.id;
     const want = talking ? Math.atan2(P.pos.x - k.x, P.pos.z - k.z) : k.yaw;
     r.yaw = turnTo(r.yaw, want, damp(3, dt)); r.v = 0;
+    const y0 = seatTop(f, k.x, k.z) + (calm ? 0 : waveAt(k.x, k.z) * 0.8);
     const bob = calm ? 0 : Math.sin(time * 1.6 + f.ph) * 0.05, work = !calm && f.idle === 'work' && !talking ? 0.1 + Math.sin(time * 2.4 + f.ph) * 0.1 : 0;
-    r.pos.set(k.x, k.y + bob, k.z); r.y0 = k.y;
-    if (r.real) { r.real.pos.set(k.x, k.y + bob, k.z); r.real.yaw = r.yaw; r.real.pitch = 0.08; }
-    else { const kk = -SEAT.z * MOUNT_H; r.mount.position.set(k.x + Math.sin(r.yaw) * kk, k.y + bob - SEAT.y * MOUNT_H, k.z + Math.cos(r.yaw) * kk); r.mount.rotation.set(0.08, r.yaw, 0, 'YXZ'); }
-    f.pos.set(k.x, k.y + bob, k.z); f.yaw = r.yaw;
+    r.pos.set(k.x, y0 + bob, k.z); r.y0 = y0;
+    if (r.real) { r.real.pos.set(k.x, y0 + bob, k.z); r.real.yaw = r.yaw; r.real.pitch = 0.08; }
+    else { const kk = -SEAT.z * MOUNT_H; r.mount.position.set(k.x + Math.sin(r.yaw) * kk, y0 + bob - SEAT.y * MOUNT_H, k.z + Math.cos(r.yaw) * kk); r.mount.rotation.set(0.08, r.yaw, 0, 'YXZ'); }
+    f.pos.set(k.x, y0 + bob, k.z); f.yaw = r.yaw;
     f.mesh.position.copy(f.pos); f.mesh.rotation.set(0.04 + work, f.yaw, 0, 'YXZ');
-    f.at.set(k.x, k.y + bob + f.h * 0.5, k.z);
+    f.at.set(k.x, y0 + bob + f.h * 0.5, k.z);
   }
   function ride(r, dt, P, time, calm, speaker) {
     if (r.park) { parked(r, dt, P, time, calm, speaker); return; }   // ch3 part 7:
@@ -485,13 +658,13 @@ export function createCowboys(C) {
     const fi = (r.s / r.len) * n, i0 = Math.floor(fi) % n, i1 = (i0 + 1) % n, t = fi - Math.floor(fi);
     let x = lerp(r.px[i0], r.px[i1], t), z = lerp(r.pz[i0], r.pz[i1], t), y = lerp(r.py[i0], r.py[i1], t);
     let yaw = Math.atan2(r.px[i1] - r.px[i0], r.pz[i1] - r.pz[i0]);
-    // reined in alongside you while their card is open (they come to you: you are never moved)
+    // reined in alongside you while their card is open (they come to you: you are never moved), up at the surface
     r.rein = lerp(r.rein, held ? 1 : 0, damp(talking ? 3 : held ? 6 : 0.9, dt));
     if (r.rein > 0.002) {
       if (talking) {
         const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);   // to your right, a little ahead
         r.hx = P.pos.x + cy * -TUNE.REIN + sy * 1.2; r.hz = P.pos.z + sy * TUNE.REIN + cy * 1.2;
-        r.hy = r.under ? clamp(P.pos.y - 0.2, -2.6, -1.4) : y;
+        r.hy = seatTop(f, r.hx, r.hz);
       }
       x = lerp(x, r.hx, r.rein); z = lerp(z, r.hz, r.rein); y = lerp(y, r.hy, r.rein);
       yaw = turnTo(yaw, Math.atan2(P.pos.x - x, P.pos.z - z), r.rein * 0.85);
@@ -509,16 +682,97 @@ export function createCowboys(C) {
     f.at.set(x, y + bob + f.h * 0.5, z);
   }
 
+  // ---------- ch3 part 7c: in the water ----------
+  const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const strokes = (f, rate, amp, dt, calm) => {
+    if (calm) { f.infl[0] = 0; f.infl[1] = 0; return; }   // (reduced motion: a still float, the flippers at rest)
+    f.stroke += dt * rate;
+    f.infl[0] = Math.cos(f.stroke) * amp; f.infl[1] = Math.sin(f.stroke) * amp;
+  };
+  // treading water at their spot: riding the waves with a gentle bob, turned to you when you are near
+  function tread(f, dt, P, time, calm, kind) {
+    const x = f.spot.x, z = f.spot.z, wy = f.water + (calm ? 0 : (f.water > -0.01 ? waveAt(x, z) : 0) + Math.sin(time * 1.4 + f.ph) * TUNE.BOB);
+    setPose(f, kind === 'wave' ? 'twave' : 'tread');
+    strokes(f, kind === 'wave' ? 7 : TUNE.TREAD_RATE, 1, dt, calm);
+    f.pos.set(x, treadY(f, wy), z);
+    const px = P.pos.x - x, pz = P.pos.z - z;
+    if (f.turn) f.yaw = turnTo(f.yaw, px * px + pz * pz < 30 * 30 ? Math.atan2(px, pz) : f.yaw0, damp(3, dt));
+    let rx = 0, rz = 0;
+    if (!calm) {
+      rz = kind === 'wave' ? Math.sin(time * 3.5 + f.ph) * 0.06 : Math.sin(time * 0.9 + f.ph) * 0.03;
+      rx = Math.sin(time * 0.7 + f.ph) * 0.03;
+      if (kind === 'grumble') { rx -= 0.08; rz = Math.sin(time * 0.6 + f.ph) * 0.05; }
+    }
+    f.pitch = rx;
+    f.mesh.position.copy(f.pos); f.mesh.rotation.set(rx, f.yaw, rz, 'YXZ');
+  }
+  // a swimmer: swims about below, comes up to the surface to talk while you are near the top close by (or talking to
+  // them), and goes back down once you have gone. u: 0 below .. 1 treading at the top
+  const _h = new THREE.Vector3();
+  function swimmer(f, dt, P, time, calm, speaker) {
+    const sx = f.spot.x, sz = f.spot.z, talking = speaker === f.id;
+    const ddx = P.pos.x - sx, ddz = P.pos.z - sz, across = Math.hypot(ddx, ddz), under = f.water - P.pos.y;
+    const sameRoom = !f.room || f.room(P);
+    const work = f.idle === 'work' || f.idle === 'hard' || f.idle === 'grumble';   // (at work on mending day: up only for someone at the top)
+    const dd = work || !sameRoom ? Infinity : P.pos.distanceToSquared(f.u > 0.5 ? f.home : f.pos);
+    if (!f.up) f.up = talking || dd < TUNE.CLOSE_R ** 2 || (sameRoom && across < TUNE.RISE_R && under < TUNE.TOP_BAND);
+    else f.up = talking || dd < (TUNE.CLOSE_R + 2) ** 2 || (sameRoom && across < TUNE.SINK_R && under < TUNE.TOP_BAND + 0.9);
+    const was = f.u;
+    f.u = clamp(f.u + (f.up ? 1 : -1) * TUNE.RISE * dt * (calm ? 1.6 : 1), 0, 1);
+    const rising = f.u >= was;
+    // below: about their spot, slowly round a little loop (the kids: livelier), strokes as they go
+    const t = time * (f.play ? 0.55 : 0.3) + f.ph, w = calm ? 0 : f.wander;
+    _h.set(f.home.x + Math.cos(t) * w, f.home.y + (calm ? 0 : Math.sin(t * 2.1) * (f.play ? 0.22 : 0.1)), f.home.z + Math.sin(t) * w);
+    let yawB = w > 0.05 ? Math.atan2(-Math.sin(t), Math.cos(t)) : f.yaw0;   // (along the loop)
+    let pitchB = calm ? -0.18 : -0.18 + Math.sin(t * 2.1 + 0.8) * 0.12;
+    if (f.idle === 'work') { pitchB = calm ? 0.2 : 0.2 + Math.sin(time * 2.4 + f.ph) * 0.18; yawB = f.yaw0; }
+    else if (f.idle === 'hard') { pitchB = calm ? 0.3 : 0.3 + Math.sin(time * 4.2 + f.ph) * 0.22; yawB = f.yaw0; }
+    else if (f.idle === 'grumble') { pitchB = -0.5; yawB = f.yaw0 + (calm ? 0 : Math.sin(time * 0.5 + f.ph) * 0.3); }
+    // up: treading at their spot at the surface
+    const wy = f.water + (calm ? 0 : (f.water > -0.01 ? waveAt(sx, sz) : 0) + Math.sin(time * 1.4 + f.ph) * TUNE.BOB);   // (the Wet Barn's pocket has no waves)
+    const k = sstep(0, 1, f.u);
+    const topY = treadY(f, wy);
+    f.pos.set(lerp(_h.x, sx, k), lerp(_h.y, topY, k), lerp(_h.z, sz, k));
+    const px = P.pos.x - f.pos.x, pz = P.pos.z - f.pos.z;
+    if (f.u >= 0.97) {   // at the top: treading, turned to you
+      setPose(f, 'tread');
+      strokes(f, TUNE.TREAD_RATE, 1, dt, calm);
+      f.yaw = turnTo(f.yaw, Math.atan2(px, pz), damp(3, dt)); f.pitch = 0;
+      const rz = calm ? 0 : Math.sin(time * 0.9 + f.ph) * 0.03;
+      f.mesh.position.copy(f.pos); f.mesh.rotation.set(0, f.yaw, rz, 'YXZ');
+      return;
+    }
+    setPose(f, 'swim');
+    // on the way: nose up to rise (upright at the top), nose down to go back below; facing where they go, or you
+    let pitch;
+    if (f.u <= 0.001) pitch = pitchB;
+    else if (rising) pitch = lerp(pitchB, -Math.PI / 2 + 0.05, sstep(0, 0.9, f.u));
+    else pitch = lerp(pitchB, -Math.PI / 2 + 0.05, sstep(0.75, 1, f.u)) + 0.9 * Math.sin(Math.PI * clamp(f.u / 0.8, 0, 1));
+    const yawT = f.u > 0.001 ? (rising ? Math.atan2(px, pz) : Math.atan2(_h.x - f.pos.x, _h.z - f.pos.z)) : yawB;
+    f.yaw = turnTo(f.yaw, yawT, damp(f.u > 0.001 ? 3 : 1.5, dt)); f.pitch = pitch;
+    const busy = f.idle === 'hard' ? 1.5 : f.idle === 'grumble' ? 0.55 : 1;
+    strokes(f, TUNE.SWIM_RATE * busy * (f.play ? 1.2 : 1), 1, dt, calm);
+    f.mesh.position.copy(f.pos); f.mesh.rotation.set(pitch, f.yaw, 0, 'YXZ');
+  }
+  // where a worker carries a coral piece (js/mend.js): in front of the flippers, whatever their pose
+  const HOLD = { swim: new THREE.Vector3(0.12, -0.2, 0.36), tread: new THREE.Vector3(0.22, 0.02, 0.3), twave: new THREE.Vector3(0.22, 0.02, 0.3), sit: new THREE.Vector3(0, 0.62, 0.38) };
+  function holdAt(id, out) {
+    const f = folk[id]; if (!f) return null;
+    f.mesh.updateMatrixWorld();
+    return f.mesh.localToWorld(out.copy(HOLD[f.pose] || HOLD.tread));
+  }
+
   const api = {
-    TUNE, folk, list, riders, CAST, LOOPS, SPOTS,
+    TUNE, folk, list, riders, CAST, LOOPS, SPOTS, B,
     // where one of them is now ({ x, y, z }), or null if they are not out
     where(id) { const f = folk[id]; return f && f.on ? f.pos : null; },
-    place,                                             // (id, { x, y, z, yaw, at?, air?, turn? } | null): stand them somewhere, or put them away
+    place,                                             // (id, { x, z, yaw, turn?, hx?, hy?, hz?, wander? } | null): their place in the water, or put them away
     setIdle(id, kind) { if (folk[id]) folk[id].idle = kind; },   // 'stand' | 'wave' | 'hop' | 'work' | 'hard' | 'grumble' (mending day's)
+    holdAt,                                            // (id, outVec3): where they carry something (mending day's coral)
     // a real stallion for a rider (js/stallion.js's handle: pos, yaw, pitch), or null for the plain one
     setMount(id, h) { const r = folk[id]?.rider; if (r) { r.real = h || null; if (h) r.mount.visible = false; } },
     // ch3 part 7: park a rider at { x, y (the seat), z, yaw } off their loop (mending day), or null: ride on from there,
-    // picking the loop up at its nearest point
+    // picking the loop up at its nearest point (7c: a parked rider sits at the surface, whatever y says)
     park(id, spot) {
       const r = folk[id]?.rider; if (!r) return;
       if (spot) { r.park = { x: spot.x, y: spot.y, z: spot.z, yaw: spot.yaw || 0 }; r.yaw = r.park.yaw; r.rein = 0; r.linger = 0; r.talked = false; return; }
@@ -533,6 +787,7 @@ export function createCowboys(C) {
       active = true;
       if (!rowsIn) { rowsIn = true; for (const f of list) C.act.add(f.row); }
       for (const r of riders) ride(r, 0, C.P, 0, true, null);
+      for (const f of list) if (f.kind === 'swim' && f.on) { f.u = 0; f.up = false; }
     },
     end() { active = false; for (const f of list) { f.mesh.visible = false; f.shown = false; } for (const r of riders) r.mount.visible = false; },
     update(dt, P, time, camera) {
@@ -542,38 +797,20 @@ export function createCowboys(C) {
       const see2 = TUNE.SEE * TUNE.SEE;
       const helloDue = !ch3.s.talked.includes('hello');
       for (const r of riders) ride(r, dt, P, time, calm, speaker);
-      // the porch folk stand on Saddle Key, whose top is only drawn from above the water (js/surface.js's topside): from
-      // under it they are not drawn either (nor their marks), though TALK still reaches them from the water off the porch
-      const ts = hooks.topside, under = ts?.waveY ? cam.y <= ts.waveY(cam.x, cam.z) + 0.02 : cam.y <= 0;
       for (const f of list) {
         if (!f.on) { f.shown = false; if (f.mesh.visible) f.mesh.visible = false; continue; }
         const dx = cam.x - f.pos.x, dy = cam.y - f.pos.y, dz = cam.z - f.pos.z, c2 = dx * dx + dy * dy + dz * dz;
         f.shown = c2 < see2;
-        const vis = f.shown && !(f.air && under);
+        const vis = f.shown;
         if (vis !== f.mesh.visible) f.mesh.visible = vis;
         const far = c2 > FAR * FAR;   // (the half-ring skin)
         if (f.far.visible !== far) { f.far.visible = far; f.near.visible = !far; }
         if (f.rider) { if (!f.rider.real && f.rider.mount.visible !== vis) f.rider.mount.visible = vis; continue; }
+        if (f.kind === 'swim') { swimmer(f, dt, P, time, calm, speaker); continue; }
         if (!vis) continue;
-        // on their feet: they turn to you when you are near, breathe, and wave or hop a little
-        const px = P.pos.x - f.pos.x, pz = P.pos.z - f.pos.z, d2 = px * px + pz * pz;
-        if (f.turn) f.yaw = turnTo(f.yaw, d2 < 30 * 30 ? Math.atan2(px, pz) : f.yaw0, damp(3, dt));
+        const px = P.pos.x - f.spot.x, pz = P.pos.z - f.spot.z, d2 = px * px + pz * pz;
         const kind = f.id === 'hattie' && helloDue && d2 < 45 * 45 ? 'wave' : f.idle;
-        const m = f.mesh, t = time + f.ph;
-        let y = f.pos.y, rz = 0, rx = 0, sy = 1;
-        if (!calm) {
-          sy = 1 + Math.sin(t * 1.7) * 0.012;
-          if (f.sit) rx = Math.sin(t * 1.3) * 0.09;                                     // the rocking chair
-          else if (kind === 'wave') { rz = Math.sin(t * 7) * 0.1; y += Math.abs(Math.sin(t * 3.5)) * 0.09; }
-          else if (kind === 'hop' || f.h < 1.1) { const k = Math.max(0, Math.sin(t * 1.1)) ** 8; y += k * 0.16; rz = Math.sin(t * 2.2) * 0.04; }
-          else if (kind === 'work') { rx = 0.16 + Math.sin(t * 2.4) * 0.12; }
-          else if (kind === 'hard') { rx = 0.24 + Math.sin(t * 4.2) * 0.2; y += Math.abs(Math.sin(t * 2.1)) * 0.05; }   // ch3 part 7: working hardest (Jinx, mending day)
-          else if (kind === 'grumble') { rz = Math.sin(t * 0.7) * 0.05; rx = -0.06; }   // ch3 part 7: arms folded, grumbling, leaning back
-          else rz = Math.sin(t * 0.9) * 0.025;
-        }
-        m.position.set(f.pos.x, y, f.pos.z);
-        m.rotation.set(rx, f.yaw, rz, 'YXZ');
-        m.scale.set(f.h * f.wide, f.h * sy, f.h);
+        tread(f, dt, P, time, calm, kind);
       }
     },
   };

@@ -286,7 +286,7 @@ export function createCare(C) {
   Object.assign(api, {
     begin() {
       active = true; newRest();
-      // at the stall front the jobs have BUBBLE, not Dusty's TALK (Dusty stands by the stall): while your stallion is in
+      // at the stall front the jobs have BUBBLE, not Dusty's TALK (Dusty swims by the stalls, up in the air pocket to talk): while your stallion is in
       // its stall or walking in, with jobs left, Dusty's row stays quiet within the jobs' reach (TALK from further off)
       const dusty = C.act.rows?.find((r) => r.id === 'talk-dusty');
       if (dusty && !dusty.careQuiet) {

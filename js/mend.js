@@ -464,13 +464,15 @@ export function createMend(C) {
   const facing = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
   const STAND = {}, PARK = {};
   {
-    const stand = (id, a, R, o = {}) => { const p = ring(a, R), fy = floorY(p.x, p.z); const r = ring(a, cr.r); STAND[id] = { x: p.x, y: fy, z: p.z, yaw: o.out ? facing(p.x, p.z, r.x, r.z) : facing(p.x, p.z, cr.x, cr.z), turn: !!o.turn, idle: o.idle || 'stand' }; };
+    // ch3 part 7c: nobody stands on the sand. Each has a spot at the surface (treading there, or coming up there to
+    // talk); the swimmers (js/cowboys.js 'swim') work below it, hovering over the sand: hy is how high they swim
+    const stand = (id, a, R, o = {}) => { const p = ring(a, R), fy = floorY(p.x, p.z); const r = ring(a, cr.r); STAND[id] = { x: p.x, y: fy, z: p.z, yaw: o.out ? facing(p.x, p.z, r.x, r.z) : facing(p.x, p.z, cr.x, cr.z), turn: !!o.turn, idle: o.idle || 'stand', hx: p.x, hy: fy + (o.hy ?? 2.0), hz: p.z, wander: o.wander ?? 0 }; };
     stand('hattie', 4.2, cr.r + 2.6, { turn: true });
     stand('dusty', 1.02, cr.r - 2.2, { out: true, idle: 'work' });
     stand('barnaby', 2.19, cr.r - 2.2, { out: true, idle: 'work' });
     stand('jinx', 3.29, cr.r - 2.2, { out: true, idle: 'grumble' });
     stand('hollis', 6.2, cr.r + 3.4);
-    stand('pip', 6.05, cr.r + 5.2, { turn: true }); stand('tumble', 6.42, cr.r + 5.0, { turn: true });
+    stand('pip', 6.05, cr.r + 5.2, { turn: true, hy: 2.4, wander: 1.2 }); stand('tumble', 6.42, cr.r + 5.0, { turn: true, hy: 2.2, wander: 1.1 });
     const park = (id, a, R) => { const p = ring(a, R); PARK[id] = { x: p.x, y: floorY(p.x, p.z) + 1.6, z: p.z, yaw: facing(p.x, p.z, cr.x, cr.z) }; };
     park('sunny', GA, cr.r + 2.8); park('rosa', 5.3, cr.r + 4.2); park('abe', 3.25, cr.r + 3.8);
   }
@@ -503,9 +505,8 @@ export function createMend(C) {
     for (let k = 0; k < WORKERS.length; k++) {
       const id = WORKERS[k], f = cb?.folk?.[id], inst = 5 + k;
       if (!on || !f || !f.on || !f.mesh.visible || where[id] !== 'mend') { loose.setMatrixAt(inst, m4.makeScale(0, 0, 0)); continue; }
-      f.mesh.updateMatrixWorld();
-      v1.copy(HOLD); if (f.sit) v1.set(0, 0.62, 0.38);
-      f.mesh.localToWorld(v1);
+      if (cb.holdAt) cb.holdAt(id, v1);   // ch3 part 7c: in front of their flippers, swimming, treading or in the saddle
+      else { f.mesh.updateMatrixWorld(); v1.copy(HOLD); if (f.sit) v1.set(0, 0.62, 0.38); f.mesh.localToWorld(v1); }
       let s = 0.62, tilt = 0.5;
       if (id === 'abe' && abe.t >= 0) {   // dropped: it falls to the sand, lies a moment, and Abe has it back
         abe.t += dt;

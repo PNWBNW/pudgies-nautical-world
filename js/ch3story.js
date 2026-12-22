@@ -226,7 +226,7 @@ export function createCh3Story(C) {
     });
   }
 
-  // your head is up in the open air, where Ma Hattie on the pier can be seen: the sea's own surface (not the Wet Barn's
+  // your head is up in the open air, where Ma Hattie, treading water off the pier, can be seen: the sea's own surface (not the Wet Barn's
   // air pocket, not a cave), not under the pier's planks, not over the barn's roof and platform
   const pier = L.pier, barn = L.wetBarn;
   function inOpenAir(p) {
