@@ -300,3 +300,6 @@ The `tide` coat's label is now 'Ocean blue' (js/stallions.js COAT_LABEL), so car
 
 ## Addendum 9 (orchestrator, 00:40 UTC Dec 22)
 Part 7 passed. Leftover for wave 3 (part 10 polish or earlier): on mending day nothing guides a player from the Wet Barn to corral #3 (glows hidden beyond TUNE.SEE 95 m; the door is 112.8 m away; glow columns stop under the surface). Give the snorkel player a visible pointer (e.g. a surface marker/ripple or the usual waypoint) without new spoken lines.
+
+## Addendum 10 (orchestrator, Dec 22; Joshua's call, doc "Decided" 10)
+Penguins in the water SWIM. No ranch penguin ever stands on the sea floor, a pier, a porch or an island in play. Anyone you can talk to waits AT THE SURFACE, treading water (penguin.js `tread`, root pitched -PI/2) with a gentle bob and turning to face you; underwater helpers (Wet Barn, mending day, the snail kids) hover and swim with flipper strokes and rise to the surface to talk. Riders stay seated on their stallions. cowboys.js today bakes static 'stand'/'wave'/'sit' poses; part 7c replaces standing with swimming/treading. Parts 8, 9 and 10 must follow this too (Ma Hattie at the derby line treads water at the surface; Hollis, Pip and Tumble are in the water by the porch).

@@ -50,9 +50,9 @@ export function createStallions(C) {
     TRAVEL: 5.6,        // m/s, on its way to another band (a swimmer cruises at 6.5, so a child can follow the trail)
     GALLOP: 14,         // m/s at speed 1 (the model's own scale: 0.65 is a 9 m/s cruise)
   };
-  const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), eul = new THREE.Euler(0, 0, 0, 'YXZ');
+  const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), camDir = new THREE.Vector3(), eul = new THREE.Euler(0, 0, 0, 'YXZ');
   const all = [];
-  let favT = 0, favToastAt = -99, seedN = 0;
+  let favT = 0, favToastAt = -99, seedN = 0, cam = null;
 
   // ---------- the bands' homes: between each Whisper Weed patch and its grape flat, a little out to open water ----------
   const homes = (L.weeds || []).map((w, i) => {
@@ -73,7 +73,7 @@ export function createStallions(C) {
       s, group: g, pos: g.position, yaw: 0, pitch: 0, roll: 0, coat, tack: !!opts.saddled, visible: false, kind,
       mood: { fear: 0, crest: 0, tail: 0, lean: 0, chew: 0, tired: 0 },
       speed: 0, turn: 0, spooked: false, eating: false, alert: 0, look: null, moodName: 'calm',
-      vel: new THREE.Vector3(), home: -1, owner: null, wild: kind === 'wild', far: true, state: 'wander', t: 0, tgt: new THREE.Vector3(), seen: 0, settle: 0, rehoming: false,
+      vel: new THREE.Vector3(), home: -1, owner: null, wild: kind === 'wild', far: true, state: 'wander', t: 0, tgt: new THREE.Vector3(), seen: 0, lookAng: Infinity, settle: 0, rehoming: false,
     };
     all.push(h);
     return h;
@@ -164,7 +164,10 @@ export function createStallions(C) {
       if (h.t <= 0) { h.state = 'wander'; h.t = 2 + C.rand() * 3; }
     } else if (h.state === 'graze') {
       want = 0; eat = true;
-      if (h.t <= 0) { h.state = 'wander'; pickTarget(h); h.t = 3 + C.rand() * 5; }
+      // part 7b: grazing, it still notices a slow penguin looking its way: it lifts its head, looks back, and the look
+      // counts (so a child's pick answers within a second, grazing or not); it goes on grazing as soon as you look away
+      if (curious(h, P, dx, dy, dz, d, pv, dt)) { eat = false; look = P.pos; mood = 'curious'; if (h.t < 1) h.t = 1; }
+      else if (h.t <= 0) { h.state = 'wander'; pickTarget(h); h.t = 3 + C.rand() * 5; }
     } else if (h.state === 'travel') {   // (rehomed: on its way to another band; a swimmer, at 6.5 m/s, keeps up)
       const left = Math.hypot(h.pos.x - h.tgt.x, h.pos.z - h.tgt.z);
       want = h.rehoming && left > 25 ? TUNE.TRAVEL : 4.5;
@@ -183,16 +186,32 @@ export function createStallions(C) {
       }
       if (h.t > 0 && h.state === 'wander') want = TUNE.WANDER * 0.35;   // (a pause at each spot)
       // curious: a slow penguin a little way off, looking its way: it looks back (and becomes the favourite)
-      if (d > TUNE.SHY_R && d < TUNE.CURIOUS_R && pv < 2.2) {
-        v1.set(-dx, -dy, -dz).multiplyScalar(-1 / (d || 1));   // (from the penguin to it)
-        const ang = Math.acos(clamp(v1.dot(P.fwd), -1, 1));
-        if (ang < TUNE.CURIOUS_CONE) { look = P.pos; mood = 'curious'; want *= 0.3; h.seen += dt; } else h.seen = Math.max(0, h.seen - dt);
-      } else h.seen = Math.max(0, h.seen - dt * 2);
+      if (curious(h, P, dx, dy, dz, d, pv, dt)) { look = P.pos; mood = 'curious'; want *= 0.3; }
     }
-    if (h.state === 'graze') { look = null; }
+    if (h.state === 'graze' && mood !== 'curious') { look = null; }
     steer(h, dt, want, eat ? 0.32 : 0);
     h.eating = eat && h.state === 'graze' && Math.abs(h.pos.y - h.tgt.y) < 0.6; h.spooked = spook; h.alert = alert; h.look = look; h.moodName = mood;
     return d;
+  }
+  // looked at: a slow penguin (under 2.2 m/s) SHY_R to CURIOUS_R away whose facing, or whose view (the camera: a
+  // snorkeller at the top looks down past its own nose), is within CURIOUS_CONE of it. Counts h.seen up while it is, and
+  // down when not (no allocation: v1 and v2 are scratch)
+  function curious(h, P, dx, dy, dz, d, pv, dt) {
+    if (d > TUNE.SHY_R && d < TUNE.CURIOUS_R && pv < 2.2) {
+      const P = C.P || C.hooks?.player;
+      let ang = Math.PI;
+      if (P?.fwd) ang = Math.acos(clamp((dx * P.fwd.x + dy * P.fwd.y + dz * P.fwd.z) / (d || 1), -1, 1));   // (from the penguin to it)
+      if (ang >= TUNE.CURIOUS_CONE && cam) {
+        v1.set(h.pos.x - cam.position.x, h.pos.y - cam.position.y, h.pos.z - cam.position.z);
+        const cd = v1.length();
+        if (cd > 1e-3) ang = Math.min(ang, Math.acos(clamp(v1.dot(camDir) / cd, -1, 1)));
+      }
+      if (ang < TUNE.CURIOUS_CONE) { h.seen += dt; h.lookAng = ang * d; return true; }   // (lookAng: how far off the middle, in metres at its distance: about how many bodies off)
+      h.seen = Math.max(0, h.seen - dt);
+      return false;
+    }
+    h.seen = Math.max(0, h.seen - dt * 2);
+    return false;
   }
   // swim toward h.tgt at `want` m/s, turning the way a seahorse does (it faces where it goes), pitched by `nose`
   function steer(h, dt, want, nose = 0) {
@@ -242,11 +261,19 @@ export function createStallions(C) {
     end() { for (const h of all) h.group.visible = false; },
     update(dt, P, time, camera) {
       if (!P) return;
-      let best = null, bs = 0;
+      cam = camera || null;
+      if (cam) cam.getWorldDirection(camDir);   // (once a frame, for curious())
+      let best = null, bs = 0, aimed = null, ba = Infinity;
       for (const h of wild) {
+        h.lookAng = Infinity;
         if (!h.owner) herdStep(h, dt, P, time);
         if (!h.owner && h.seen > bs) { bs = h.seen; best = h; }
+        // (part 7b: of those looked at long enough, the one nearest the middle of your view right now wins (measured in its
+        // own size: a near one a little below the middle beats a far one just above it), so with two in view the one a
+        // child is aiming at is the one picked)
+        if (!h.owner && h.seen >= TUNE.FAV_AFTER && h.lookAng < ba) { ba = h.lookAng; aimed = h; }
       }
+      if (aimed) { best = aimed; bs = aimed.seen; }
       // a favourite: the one that has looked back at you longest just now (it stays yours until another one does)
       if (best && bs >= TUNE.FAV_AFTER && best !== api.fav) {
         api.fav = best; favT = time;

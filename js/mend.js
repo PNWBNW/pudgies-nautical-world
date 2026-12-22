@@ -220,6 +220,126 @@ export function createMend(C) {
   ropeMat.userData.inkFlat = true;   // ink: hard planes, as the course ropes
   // (mergeColored gives a colour attribute; the rope's material ignores it)
 
+  // ---------- the way there (part 7b): the corral is 113 m from the Wet Barn's door, past the barn's own corner and the
+  // south shore of Marlow Island, and its glows are too far off to see. So on mending day (until the five pieces are set)
+  // a beacon of warm light stands up out of the water over corral #3, seen across the lagoon from the top, and the ranch
+  // has set a line of little lantern floats from the barn door round the barn and the island's shore to the corral: swim
+  // float to float (each one is in plain sight of the one before, by a clear straight swim), or straight for the light
+  // once nothing is in the way. Nothing is said; it is all to be seen. Made now, hidden; three draw calls when shown ----------
+  const thinFog = (mat, key) => {   // (glows carry further than colours do: the fog the world's glowing things have)
+    mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', '#ifdef USE_FOG\n\tgl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, 1.0 - exp(-fogDensity * fogDensity * 0.14 * vFogDepth * vFogDepth));\n#endif'); };
+    mat.customProgramCacheKey = () => 'ch3-mend-' + key;
+    return mat;
+  };
+  const wb = L.wetBarn, M = L.marlow;
+  const ROUTE = (() => {   // the floats' places: [{ x, z }], from outside the barn door to the corral's near side
+    if (!wb || !wb.door) return [];
+    const clear = (x, z) => solidD(x, -0.4, z) > 2.2 && solidD(x, -1.2, z) > 1.6 && floorY(x, z) < -1.4;
+    const A = { x: wb.door.x - 3.5, z: wb.z0 - 6 };   // round the barn's south-west corner, clear of its eaves
+    const ax = A.x - cr.x, az = A.z - cr.z, al = Math.hypot(ax, az) || 1, B = { x: cr.x + (ax / al) * (cr.r + 6), z: cr.z + (az / al) * (cr.r + 6) };
+    // the line from A to B, bowed out round the island's shore: a sample inside the shore's ellipse (grown by 9 m) is
+    // pushed straight out of it, then on outward until the water there is open and deep enough
+    const path = [];
+    const n = Math.max(2, Math.ceil(Math.hypot(B.x - A.x, B.z - A.z)));
+    for (let i = 0; i <= n; i++) {
+      let x = A.x + (B.x - A.x) * (i / n), z = A.z + (B.z - A.z) * (i / n);
+      if (M) {
+        const ex = (x - M.x) / ((M.rx || M.r) + 9), ez = (z - M.z) / ((M.rz || M.r) + 9), q = Math.hypot(ex, ez);
+        if (q < 1 && q > 1e-3) { x = M.x + (x - M.x) / q; z = M.z + (z - M.z) / q; }
+        for (let k = 0; k < 30 && !clear(x, z) && i > 0 && i < n; k++) { const dx = x - M.x, dz = z - M.z, dl = Math.hypot(dx, dz) || 1; x += (dx / dl) * 0.5; z += (dz / dl) * 0.5; }
+      }
+      path.push({ x, z, s: 0 });
+    }
+    for (let i = 1; i < path.length; i++) path[i].s = path[i - 1].s + Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z);
+    // a float every ~16 m along it (and the last at B); then wherever the straight swim between two would touch rock,
+    // another between them
+    const SPACE = 16, total = path[path.length - 1].s, idx = [0];
+    for (let i = 1; i < path.length - 1; i++) if (path[i].s - path[idx[idx.length - 1]].s >= SPACE && total - path[i].s >= SPACE * 0.5) idx.push(i);
+    idx.push(path.length - 1);
+    const open = (a, b) => { const L2 = Math.hypot(b.x - a.x, b.z - a.z); for (let t = 0; t <= L2; t += 0.75) { const x = a.x + (b.x - a.x) * (t / (L2 || 1)), z = a.z + (b.z - a.z) * (t / (L2 || 1)); if (solidD(x, -0.4, z) < 1.4) return false; } return true; };
+    for (let k = 0; k < idx.length - 1 && idx.length < 24; k++) {
+      if (!open(path[idx[k]], path[idx[k + 1]]) && idx[k + 1] - idx[k] > 1) { idx.splice(k + 1, 0, (idx[k] + idx[k + 1]) >> 1); k--; }
+    }
+    return idx.map((i) => ({ x: path[i].x, z: path[i].z }));
+  })();
+  const NF = Math.max(1, ROUTE.length);
+  // a lantern float: a red-and-cream bob, a short post with a lantern on top, and under it a line down to a glowing
+  // weight, so it shows from below the surface as well as above (~190 triangles; the lights are a second, unlit mesh)
+  const floatGeo = mergeColored([
+    { geo: new THREE.CylinderGeometry(0.34, 0.3, 0.14, 10), pos: [0, 0.07, 0], color: '#fff3dc' },
+    { geo: new THREE.CylinderGeometry(0.3, 0.2, 0.18, 10), pos: [0, -0.09, 0], color: '#d9534a' },
+    { geo: new THREE.CylinderGeometry(0.035, 0.035, 0.5, 5), pos: [0, 0.38, 0], color: '#8a5a34' },
+    { geo: new THREE.ConeGeometry(0.17, 0.14, 6), pos: [0, 0.78, 0], color: '#3a2a20' },
+    { geo: new THREE.CylinderGeometry(0.018, 0.018, 0.8, 4), pos: [0, -0.55, 0], color: '#7a9a3a' },
+  ]);
+  const floatMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const floats = new THREE.InstancedMesh(floatGeo, floatMat, NF);
+  floats.frustumCulled = false; floats.name = 'ch3-mend-floats'; floats.visible = false; floats.count = ROUTE.length;
+  for (let i = 0; i < NF; i++) floats.setMatrixAt(i, m4.makeScale(0, 0, 0));
+  scene.add(floats);
+  const lampGeo = mergeColored([
+    { geo: new THREE.SphereGeometry(0.14, 8, 6), pos: [0, 0.62, 0], color: '#ffe08a' },
+    { geo: new THREE.SphereGeometry(0.22, 8, 6), pos: [0, -1.0, 0], color: '#ffd35c' },
+  ]);
+  const lampMat = thinFog(new THREE.MeshBasicMaterial({ vertexColors: true }), 'lamp-1');
+  const lamps = new THREE.InstancedMesh(lampGeo, lampMat, NF);
+  lamps.frustumCulled = false; lamps.name = 'ch3-mend-lamps'; lamps.visible = false; lamps.count = ROUTE.length;
+  for (let i = 0; i < NF; i++) lamps.setMatrixAt(i, m4.makeScale(0, 0, 0));
+  scene.add(lamps);
+  // the beacon: a column of warm light from the corral's sand up through the surface and 10 m into the air, strongest
+  // at the water, with a ring of light on the water round it
+  const BEACON_TOP = 10;
+  const beaconGeo = (() => {
+    const fy = floorY(cr.x, cr.z), h = BEACON_TOP - fy;
+    const colG = new THREE.CylinderGeometry(1.0, 1.2, h, 16, 14, true); colG.translate(0, fy + h / 2, 0);
+    const ring = new THREE.RingGeometry(1.2, 2.1, 28, 1); ring.rotateX(-Math.PI / 2); ring.translate(0, 0.04, 0);
+    const parts = [];
+    for (const [g, isCol] of [[colG, true], [ring, false]]) {
+      const gg = g.toNonIndexed(), p = gg.attributes.position, c = [];
+      // (linear colours: a deep warm orange at the water going gold up the column, strong enough to read against the
+      // pale evening sky at the horizon as well as the blue water; in the air it thins toward the top but never to nothing)
+      for (let i = 0; i < p.count; i++) {
+        const y = p.getY(i), t = clamp(y / BEACON_TOP, 0, 1);
+        const k = !isCol ? 0.75 : y > 0 ? 0.92 - 0.55 * t : 0.5 + 0.4 * Math.max(0, 1 + y / -fy);
+        c.push(1, 0.2 + 0.32 * t, 0.02, k);
+      }
+      gg.setAttribute('color', new THREE.Float32BufferAttribute(c, 4)); gg.deleteAttribute('uv'); gg.deleteAttribute('normal'); parts.push(gg); g.dispose();
+    }
+    const out = new THREE.BufferGeometry(), nv = parts.reduce((a, g) => a + g.attributes.position.count, 0);
+    const P = new Float32Array(nv * 3), Cc = new Float32Array(nv * 4); let o = 0;
+    for (const g of parts) { P.set(g.attributes.position.array, o * 3); Cc.set(g.attributes.color.array, o * 4); o += g.attributes.position.count; g.dispose(); }
+    out.setAttribute('position', new THREE.BufferAttribute(P, 3)); out.setAttribute('color', new THREE.BufferAttribute(Cc, 4));
+    return out;
+  })();
+  const beaconMat = thinFog(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }), 'beacon-1');
+  beaconMat.userData.inkKind = 0;   // ink: a glow, drawn after the ink, never outlined
+  const beacon = new THREE.Mesh(beaconGeo, beaconMat);
+  beacon.position.set(cr.x, 0, cr.z); beacon.name = 'ch3-mend-beacon'; beacon.visible = false; beacon.frustumCulled = false;
+  scene.add(beacon);
+  let guideK = 0, guideShown = false;
+  function guide(dt, cp, calm) {
+    const want = on && count() < 5;
+    guideK += ((want ? 1 : 0) - guideK) * damp(2.5, dt);
+    if (!want && guideK < 0.02) guideK = 0;
+    const show = guideK > 0;
+    beacon.visible = show; floats.visible = show && ROUTE.length > 0; lamps.visible = floats.visible;
+    if (!show) { guideShown = false; return; }
+    // the beacon dims as you come to the corral (the glowing spots take over there), never quite out
+    const dc = Math.hypot(cp.x - cr.x, cp.z - cr.z);
+    beaconMat.opacity = guideK * (0.3 + 0.7 * clamp((dc - 18) / 24, 0, 1)) * (calm ? 1 : 0.88 + 0.12 * Math.sin(time * 1.7));
+    // the floats ride the water (a gentle bob; still under reduced motion)
+    if (!guideShown || !calm) {
+      for (let i = 0; i < ROUTE.length; i++) {
+        const f = ROUTE[i], bob = calm ? 0 : Math.sin(time * 1.3 + i * 1.7) * 0.05, tip = calm ? 0 : Math.sin(time * 1.1 + i) * 0.06;
+        eu.set(tip, i * 0.9, tip * 0.6, 'YXZ'); qq.setFromEuler(eu);
+        m4.compose(v1.set(f.x, bob, f.z), qq, sc.setScalar(1));
+        floats.setMatrixAt(i, m4); lamps.setMatrixAt(i, m4);
+      }
+      floats.instanceMatrix.needsUpdate = true; lamps.instanceMatrix.needsUpdate = true;
+      guideShown = true;
+    }
+  }
+
   // ---------- the pips by the air bar ----------
   const pip = hud.airSlot ? hud.airSlot('ch3-mend-pips') : document.createElement('span');
   pip.innerHTML = CORAL_SVG.replace('<svg ', '<svg data-k="piece" ') + KELP_SVG.replace('<svg ', '<svg data-k="strand" ');
@@ -464,6 +584,7 @@ export function createMend(C) {
     // the gate's rope: frayed through on mending day until Sunny ties the new one
     const frayed = on && !roped();
     ropeFrayed.visible = frayed; ropeWhole.visible = !frayed;
+    guide(dt, cp, calm);
   }
 
   function enter() {   // mending day has begun (a dive in step 'mend', or the saddle card just now)
@@ -540,7 +661,8 @@ export function createMend(C) {
     state: () => ({ on, ring: whole.filter(Boolean).length, held, holdStrand, filled: filled.slice(), mended: ch3.s.mended, rope: roped(), supperT, where: { ...where }, abe: abe.drops }),
     // (for tests) where things are, and the jobs done at once
     pieces: PIECES, gaps: GAPS, kelpAt: KELP, strandAt: STRAND, gate: GATE,
-    meshes: { loose, set, glow, kelp, strand, ropeWhole, ropeFrayed },
+    meshes: { loose, set, glow, kelp, strand, ropeWhole, ropeFrayed, floats, lamps, beacon },
+    route: ROUTE, beaconTop: BEACON_TOP,
     pickNow(i = PIECES.findIndex((p) => p.where === 'sand')) { return i >= 0 && pick(i); },
     plantNow(g = filled.indexOf(false)) { return g >= 0 && plant(g); },
     strandNow: () => takeStrand(),

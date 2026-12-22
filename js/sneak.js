@@ -18,6 +18,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { RIDE_SEAT } from './penguin.js';
 import { floorY } from './world.js';
+import { COATS } from './stallion.js';
 
 const CSS = `
 #stick .ch3-creep { position: absolute; left: 50%; top: 50%; width: 72px; height: 72px; margin: -36px 0 0 -36px; border-radius: 50%; border: 2px solid rgba(196, 255, 170, 0.7); box-shadow: 0 0 10px rgba(160, 240, 140, 0.45), inset 0 0 8px rgba(160, 240, 140, 0.3); opacity: 0; transition: opacity 0.3s; pointer-events: none; }
@@ -105,7 +106,17 @@ export function createSneak(C) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat tsW = aMorph.w < 0.5 ? uMorph.x : aMorph.w < 1.5 ? uMorph.y : aMorph.w < 2.5 ? uMorph.z : aMorph.w < 3.5 ? uMorph.w : aMorph.w < 4.5 ? uMorph2.x : aMorph.w < 5.5 ? uMorph2.y : aMorph.w < 6.5 ? uMorph2.z : uMorph2.w;\nif (aMorph.w > 0.5 && aMorph.w < 1.5) { float tsF = 1.0 - clamp((1.0 - uMorph2.x) * 4.0, 0.0, 1.0); tsW *= tsF * tsF; }\ntransformed += aMorph.xyz * tsW + aBow * (4.0 * tsW * (1.0 - tsW));');
   };
   ghostMat.customProgramCacheKey = () => 'ch3-stallion-ghost-1';
-  let ghost = null, ghostOf = null, ghostK = 0;
+  let ghost = null, ghostOf = null, ghostK = 0, ghostCoat = null;
+  // part 7b: the ghost takes the visitor's coat, softened toward white (a pale glow in the weed that is plainly that
+  // colour), so from the hiding place a child can see it is the one they picked
+  const GHOST_PALE = new THREE.Color(0xe8fff4).convertLinearToSRGB(), GHOST_TINT = 0.85, ghostTmp = new THREE.Color();
+  function tintGhost(coat) {   // (mixed as the eye sees colour, in sRGB: a linear mix stays near white for the dark coats)
+    ghostCoat = coat;
+    const c = COATS[coat];
+    ghostMat.color.copy(GHOST_PALE);
+    if (c) ghostMat.color.lerp(ghostTmp.setHex(c.body).convertLinearToSRGB(), GHOST_TINT);
+    ghostMat.color.convertSRGBToLinear();
+  }
   // ---------- the view leans toward it: hiding in the weed you are above it and the chase camera is above you, so it
   // sits under you at the foot of the screen; within AIM_R the camera turns part way to it (main.js placed it; this
   // frame only, eased in and out: no shake, nothing under reduced motion that isn't a slow turn) ----------
@@ -227,7 +238,7 @@ export function createSneak(C) {
     // a word on what startled it: the design's first-spook tip for being seen, heard or too fast; a dash or a bubble ring
     // has its own gentle line (a toast, once a dive each: nothing new is saved)
     if (why === 'dash' || why === 'ring') {
-      if (!said.has(why)) { said.add(why); hud.toast(why === 'dash' ? 'Splash! <small>Creep in close through the weed. DASH when the ring is on it.</small>' : 'Bubbles! <small>The ring made it jump. It will be back soon.</small>'); }
+      if (!said.has(why)) { said.add(why); hud.toast(why === 'dash' ? 'Splash! <small>Creep in close through the weed. DASH when the ring is on it.</small>' : 'Your bubbles made it jump. <small>It will be back soon.</small>'); }
     } else C.tip?.('tip-spook', 'Too fast! <small>Stay in the thick weed and creep.</small>');   // (once ever)
     api.log.push({ ev: 'bolt', t: +time.toFixed(2), why });
   }
@@ -514,6 +525,7 @@ export function createSneak(C) {
           const u = m.material.userData.uniforms;
           if (u) { ghostUni.uMorph.value.copy(u.uMorph.value); ghostUni.uMorph2.value.copy(u.uMorph2.value); }
           ghostMat.opacity = 0.5 * ghostK;
+          if (ghostCoat !== gv.h.coat) tintGhost(gv.h.coat);
         }
       }
       // the shimmer fades as the stallion comes in

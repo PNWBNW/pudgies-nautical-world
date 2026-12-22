@@ -62,11 +62,19 @@ export function createGrapes(C) {
   const SOL = world.solids?.withRocks || world.solids;   // (rock, the big boulders too: as the diver meets them)
   const dist = (x, y, z) => (SOL?.dist ? SOL.dist(x, y, z) : 9);
   const v1 = new THREE.Vector3(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3();
-  const RIPE = new THREE.Color('#7fe04a'), PALE = new THREE.Color('#d6e6a6'), BAIT = new THREE.Color('#86e454');
+  // part 7b: ripe reads bright (a vivid green pushed past 1, so even the toon's shadow band stays bright) and a young or
+  // picked one pale, yellowish and duller, a step down in brightness as well as in colour (seen from the surface too)
+  const RIPE = new THREE.Color('#a8ff52').multiplyScalar(1.6), PALE = new THREE.Color('#f0d860').multiplyScalar(0.6), BAIT = new THREE.Color('#8cff4a').multiplyScalar(1.3);
 
   // ---------- the clusters on the flats ----------
   const geo = clusterGeometry();
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  // ink (part 7b): a grape is a round thing, but its low-poly spheres fold at every facet and the ink's crease test drew
+  // each fold. The grapes mark themselves soft (the alpha of the ink's off-screen picture, as the sand does), so the
+  // ink keeps their outlines (where one grape stands in front of another, or of the rock) and drops the facets. Set
+  // before the ink patches the material, with a stable program key; nothing else reads that alpha (the canvas is opaque)
+  mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n\tgl_FragColor.a = 0.5;'); };
+  mat.customProgramCacheKey = () => 'ch3-grapes-soft-1';
   const clusters = [];
   (L.flats || []).forEach((f, fi) => {
     const r = mulberry32(9100 + fi * 31);
@@ -101,15 +109,20 @@ export function createGrapes(C) {
   const patches = (L.weeds || []).map((w) => ({ ...w, cs: Math.cos(w.yaw), sn: Math.sin(w.yaw) }));
   // q < 1: inside the patch's ellipse (the same shape js/waterville.js bakes its density from); and roughly how far
   // outside its edge a point is, in metres
+  // (part 7b: one scratch object, filled in place and returned, so the rows that ask every frame allocate nothing; read
+  // its fields straight away, the next call overwrites them)
+  const near = { i: -1, q: Infinity, edge: Infinity };
   function inPatch(x, z) {
     let best = -1, bq = Infinity, be = Infinity;
     for (let i = 0; i < patches.length; i++) {
       const w = patches[i], dx = x - w.x, dz = z - w.z;
-      const u = (dx * w.cs - dz * w.sn) / (w.w / 2), v = (dx * w.sn + dz * w.cs) / (w.h / 2), qq = Math.hypot(u, v);
-      const edge = qq <= 1 ? 0 : (qq - 1) * (Math.hypot(dx, dz) / qq);
+      const u = (dx * w.cs - dz * w.sn) / (w.w / 2), v = (dx * w.sn + dz * w.cs) / (w.h / 2), qq = Math.sqrt(u * u + v * v);
+      const edge = qq <= 1 ? 0 : (qq - 1) * (Math.sqrt(dx * dx + dz * dz) / qq);
       if (edge < be || (edge === be && qq < bq)) { best = i; bq = qq; be = edge; }
     }
-    return best < 0 ? null : { i: best, q: bq, edge: be };
+    if (best < 0) return null;
+    near.i = best; near.q = bq; near.edge = be;
+    return near;
   }
   // in a patch or within `pad` metres of its edge (under water): its index, else -1
   function zone(P, pad = TUNE.EDGE) {
