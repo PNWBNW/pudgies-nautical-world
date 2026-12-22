@@ -28,7 +28,7 @@ module.exports = async (page, h) => {
     await V.tapB(page);   // TALK: Ma Hattie checks and lines us up
     const s0 = await V.dst(page);
     if (s0.state !== 'lineup' && s0.state !== 'count') { V.check(`seed ${seed}: TALK at the line starts the line-up`, false, JSON.stringify({ a, st: s0.state })); continue; }
-    const extra = {}; for (const k of ['wide', 'lag', 'gain', 'look']) if (process.env[k.toUpperCase()]) extra[k] = +process.env[k.toUpperCase()];
+    const extra = {}; for (const k of ['wide', 'lag', 'gain', 'look', 'bias', 'sway']) if (process.env[k.toUpperCase()]) extra[k] = +process.env[k.toUpperCase()];
     const r = await V.ride(page, { seed, help, react, ringP, ...extra });
     const row = { seed, place: r.place, time: r.time, rings: r.rings, brushes: r.brushes, bumps: r.bumps, items: r.items, tangle: r.tangle.by, helped: r.helped, margin: r.second === null ? 'all home' : +(1200 - r.second).toFixed(0) };
     const evs = await page.evaluate(() => { const D = window.__ch3.parts.derby, c = {}; for (const e of D.log) c[e.ev] = (c[e.ev] || 0) + 1; const stalls = D.log.filter((e) => e.ev === 'stall' || e.ev === 'wobble').map((e) => e.ev[0] + (e.why || '') + '@' + e.t); return { c, stalls: stalls.join(' ') }; });

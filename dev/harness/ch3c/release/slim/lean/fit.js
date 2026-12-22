@@ -26,9 +26,9 @@ module.exports = async (page, h) => {
       const [b0, b1] = R.base[k], [n0, n1] = R.now[k] || [9, 9];
       const f = n0 - Math.max(FLOAT, b0), c = Math.max(0, -n0) - Math.max(0, -b0);
       worstF = Math.max(worstF, n0 > FLOAT ? n0 - b0 : 0); if (c > worstC) { worstC = c; worstK = k; }
-      if (k.includes('dfe6f0')) {   // (Jinx's spurs belong to the feet, which paddle in under the body: judged by the heel)
+      if (k.includes('dfe6f0')) {   // (Jinx's spurs ride on the feet: near the foot, and no deeper in the skin than anything else)
         const [cb, cn] = [R.carry.base[k], R.carry.now[k]]; carried++; spurs += ` spur ${(cb * 100).toFixed(1)}->${(cn * 100).toFixed(1)} cm off the foot`;
-        if (cn > 0.02) bad.push(`${k} off the foot`); continue;
+        if (cn > 0.02) bad.push(`${k} off the foot`); if (c > TOL) bad.push(`${k} ${(-n0 * 100).toFixed(1)} cm deep in the skin`); continue;
       }
       if (b0 > FLOAT && n0 > FLOAT && R.carry) {   // (it never touched the skin: it rides on something else worn, and must still)
         const [cb, cn] = [R.carry.base[k], R.carry.now[k]]; carried++;

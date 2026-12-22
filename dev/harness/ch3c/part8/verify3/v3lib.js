@@ -31,7 +31,7 @@ function botInPage() {
   V.start = (o) => {
     V.o = { seed: 1, help: true, ringP: 0.55, react: 2.5, stopOnHelp: true, look: 9, gain: 1.6, lag: 6, wide: 3, jellies: true, ...o };
     V.rng = mul(V.o.seed * 15485863 + 11);
-    V.take = new Map(); V.helpAt = -1; V.frame = 0; V.aimYaw = null; V.bias = (V.rng() - 0.5) * 2 * V.o.wide; V.ph = V.rng() * 6;
+    V.take = new Map(); V.helpAt = -1; V.frame = 0; V.aimYaw = null; V.bias = (V.rng() - 0.5) * 2 * V.o.wide; if (typeof V.o.bias === 'number') V.bias = V.o.bias; V.ph = V.rng() * 6;
     V.on = true; V.my = 1; V.mx = 0; V.trace = [];
   };
   V.drive = () => {
@@ -43,7 +43,7 @@ function botInPage() {
     } else V.my = 1;
     if (V.frame % o.lag === 0 || V.aimYaw === null) {
       const s = me.s;
-      let lat = V.bias + Math.sin(V.t * 0.35 + V.ph) * 1.5;
+      let lat = V.bias + Math.sin(V.t * 0.35 + V.ph) * (V.o.sway ?? 1.5);
       for (const rg of D.RINGS) { let dd = rg.s - s; if (dd < -D.LEN / 2) dd += D.LEN; if (dd > -1 && dd < 18) { const k = rg.s + 1000 * Math.floor(me.prog / D.LEN); if (!V.take.has(k)) V.take.set(k, V.rng() < o.ringP); if (V.take.get(k)) lat = rg.lat; break; } }
       if (o.jellies) for (const j of D.JELLIES) { let dd = j.s - s; if (dd < -D.LEN / 2) dd += D.LEN; if (dd > 0 && dd < 8) { lat = j.lat; break; } }   // (rides into the jellies)
       lat = Math.max(-6.5, Math.min(6.5, lat));

@@ -90,3 +90,7 @@ Release pass must also cover: Sunny, Rosa and Abe sit BELOW the surface (y -1.1,
 Labs run wf_4b5e0c32-e59 FINISHED: slim (B), fish and details all passed. Release prep run **wf_8da63a37-748** (script ch3-release-prep-*.js, no args): trial-merges now + sea + slim into ch3c/release/merged/build with a repeatable merge.sh, audits all three chapters there, fixes, verifies. `now` = the build frozen at 22:20.
 Still running: wave 3 (wf_82b2a8b4-19c), C body check (wf_2af216e0-f9d).
 FINAL STEP once wave 3, C and prep are done: rerun merge.sh with the finished ch3-build, carry the prep fixes over (3-way, base `now`), audit snails + ending + the derby, full regression, whole-chapter snorkel bot, ship.
+
+## 22:35 UTC Dec 22
+C body check 1: everything proven except Jinx's spurs sinking into the body while treading; fix 1 running. Derby check 3 and the trial merge still running.
+WAITING ON JOSHUA (asked about 22:30): free riding already works anywhere in Waterville once tamed, before and after the derby. Offered (a) a whistle button that calls the stallion from anywhere in Waterville and (b) a Ma Hattie line after the derby inviting free riding. Don't build either until Joshua says yes; the line would go in docs/CHAPTER3.md first.
