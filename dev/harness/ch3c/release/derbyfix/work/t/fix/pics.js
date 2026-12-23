@@ -1,0 +1,30 @@
+const V = require('../ch3c/part8/verify3/v3lib.js');
+const TAG = process.env.TAG2 || 'after';
+module.exports = async (page, h) => {
+  await page.setViewportSize({ width: 960, height: 540 });
+  await V.L.gotoWV(page, h, V.L.seed8()); await V.L.dive(page, 'snorkel'); await V.setup(page);
+  await V.atLine(page, 1); await V.tapB(page);
+  const at = async (name, x, z, yaw, s, cam, look, ticks = 20) => {
+    await page.evaluate(([x, z, yaw, s, cam, look, ticks]) => { const d = window.__dive, W = window.__v3, D = window.__ch3.parts.derby, R = window.__ch3.parts.ride; d.G.paused = false; W.on = true; W.my = 0; W.mx = 0;
+      if (D.stateName !== 'race') for (let i = 0; i < 170; i++) W.tick(); R.warp(x, z, yaw); D.me.s = s; for (let i = 0; i < ticks; i++) W.tick(); d.G.paused = true; if (cam) { d.camera.position.set(...cam); d.camera.lookAt(...look); d.camera.updateMatrixWorld(); } }, [x, z, yaw, s, cam, look, ticks]);
+    await page.waitForTimeout(250); await page.screenshot({ path: __dirname + `/shots/pic-${name}-${TAG}.png` });
+  };
+  const P = (s, l) => page.evaluate(([s, l]) => window.__ch3.parts.derby.posAt(s, l), [s, l]);
+  let p = await P(540, -6), q = await P(546, -6), yaw = Math.atan2(q.x - p.x, q.z - p.z);
+  await at('marlow-race', p.x, p.z, yaw, 540);
+  await at('marlow-above', p.x, p.z, yaw, 540, [p.x + 6, 14, p.z + 22], [p.x, -1, p.z - 4]);
+  await at('marlow-under1', p.x, p.z, yaw, 540, [p.x + 10, -1.1, p.z + 8], [p.x - 2, -1.8, p.z - 2]);
+  await at('marlow-under2', p.x, p.z, yaw, 540, [-10, -1.0, -33], [-16, -2.0, -41]);
+  await at('marlow-under3', p.x, p.z, yaw, 540, [16, -1.1, -33], [25, -2.1, -41]);
+  p = await P(590, -6); q = await P(594, -6); yaw = Math.atan2(q.x - p.x, q.z - p.z);
+  await at('roof-race', p.x, p.z, yaw, 590);
+  await at('roof-side', p.x, p.z, yaw, 590, [p.x + 3, 2.2, p.z + 8], [p.x, -0.6, p.z]);
+  await at('roof-under', p.x, p.z, yaw, 590, [p.x + 4, -1.2, p.z + 7], [p.x, -1.2, p.z - 3]);
+  p = await P(136, 6.6); q = await P(140, 6.6); yaw = Math.atan2(q.x - p.x, q.z - p.z);
+  await at('boulder-race', p.x, p.z, yaw, 136);
+  await at('boulder-under', p.x, p.z, yaw, 136, [p.x - 9, -1.5, p.z + 4], [-90, -3, 65.5]);
+  p = await P(590, 2); q = await P(594, 2); yaw = Math.atan2(q.x - p.x, q.z - p.z);
+  await at('arch', p.x, p.z, yaw, 590, [p.x + 14, 7, p.z + 6], [-56, 1, -40]);
+  await at('arch-race', p.x, p.z, yaw, 580);
+  V.summary(h);
+};

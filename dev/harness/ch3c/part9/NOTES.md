@@ -134,3 +134,37 @@ From `/tmp/claude-0/s/926375762468/scratchpad`, with `GAME_ROOT=/home/user/ch3-b
 | `ch3c/part7/mend.js`, `ch3c/part7/replay.js` | 16/0, 18/0 |
 | `ch3c/part8/full.js --mobile`, `done.js`, `perf8.js` | 10/0, 4/0, 4/0 (derby worst 388k / 134; programs steady) |
 | part 9's own: `pickup` (both), `pay`, `wanderer`, `baby` (both), `bot`, `look`, `perf9` (both), `calm` | all pass (see the table above) |
+
+## Fixes after verify1 (2026-12-23)
+
+| verify1 finding | what was done |
+|---|---|
+| The tag and the baby faced north (inland) | **Fixed.** The whole tank is turned round: `tankGroup.rotation.y = Math.PI`, and `tankQ`/`tankM` are taken from the group, so the tag, the baby's slot (`dir [0,0,1]`: out at you) and the "front glass" slot are now all on the south (water) side, with the lettuce and back-glass snail inland. `verify1/tagside.js` 2/0 (facing > 0 from the south), `tankface.js` 2/0 (normal z < -0.5). Stills: `verify1/shots/tag-south.png` ("Jellybean" from the water), `tank-south.png`. |
+| "Stay that way on Replay" | **Not changed: a design decision, not a part 9 bug.** CHAPTER3.md line 306 says given and found stay; line 470 (the Replay table), the save shape (`ranch` deleted on Replay) and part 10's exit criterion say they reset. Part 9 follows the save shape (no new keys allowed); what stays is the payment (`ch3paid`), so nothing pays twice. Flagged for the design owner, as before. |
+| Mending day's '?' dropped the tally | **Fixed.** `ch3story.js` `goalHtml`: the mend branch appends `C.parts.snails?.goalHtml?.(esc)`. `verify1/pick.js` now shows "... Sea snails for the ranch kids: 0 of 8." on step `mend`. |
+| Hollis kept inviting you to bring one by | **Fixed.** New `snails.hollisPages(q)`: once any are given, Hollis's own card is his first line, then a picture-only page (the tank as it is, with the baby's tag if named) and the tally. Used by `ch3story.js`'s default `hollis` case and by `snails.pagesFor`'s fall-through. No new spoken words. `verify1/baby.js` 14/0. |
+| The naming pages didn't show the kids naming | **Fixed.** Each naming page now has Pip's and Tumble's faces (their own colours from `cowboys.js`) and "Pip and Tumble" above the name tag. Page titles stay the snail's name (the tests read them). Still: `verify1/shots/give-marigold.png`. |
+| Kept snails hard to read | **Fixed.** Tank snails 1.45x the wild size (was 1.05x), the baby 0.8x (was 0.62x), their colours lerped 18 % to white, glass opacity 0.26 -> 0.15 (`TUNE.TANK_BIG`, `TANK_BABY`, `TANK_BRIGHT`). |
+
+Also: `verify1/pick.js` check "1: not taken at 1.25 s" fails in the verifier's own logs too (`verify1/logs/pick.log`):
+the scenario samples every 0.25 s of game time, so the sample at exactly +1.25 s fails `> 1.25` and the next one is
++1.5 s, already taken. It is the test's boundary, not the game (held 1.5 s, the other 14 checks pass).
+
+The user's note (penguins must swim, not stand on the floor): `verify2/feet.js` measures Hollis, Pip and Tumble at the
+giving moment: each is at the top of the water (y about 0) with 2.4 to 2.9 m of open water under its lowest point. 4/0.
+
+## Regressions after the verify1 fixes (code last changed 01:36; logs in `logs/reg2/`, prefix `r2_`)
+
+| scenario | result |
+|---|---|
+| `verify1/tagside.js`, `tankface.js`, `give.js`, `wander.js`, `baby.js` | 2/0, 2/0, 19/0, 15/0, 14/0 (`verify1/logs/`) |
+| `verify1/pick.js` | 14/1: only the test's own 1.25 s sampling boundary (see above) |
+| `t4.js --mobile` | completes, errors 0 (first run) |
+| `vfy/title.js`, `vfy/unlock.js` | pass |
+| `STRICT=1 ch2/full.js --mobile` | ALL PASS, errors 0 |
+| `ch2/resume.js`, `ch2merge/replay/replay.js` | ALL PASS; 69/0 |
+| `vfy/perf-reef.js`, `vfy/perf-rime.js` | clean (reef shard hall 322k / 129; rime worst 447k / 171 at the ice hole), errors 0 |
+| ch3b/part3: `opening`, `relics`, `replay3`, `hat`, `titlefit`, `p2/unlock`, `p2/swim`, `p2/bytes`, `p2/edge` | 27/0, 61/0, 41/0, 33/0, 19/0, all pass |
+| `ch3c/part4/talk.js`, `part5/careful.js`, `part6/verify3/e2e.js`, `part7/mend.js`, `part7/replay.js` | 34/0, 31/0, 9/0, 16/0, 18/0 |
+| part 9's own: `pickup` (both), `pay`, `wanderer`, `baby` (both), `bot`, `look`, `calm`, `verify2/feet` | 11/0, 11/0, 17/0, 15/0, 11/0, 11/0, 5/0, 2/0, 6/0, 4/0 |
+| `ch3c/part9/perf9.js` (both) | 4/0 each: worst 270k / 120 (mobile 276k / 119), programs 124 -> 124 |

@@ -116,3 +116,9 @@ Ink run: **wf_ba4c31f4-fb2** (task w4g28p7z4, script ch3-release-ink-blobs-*.js,
 
 ## Dec 23, ink PASSED, preview updated
 Ink run wf_ba4c31f4-fb2 passed check 1 (3 nits: turning the phone while inked keeps the layout; five clouds in a row still dim a fair bit; sound not heard on a real device). Preview artifact updated with it, plus a title button "Meet a squid" (preview.js only, edited by hand, NOT in make.js: don't rebuild over it). The final step must merge ink/base -> ink/build (hud, main, fx, audio). Left to finish: wave 3, release prep, derby fix.
+
+## 02:10 UTC Dec 23: container restarted, nothing lost
+All files survived. The three runs resumed by themselves from where they were (don't restart them): wave 3 on part 9 fix 1 (snails check 1 failed: name tag faces away from the water, and others), release prep on fix 1 (all audits done), derby fix still on round 1.
+
+## 02:36 UTC Dec 23
+Part 9 (snails) fix 1 done, check 2 running. Release prep fix 1 still going into merged/build (edited by hand: merge.sh must not overwrite it; carry its changes over 3-way in the final step). Derby fix round 1 on its long race runs. Nothing stuck, no usage limit hit.

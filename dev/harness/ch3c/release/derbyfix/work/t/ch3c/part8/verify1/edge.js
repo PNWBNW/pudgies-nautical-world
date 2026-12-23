@@ -45,6 +45,7 @@ module.exports = async (page, h) => {
   const dn = await page.evaluate(() => { const c = window.__ch3, D = c.parts.derby, cb = c.parts.cowboys; return { st: D.stateName, drv: ['jinx', 'sunny', 'barnaby', 'rosa', 'abe'].some((id) => cb.driven(id)), rib: D.ribbonMesh.visible, dress: D.meshes.filter((m) => m.visible).length, word: c.C.act.word }; });
   check('done save: no race, nobody taken, rosette on', dn.st === 'off' && !dn.drv && dn.rib, JSON.stringify(dn));
   const sD = await V.read(page), s0D = JSON.parse(rawD);
+  console.log('DBG', JSON.stringify(sD.relics), JSON.stringify(s0D.relics), sD.ch3.step, sD.ch3.derbyWon);
   check('done save: ch3 and relics unchanged by the dive', JSON.stringify(sD.relics) === JSON.stringify(s0D.relics) && sD.ch3.step === 'done' && sD.ch3.derbyWon === true);
   V.summary(h);
 };

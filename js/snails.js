@@ -65,6 +65,9 @@ const CSS = `
 #story .ch3-snail-pic { display: block; margin: 0 0 6px; }
 #story .ch3-snail-pic svg { display: block; width: min(100%, 300px); height: auto; margin: 0 auto; border-radius: 10px; }
 #story .ch3-snail-tag { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 4px; padding: 2px 10px; border-radius: 999px; background: #f4e7c8; color: #10283c; font-weight: 700; }
+#story .ch3-snail-namers { display: flex; align-items: center; gap: 2px; margin: 0 0 4px; color: #fff; font-weight: 700; }
+#story .ch3-snail-namers svg { width: 30px; height: 32px; display: block; }
+#story .ch3-snail-namers b { margin-left: 6px; }
 #story .ch3-snail-pay { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; color: #ffd9f2; font-weight: 700; }
 #story .ch3-snail-tally { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; margin: 2px 0 6px; }
 #story .ch3-snail-tally svg { width: 26px; height: 22px; display: block; }
@@ -89,6 +92,20 @@ function snailG(x, y, s, shell, body, curl = 0, flip = false) {
     + `<path d="M-13 -14a11 11 0 0 1 9 -5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity="0.55"/>`
     + '</g>';
 }
+// ch3 part 9 fix: a kid's face (Pip, Tumble: their own colours from js/cowboys.js), for the naming pages: who names it
+function kidFace(body, hat, bandana) {
+  return `<svg viewBox="-16 -20 32 34" aria-hidden="true">`
+    + `<path d="M-10 9c2 3 18 3 20 0" fill="none" stroke="${bandana}" stroke-width="4" stroke-linecap="round"/>`
+    + `<ellipse cx="0" cy="0" rx="11" ry="10.5" fill="${body}" stroke="${INK}" stroke-width="1.6"/>`
+    + `<path d="M0 -3c-3-4-8-3-8 2 0 5 4 9 8 9s8-4 8-9c0-5-5-6-8-2z" fill="#fff"/>`
+    + `<circle cx="-3.4" cy="0" r="1.6" fill="${INK}"/><circle cx="3.4" cy="0" r="1.6" fill="${INK}"/>`
+    + `<path d="M-2.4 3.2l2.4 2.6 2.4-2.6z" fill="#ffa63a" stroke="${INK}" stroke-width="0.9" stroke-linejoin="round"/>`
+    + `<ellipse cx="0" cy="-10" rx="13" ry="2.6" fill="${hat}" stroke="${INK}" stroke-width="1.4"/>`
+    + `<path d="M-7 -10.5c0-6 2-8 7-8s7 2 7 8z" fill="${hat}" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>`
+    + `<path d="M-6.6 -12h13.2" stroke="#fff" stroke-width="1.6"/>`
+    + '</svg>';
+}
+const NAMERS = `<span class="ch3-snail-namers">${kidFace('#86aaf5', '#ef7fa8', '#ffd23f')}${kidFace('#58c0c8', '#7fcf6a', '#ff8a3a')}<b>Pip and Tumble</b></span>`;
 export const SNAIL_PIP = (shell = '#ff7f98', body = '#ffe2cf') => `<svg viewBox="-24 -26 52 40" aria-hidden="true">${snailG(0, 4, 0.92, shell, body)}</svg>`;
 // the tank: sand, a flat rock, a sprig of sea lettuce, clean water; snails inside (list of { shell, body, name })
 function tankSvg(list, opts = {}) {
@@ -244,6 +261,8 @@ export function createSnails(C) {
     SIZE: 0.21,          // metres: a snail, tail to head
     BIG: 2.7,            // Old Wanderer is this many times bigger; her babies BABY times
     BABY: 0.42,
+    TANK_BIG: 1.45, TANK_BABY: 0.8,   // the kept ones in the tank (and the baby) are drawn bigger, to read from the water
+    TANK_BRIGHT: 0.18,   // ... and a little brighter (their colours lerped this far to white) behind the glass
     TIP_R: 3,            // metres: the hold-still tip, the first time you are near one
     PAY: 5,              // pearl shells per snail (and for finding Old Wanderer)
     SLUG: 0.42, SLUG_OUT: 0.62, SLUG_UP: 0.55,   // a sea slug's length, and where on its post (out from the trunk, up off the sand)
@@ -394,7 +413,7 @@ export function createSnails(C) {
     frame.userData.inkHero = false;
     tankGroup.add(frame);
     // the glass (see-through: after the ink) and the water in it
-    const glassMat = new THREE.MeshLambertMaterial({ color: 0xbff0ff, transparent: true, opacity: 0.26, depthWrite: false });
+    const glassMat = new THREE.MeshLambertMaterial({ color: 0xbff0ff, transparent: true, opacity: 0.15, depthWrite: false });
     const glass = new THREE.Mesh(new THREE.BoxGeometry(w - 0.04, h - 0.02, d - 0.04), glassMat);
     glass.position.set(0, P0 + h / 2, 0); glass.renderOrder = 7;
     tankGroup.add(glass);
@@ -415,7 +434,8 @@ export function createSnails(C) {
   tag.position.set(0.42, 0.12 + 0.16, TANK.d / 2 + 0.012); tag.visible = false;
   tankGroup.add(tag);
   tankGroup.position.set(TANK.x, TANK.y, TANK.z);
-  tankGroup.rotation.y = 0;   // (its long side to the water, south)
+  tankGroup.rotation.y = Math.PI;   // ch3 part 9 fix: its front (+z here) to the water you swim past, south
+  tankGroup.updateMatrixWorld(true);
   scene.add(tankGroup);
   // where the kept snails sit in the tank (its own space): on the sand, on the glass, on the rock, on the lettuce
   const TS = TANK.d / 2 - 0.05, TW = TANK.w / 2 - 0.05, TB = 0.12 + 0.1;
@@ -451,14 +471,14 @@ export function createSnails(C) {
     const o = { i, pos: new THREE.Vector3(), q: new THREE.Quaternion(), size: TUNE.SIZE, curl: 0, curlT: 0, wave: 0, waveT: -1, show: false, crawl: 0, ph: i * 1.37, slot: null };
     if (i < N_WILD) { const s = spots[i]; o.pos.set(s.x, s.y, s.z); frameQ(s.up, s.dir, o.q); o.size = s.size; o.look = s.look; }
     else if (i >= I_WB) { const b = wbabies[i - I_WB]; o.pos.set(b.x, b.y, b.z); frameQ(b.up, b.dir, o.q); o.size = TUNE.SIZE * TUNE.BABY; o.look = { shell: b.tint, body: '#fff0e4' }; }
-    else { o.look = LOOK.s1; o.size = TUNE.SIZE * (i === I_BABY ? 0.62 : 1.05); o.slot = i === I_BABY ? BABY_SLOT : TANK_SLOTS[i - I_TANK]; }
+    else { o.look = LOOK.s1; o.size = TUNE.SIZE * (i === I_BABY ? TUNE.TANK_BABY : TUNE.TANK_BIG); o.slot = i === I_BABY ? BABY_SLOT : TANK_SLOTS[i - I_TANK]; }
     inst.push(o);
     shellMesh.setColorAt(i, col.set(o.look.shell)); bodyMesh.setColorAt(i, col.set(o.look.body));
     stalkMesh.setColorAt(i * 2, col.set(o.look.body)); stalkMesh.setColorAt(i * 2 + 1, col);
   }
   // the tank's slots in the world (the tank never moves)
-  const tankM = new THREE.Matrix4().compose(new THREE.Vector3(TANK.x, TANK.y, TANK.z), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1));
-  const tankQ = new THREE.Quaternion();
+  const tankQ = tankGroup.quaternion.clone();
+  const tankM = new THREE.Matrix4().compose(new THREE.Vector3(TANK.x, TANK.y, TANK.z), tankQ, new THREE.Vector3(1, 1, 1));
   function slotTo(o, k) {
     const s = o.slot; if (!s) return;
     o.pos.set(...s.p).applyMatrix4(tankM);
@@ -579,17 +599,19 @@ export function createSnails(C) {
     return TUNE.PAY;
   }
   // what the save says, shown: the wild ones not carried or given, the tank's kept ones in the order given, the baby
+  const WHITE = new THREE.Color('#ffffff');
+  const lit = (c) => col.set(c).lerp(WHITE, TUNE.TANK_BRIGHT);   // a kept one's colour, a touch brighter behind the glass
   function fromSave() {
     for (let i = 0; i < N_WILD; i++) { const o = inst[i]; o.show = spots[i].wanderer || !taken(spots[i].id); }
     const g = given();
     for (let k = 0; k < N_TANK; k++) {
       const o = inst[I_TANK + k], id = g[k];
       o.show = !!id;
-      if (id) { o.look = LOOK[id]; shellMesh.setColorAt(o.i, col.set(o.look.shell)); bodyMesh.setColorAt(o.i, col.set(o.look.body)); stalkMesh.setColorAt(o.i * 2, col.set(o.look.body)); stalkMesh.setColorAt(o.i * 2 + 1, col); }
+      if (id) { o.look = LOOK[id]; shellMesh.setColorAt(o.i, lit(o.look.shell)); bodyMesh.setColorAt(o.i, lit(o.look.body)); stalkMesh.setColorAt(o.i * 2, lit(o.look.body)); stalkMesh.setColorAt(o.i * 2 + 1, col); }
     }
     const bn = babyName(), b = inst[I_BABY];
     b.show = !!bn;
-    if (bn) { const gum = LOOK[g[0]] || LOOK.s1; b.look = { shell: new THREE.Color(gum.shell).lerp(new THREE.Color('#ffffff'), 0.35).getStyle(), body: gum.body }; shellMesh.setColorAt(b.i, col.set(b.look.shell)); bodyMesh.setColorAt(b.i, col.set(b.look.body)); stalkMesh.setColorAt(b.i * 2, col.set(b.look.body)); stalkMesh.setColorAt(b.i * 2 + 1, col); }
+    if (bn) { const gum = LOOK[g[0]] || LOOK.s1; b.look = { shell: new THREE.Color(gum.shell).lerp(new THREE.Color('#ffffff'), 0.35).getStyle(), body: gum.body }; shellMesh.setColorAt(b.i, lit(b.look.shell)); bodyMesh.setColorAt(b.i, lit(b.look.body)); stalkMesh.setColorAt(b.i * 2, lit(b.look.body)); stalkMesh.setColorAt(b.i * 2 + 1, col); }
     tag.visible = !!bn; paintTag(bn || '');
     for (let i = I_WB; i < N; i++) inst[i].show = true;
     for (const m of [shellMesh, bodyMesh, stalkMesh]) if (m.instanceColor) m.instanceColor.needsUpdate = true;
@@ -652,7 +674,7 @@ export function createSnails(C) {
       const lesson = k === 0 ? tankSvg([lk], { label: 'The right home: sand, a flat rock, a sprig of sea lettuce, clean water changed every day' })
         : k === 1 ? foodSvg(lk) : k === 2 ? handsSvg(lk)
         : tankSvg(g.map((x) => LOOK[x]), { label: 'The tank on the porch rail, ' + (k + 1) + ' snails in it' });
-      pages.push({ title: nm, html: pic(lesson) + `<span class="ch3-snail-tag">${SNAIL_PIP(lk.shell, lk.body)}${nm}</span>` + (paid ? `<span class="ch3-snail-pay">+${paid} pearl shells</span>` : '') });
+      pages.push({ title: nm, html: pic(lesson) + NAMERS + `<span class="ch3-snail-tag">${SNAIL_PIP(lk.shell, lk.body)}${nm}</span>` + (paid ? `<span class="ch3-snail-pay">+${paid} pearl shells</span>` : '') });
       if (k === 0) { pages.push(q('pip', LINES.pip)); pages.push(q('tumble', LINES.tumble)); }
       if (k === 1) pages.push(q('tumble', LINES.kids));
     }
@@ -716,9 +738,18 @@ export function createSnails(C) {
     // then what they would have said anyway (js/ch3story.js's own lines, or mending day's)
     const own = C.parts.mend?.pagesFor?.(id, q);
     if (own) return [...pre, ...own];
-    if (id === 'hollis') return [...pre, ...LINES.hollis.map((t) => q('hollis', t))];
+    if (id === 'hollis') return [...pre, ...(hollisPages(q) || LINES.hollis.map((t) => q('hollis', t)))];
     if (id === 'pip') return [...pre, q('pip', LINES.pip), q('tumble', LINES.tumble)];
     return [...pre, q('tumble', LINES.kids)];
+  }
+  // ch3 part 9 fix: Hollis's own card once any are given: his first line, then the tank as it is now and the tally
+  // (no new words: the invitation to bring one by has been taken up)
+  const escT = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function hollisPages(q) {
+    const g = given(); if (!g.length) return null;
+    const bn = babyName() || '';
+    return [q('hollis', LINES.hollis[0]),
+      { title: PEOPLE.hollis || 'Hollis Quill', html: pic(tankSvg(g.map((x) => LOOK[x]), { tag: bn, label: 'The tank on the porch rail, ' + g.length + (g.length === 1 ? ' snail' : ' snails') + ' in it' + (bn ? ', and the baby' : '') })) + goalHtml(escT) }];
   }
   // '?': the snails found, once the quest is known (Hollis met, or one found)
   function goalHtml(esc) {
@@ -818,7 +849,7 @@ export function createSnails(C) {
   }
 
   const api = {
-    TUNE, spots, wbabies, slugSpots, TANK, KEPT_NAMES, BABY_NAMES,
+    TUNE, spots, wbabies, slugSpots, TANK, KEPT_NAMES, BABY_NAMES, hollisPages,
     meshes: { shellMesh, bodyMesh, stalkMesh, slugMesh, tankGroup, charm, tag },
     begin() {
       active = true; time = 0; target = null; dwell = 0; leaveOK = false; leftNow = false; babyWait = false;

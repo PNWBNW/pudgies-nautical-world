@@ -35,6 +35,68 @@ diff -ruN now/index.html merged/build/index.html
 -<script type="module">if (/[?&]prof=1\b/.test(location.search)) import('./js/prof.js');   // prof: the frame profiler, tests only (js/prof.js)</script>
  </body>
  </html>
+diff -ruN now/js/blubberbay.js merged/build/js/blubberbay.js
+--- now/js/blubberbay.js	2026-12-20 05:01:21.268398137 +0000
++++ merged/build/js/blubberbay.js	2026-12-23 02:14:21.365943788 +0000
+@@ -28,9 +28,9 @@
+ const f = (v) => +(+v).toFixed(1);
+ const pct = (v) => f(v * 100) + '%';
+ const VIEW = {
+-  '01': [1.18, 688, 398], '02': [1.18, 688, 386], '03': [1.18, 688, 392], '04': [1.18, 688, 406], '05': [1.18, 688, 384],
++  '01': [1.18, 688, 356], '02': [1.18, 688, 355], '03': [1.18, 688, 392], '04': [1.18, 688, 406], '05': [1.18, 688, 384],
+   '06': [1.18, 688, 400], '07': [1.18, 688, 400], '08': [1.18, 688, 400], '09': [1.18, 688, 394], '10': [1.18, 688, 372],
+-  '11': [1.17, 688, 385], '12': [1.17, 688, 409], '13': [1.25, 688, 384], '14': [1.17, 688, 382], '15': [1.18, 688, 372],
++  '11': [1.17, 688, 392], '12': [1.17, 688, 409], '13': [1.25, 688, 384], '14': [1.17, 688, 389], '15': [1.18, 688, 372],
+   '16': [1.18, 688, 400],
+ };
+ function fit(n) { const [s, cx, cy] = VIEW[n]; return { s, ox: BW / 2 - cx * s, oy: BH / 2 - cy * s }; }
+@@ -75,14 +75,15 @@
+ 
+ // ---------- the panels ----------
+ export const BLUBBER_BAY = [
+-  // 1 the Berg at dusk: the harbour and its lamp behind (the lamp is part of the back plate), you near; the lamp's glow comes up, snow drifts
+-  { label: 'Blubber Bay at dusk.', par: [-30, 0], cam: { from: [18, 0, 1.03], to: [-30, -4, 1.07], ms: 10000 }, wipe: 'fade',
++  // 1 the Berg at dusk: the harbour and its lamp behind (the lamp is part of the back plate), you near; the lamp's glow comes up, snow drifts;
++  // the camera tilts up from your feet to the very top of the lamp (a phone on its side can't show both)
++  { label: 'Blubber Bay at dusk.', par: [-30, 0], cam: { from: [18, -34, 1.03], to: [-30, 0, 1.02], ms: 6000 }, wipe: 'fade',
+     layers: [pic('p01', { p: 0.25 }),
+       { p: 0.25, svg: glowSvg(st('01', 405, 150), 130), idle: 'pulse', fx: { k: [{ opacity: 0 }, { opacity: 1 }], o: { duration: 1800, delay: 900, easing: 'ease-in' } } },
+       pic('p01-you', { p: 0.6, ...breathe('01', 900, 680) }), snow(20)],
+     words: [{ cap: 'Back at the Berg, the Shardbearer\'s key is heavy in your satchel.' }] },
+-  // 2 Brinewick on his porch, pointing his pipe at the harbour lamp; push in, the lamp's glow pulses
+-  { label: 'Old Brinewick on his porch.', par: [-24, 0], cam: { from: [0, 0, 1.02], to: [20, 4, 1.07], ms: 9000 }, wipe: 'brush',
++  // 2 Brinewick on his porch, pointing his pipe at the harbour lamp; the camera tilts up to the lamp (as in 1), its glow pulses
++  { label: 'Old Brinewick on his porch.', par: [-24, 0], cam: { from: [0, -34, 1.03], to: [-14, 0, 1.02], ms: 6000 }, wipe: 'brush',
+     layers: [pic('p02', { p: 0.3 }), { p: 0.3, svg: glowSvg(st('02', 1228, 150), 120), idle: 'pulse' },
+       pic('p02-brine', { p: 0.48, ...breathe('02', 480, 690) }), snow(18)],
+     words: [B('Brinewick', 'Glass that holds a sun...', st('02', 600, 106), 'r', { max: 620 }), B('Brinewick', 'You followed his story this far. Follow its light.', st('02', 600, 106), 'r', { max: 620 })] },
+@@ -129,13 +130,13 @@
+       pic('p10-boots', { p: 0.7, idle: 'tap', origin: cutO('p10-boots', 874, 452) }),
+       { p: 0.7, ...breathe('10', 1050, 600), idle: 'glint', svg: svg(star(st('10', 1043, 319), 13)) }, snow(18)],
+     words: [B('Tom', 'Well, I\'ll be. That\'s X\'s hat.', st('10', 968, 146), 'l', { max: 640 }), B('Tom', 'And that, if my one good eye don\'t lie, is my compass.', st('10', 968, 146), 'l', { max: 640 })] },
+-  // 11 Tom turning the compass over (a glint on it); you hold the hat. The words hang in one wide column along the
+-  // bottom (over the snow and the feet), so the compass, the hat and both faces stay clear on a phone; the camera holds
+-  // still, so the column sits as low as the screen allows
++  // 11 Tom turning the compass over (a glint on it); you hold the hat. The words stand side by side in one low strip along
++  // the bottom (over the snow and the feet), so the compass, the hat and both bodies stay clear on a phone; the camera
++  // holds still, so the strip sits as low as the screen allows
+   { label: 'Tom turns the compass over.', par: [-14, 0], cam: { from: [0, 0, 1.0], to: [0, 0, 1.0], ms: 9000 }, wipe: 'fade',
+     layers: [pic('p11', { p: 0.3 }), pic('p11-you', { p: 0.8, ...breathe('11', 900, 685) }), pic('p11-tom', { p: 0.85, ...breathe('11', 470, 680) }),
+       { p: 0.85, ...breathe('11', 470, 680), idle: 'glint', svg: svg(star(st('11', 548, 398), 15)) }, snow(16)],
+-    words: [B('Tom', 'He promised me this a long, long time back. Always said he\'d bring it round.', st('11', 430, 540), 'r', { max: 1400, tail: 'up', tailAt: 378 }), B('Tom', 'Looks like you finished his chore for him.', st('11', 430, 540), 'r', { max: 1400, tail: 'up', tailAt: 378 })] },
++    words: [B('Tom', 'He promised me this a long, long time back. Always said he\'d bring it round.', st('11', 430, 600), 'r', { max: 850, row: 1500, tail: 'up', tailAt: 378 }), B('Tom', 'Looks like you finished his chore for him.', st('11', 430, 600), 'r', { max: 460, row: 1500, tail: 'up', tailAt: 378 })] },
+   // 12 Tom hauls the seahorse saddle and bridle off the peg; they swing, a shell on the saddle sparkles
+   { label: 'Tom takes a seahorse saddle and bridle down off the wall.', par: [8, 0], cam: { from: [0, 0, 1.0], to: [0, 0, 1.0], ms: 9000 }, wipe: 'page',   // (held still, like 11: Tom is whole, hat to boots, on a phone)
+     layers: [pic('p12', { p: 0.3 }),
+@@ -154,7 +155,7 @@
+     layers: [pic('p14', { p: 0.3 }),
+       { p: 0.3, idle: 'shimmer', svg: wavesSvg([[st('14', 70, 432), 90], [st('14', 150, 476), 110], [st('14', 1140, 436), 120], [st('14', 1250, 500), 100], [st('14', 652, 424), 60], [st('14', 1190, 548), 90]]) },
+       pic('p14-you', { p: 0.8, ...breathe('14', 900, 685) }), pic('p14-tom', { p: 0.85, ...breathe('14', 470, 680) }), snow(14)],
+-    words: [B('Tom', 'Head for warm water. There\'s a place called Waterville, where folks ride the rolling shores on seahorses.', st('14', 440, 398), 'r', { max: 680, tail: 'up', tailAt: 440 }), B('Tom', 'Tell \'em Tom sent you.', st('14', 440, 398), 'r', { max: 680, tail: 'up', tailAt: 440 })] },
++    words: [B('Tom', 'Head for warm water. There\'s a place called Waterville, where folks ride the rolling shores on seahorses.', st('14', 440, 600), 'r', { max: 1080, row: 1560, tail: 'up', tailAt: 440 }), B('Tom', 'Tell \'em Tom sent you.', st('14', 440, 600), 'r', { max: 1080, row: 1560, tail: 'up', tailAt: 440 })] },
+   // 15 you put the hat on: pop-zoom, a bounce, a glint
+   { label: 'You put the hat on.', par: [0, -10], cam: { from: [0, 34, 1.0], to: [0, 60, 1.05], ms: 1400 }, wipe: 'fade',   // (the camera sinks as it pushes in: the hat's crown stays whole on a phone)
+     layers: [pic('p15', { p: 0.3 }),
 diff -ruN now/js/care.js merged/build/js/care.js
 --- now/js/care.js	2026-12-22 12:06:43.683583765 +0000
 +++ merged/build/js/care.js	2026-12-23 01:25:55.095183640 +0000
@@ -354,7 +416,7 @@ diff -ruN now/js/clam.js merged/build/js/clam.js
    function showKeyCard() { seen = true; keyCard.classList.remove('hidden'); opts.pause?.(true); audio.newCard?.(); opts.save?.(); }
 diff -ruN now/js/cowboys.js merged/build/js/cowboys.js
 --- now/js/cowboys.js	2026-12-22 14:49:36.015935687 +0000
-+++ merged/build/js/cowboys.js	2026-12-22 23:31:08.819712879 +0000
++++ merged/build/js/cowboys.js	2026-12-23 02:32:17.464335988 +0000
 @@ -41,6 +41,7 @@
  const LEAN_BACK = 0.05;                   // a little proud, as the player stands up to tread water
  const HAT_KEY = [0xff0000, 0x00ff00, 0x0000ff];   // brim, crown, band while baking: swapped for each person's colours
@@ -574,9 +636,102 @@ diff -ruN now/js/cowboys.js merged/build/js/cowboys.js
    }
    // the hat's top over each of them, for the speech mark
    const markAt = (f, out) => out.set(f.mesh.position.x, f.mesh.position.y + f.h * f.top + 0.2, f.mesh.position.z);
+@@ -571,7 +598,7 @@
+   // head in the air. Each loop passes a corral's gate, where the rider stops a while with the stallions.
+   const LOOPS = {
+     sunny: { coat: '#f2a65a', pale: '#ffe2a8', pts: [[-58, -70], [-40, -82.5], [-27, -92], [-33, -106], [-50, -104], [-60, -88]], stop: 1, s0: 0.55 },
+-    rosa: { coat: '#b48be0', pale: '#f0dcff', under: true, pts: [[-20, 40], [-12, 58], [8, 61], [24, 47], [26.5, 34], [22, 20], [9, 21.5], [-10, 24]], stop: 6, s0: 0.2 },
++    rosa: { coat: '#b48be0', pale: '#f0dcff', under: true, pts: [[-20.5, 41], [-10, 61], [8, 59], [17.5, 48], [26.5, 34], [22, 20.5], [9.5, 22.5], [-12.5, 23]], stop: 6, s0: 0.2 },
+     abe: { coat: '#6fcfc0', pale: '#d8fff2', pts: [[30, -80], [42, -82.5], [55, -84], [58, -98], [46, -108], [30, -102]], stop: 1, s0: 0.7, wobble: true },
+   };
+   // ch3 part 7c: a rider reined in (or parked) sits at the surface: the seat this far under the water, so the rider's
+@@ -611,7 +638,8 @@
+       const depth = -fyAt(p.x, p.z);
+       // the rider's seat: a surface rider's head and hat are out and the stallion under; one under water rides as deep as the floor allows (to 2.6 m)
+       // (fix: a surface rider's middle never more than ~0.3 m under the waterline: small Abe's seat is not as deep as Sunny's)
+-      py[i] = lp.under ? -clamp(depth - 1.5, 1.6, 2.6) : -clamp(depth - 1.45, 0.3, Math.min(1.05, midOf(f) + 0.3));
++      py[i] = lp.under ? -clamp(depth - 2.1, 1.4, 2.6) :   // (the stallion under her reaches 1.6 m down: clear of the seabed's things)
++        -clamp(depth - 1.45, 0.3, Math.min(1.05, midOf(f) + 0.3));
+     }
+     for (let k = 0; k < 3; k++) for (let i = 0; i < n; i++) py[i] = (py[(i + n - 1) % n] + py[i] * 2 + py[(i + 1) % n]) / 4;   // (no steps in the ride's height)
+     const mount = new THREE.Mesh(mountGeo(lp.coat, lp.pale), mat);
+@@ -654,8 +682,7 @@
+     const y0 = seatTop(f, k.x, k.z) + (calm ? 0 : waveAt(k.x, k.z) * 0.8);
+     const bob = calm ? 0 : Math.sin(time * 1.6 + f.ph) * 0.05, work = !calm && f.idle === 'work' && !talking ? 0.1 + Math.sin(time * 2.4 + f.ph) * 0.1 : 0;
+     r.pos.set(k.x, y0 + bob, k.z); r.y0 = y0;
+-    if (r.real) { r.real.pos.set(k.x, y0 + bob, k.z); r.real.yaw = r.yaw; r.real.pitch = 0.08; }
+-    else { const kk = -SEAT.z * MOUNT_H; r.mount.position.set(k.x + Math.sin(r.yaw) * kk, y0 + bob - SEAT.y * MOUNT_H, k.z + Math.cos(r.yaw) * kk); r.mount.rotation.set(0.08, r.yaw, 0, 'YXZ'); }
++    { const kk = -SEAT.z * MOUNT_H; r.mount.position.set(k.x + Math.sin(r.yaw) * kk, y0 + bob - SEAT.y * MOUNT_H, k.z + Math.cos(r.yaw) * kk); r.mount.rotation.set(0.08, r.yaw, 0, 'YXZ'); }
+     f.pos.set(k.x, y0 + bob, k.z); f.yaw = r.yaw;
+     f.mesh.position.copy(f.pos); f.mesh.rotation.set(0.04 + work, f.yaw, 0, 'YXZ');
+     f.at.set(k.x, y0 + bob + f.h * 0.5, k.z);
+@@ -725,8 +752,7 @@
+     r.pos.set(x, y + bob, z); r.y0 = y;
+     // the stallion (its feet-point 'SEAT' below the rider), leaning into its swim; then the rider on its back
+     const lean = 0.1 + 0.06 * r.v;
+-    if (r.real) { r.real.pos.set(x, y + bob, z); r.real.yaw = r.yaw + wob; r.real.pitch = lean; }
+-    else { const k = -SEAT.z * MOUNT_H; r.mount.position.set(x + Math.sin(r.yaw) * k, y + bob - SEAT.y * MOUNT_H, z + Math.cos(r.yaw) * k); r.mount.rotation.set(lean, r.yaw + wob, 0, 'YXZ'); }
++    { const k = -SEAT.z * MOUNT_H; r.mount.position.set(x + Math.sin(r.yaw) * k, y + bob - SEAT.y * MOUNT_H, z + Math.cos(r.yaw) * k); r.mount.rotation.set(lean, r.yaw + wob, 0, 'YXZ'); }
+     f.pos.set(x, y + bob, z); f.yaw = r.yaw + wob;
+     f.mesh.position.copy(f.pos); f.mesh.rotation.set(lean * 0.5, f.yaw, wob * 0.6, 'YXZ');
+     f.at.set(x, y + bob + f.h * 0.5, z);
+@@ -812,6 +838,16 @@
+     return f.mesh.localToWorld(out.copy(HOLD[f.pose] || HOLD.tread));
+   }
+ 
++  // their own stallion (js/stallion.js) under a rider near enough to see it well: put so that its saddle is where the
++  // rider sits. Further off, the plain one.
++  const REAL_SEE = 45, _sw = new THREE.Vector3();
++  function underRider(r) {
++    const h = r.real, m = r.f.mesh;
++    h.yaw = m.rotation.y; h.pitch = -0.2 * (r.under ? r.u : 1) + 0.03 * r.v; h.roll = m.rotation.z; h.speed = clamp(r.v / 6, 0, 1); h.moodName = 'happy'; h.look = null;
++    h.group.rotation.set(h.pitch, h.yaw, h.roll); h.group.updateMatrixWorld(true);
++    h.s.seatAnchor.getWorldPosition(_sw); h.pos.sub(_sw).add(m.position);
++  }
++
+   const api = {
+     TUNE, folk, list, riders, CAST, LOOPS, SPOTS, B,
+     // where one of them is now ({ x, y, z }), or null if they are not out
+@@ -819,8 +855,8 @@
+     place,                                             // (id, { x, z, yaw, turn?, hx?, hy?, hz?, wander? } | null): their place in the water, or put them away
+     setIdle(id, kind) { if (folk[id]) folk[id].idle = kind; },   // 'stand' | 'wave' | 'hop' | 'work' | 'hard' | 'grumble' (mending day's)
+     holdAt,                                            // (id, outVec3): where they carry something (mending day's coral)
+-    // a real stallion for a rider (js/stallion.js's handle: pos, yaw, pitch), or null for the plain one
+-    setMount(id, h) { const r = folk[id]?.rider; if (r) { r.real = h || null; if (h) r.mount.visible = false; } },
++    // a real stallion for a rider (js/stallions.js's handle), or null for the plain one
++    setMount(id, h) { const r = folk[id]?.rider; if (r) { r.real = h || null; } },
+     // ch3 part 7: park a rider at { x, y (the seat), z, yaw } off their loop (mending day), or null: ride on from there,
+     // picking the loop up at its nearest point (7c: a parked rider sits at the surface, whatever y says)
+     park(id, spot) {
+@@ -856,10 +892,10 @@
+     begin() {
+       active = true;
+       if (!rowsIn) { rowsIn = true; for (const f of list) C.act.add(f.row); }
+-      for (const r of riders) ride(r, 0, C.P, 0, true, null);
++      for (const r of riders) { const own = C.parts.derby?.riders?.find((q) => q.id === r.id); if (own?.h) api.setMount(r.id, own.h); ride(r, 0, C.P, 0, true, null); }   // (out training they ride the stallion they race)
+       for (const f of list) if (f.kind === 'swim' && f.on) { f.u = 0; f.up = false; }
+     },
+-    end() { active = false; for (const f of list) { f.mesh.visible = false; f.shown = false; } for (const r of riders) r.mount.visible = false; },
++    end() { active = false; for (const f of list) { f.mesh.visible = false; f.shown = false; } for (const r of riders) { r.mount.visible = false; if (r.real) r.real.visible = false; } },
+     update(dt, P, time, camera) {
+       if (!active) return;
+       const calm = C.calm(), speaker = C.parts.story?.speaker || null;
+@@ -882,7 +918,11 @@
+         if (vis !== f.mesh.visible) f.mesh.visible = vis;
+         const far = c2 > FAR * FAR;   // (the half-ring skin)
+         if (f.far.visible !== far) { f.far.visible = far; f.near.visible = !far; }
+-        if (f.rider) { if (!f.rider.real && f.rider.mount.visible !== vis) f.rider.mount.visible = vis; continue; }
++        if (f.rider) {
++          const r = f.rider, real = !!r.real && vis && c2 < REAL_SEE * REAL_SEE;
++          if (r.real) { r.real.visible = real; if (real) underRider(r); }
++          r.mount.visible = vis && !real; continue;
++        }
+         if (f.kind === 'swim') { swimmer(f, dt, P, time, calm, speaker); continue; }
+         if (!vis) continue;
+         const px = P.pos.x - f.spot.x, pz = P.pos.z - f.spot.z, d2 = px * px + pz * pz;
 diff -ruN now/js/fish.js merged/build/js/fish.js
 --- now/js/fish.js	2026-12-20 02:07:22.917799445 +0000
-+++ merged/build/js/fish.js	2026-12-23 01:32:33.449107603 +0000
++++ merged/build/js/fish.js	2026-12-23 02:12:13.557521406 +0000
 @@ -1,7 +1,10 @@
 -// Fish and squid: made-up creatures (fifteen on the reef, eight on the Rime Coast), how they look, how they behave, where they live.
 +// Fish and squid: made-up creatures (fifteen on the reef, eight on the Rime Coast, eleven in Waterville), how they look, how they behave, where they live.
@@ -791,7 +946,7 @@ diff -ruN now/js/fish.js merged/build/js/fish.js
 +    p.push({ geo: fin({ y0: -0.2, y1: -0.45, n: 6, m: 6, color: '#8a6ae0', edge: gold, lead: (u) => 0.06 - u * 0.2, trail: (u) => -0.26 - u * 0.05 }) });
 +    p.push({ geo: fin({ y0: 0.36, y1: 0.62, n: 6, m: 6, thick: 0.02, color: cream, lead: (u) => -0.07 - u * 0.29, trail: (u) => -0.19 - u * 0.24 }) });   // the streamer
 +    p.push({ geo: tail(gold, cream, -0.25, 0.14, 0.17, { fork: 0.08, sweep: 0.15, n: 7, m: 6 }) });
-+    pectorals(p, B, 0.56, -0.3, 0.17, gold, cream, { n: 4, m: 6, roll: 0.35, down: 0.15, chord: 0.75 });
++    pectorals(p, B, 0.56, -0.3, 0.17, '#8a6ae0', '#d9c8ff', { n: 4, m: 6, roll: 0.35, down: 0.15, chord: 0.75 });
 +    const heart = () => {
 +      const h = new THREE.Shape(); h.moveTo(0, -0.5); h.bezierCurveTo(-0.75, 0.05, -0.5, 0.55, 0, 0.22); h.bezierCurveTo(0.5, 0.55, 0.75, 0.05, 0, -0.5);
 +      return new THREE.ShapeGeometry(h, 7);
@@ -1165,7 +1320,7 @@ diff -ruN now/js/inkstyle.js merged/build/js/inkstyle.js
  };
 diff -ruN now/js/main.js merged/build/js/main.js
 --- now/js/main.js	2026-12-21 19:30:16.761119735 +0000
-+++ merged/build/js/main.js	2026-12-23 01:25:55.093978365 +0000
++++ merged/build/js/main.js	2026-12-23 01:41:55.069243288 +0000
 @@ -1,9 +1,9 @@
 -// Deep Breath: the game loop. Rules and tuning numbers live in the block below.
 +// Pudgies Nautical World: the game loop. Rules and tuning numbers live in the block below.
@@ -1254,16 +1409,17 @@ diff -ruN now/js/main.js merged/build/js/main.js
    G.replayed = true; saved = s;
    try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (_) { /* storage unavailable: nothing to replay from */ }
    audio.swap?.();
-@@ -1355,7 +1358,7 @@
+@@ -1355,7 +1358,8 @@
  const touch = matchMedia('(pointer: coarse)').matches;
  document.getElementById('how').textContent = touch
    ? 'Left thumb swims forward and back. Right thumb steers: side to side, up and down. Tap DASH, or hold it to charge.'
 -  : 'W swims, A and D turn, drag the mouse (or arrow keys) to look. Space dashes: tap, or hold to charge. Shift blows a bubble ring.';
 +  : 'W swims, A and D turn, drag the mouse (or arrow keys) to look. Space dashes: tap, or hold to charge. Shift or E is the BUBBLE button: rings, talking, feeding and more.';
++try { localStorage.setItem('pnw-try', '1'); localStorage.removeItem('pnw-try'); } catch (_) { document.getElementById('how').textContent = 'This browser is not saving: your dive is only kept until you close or reload the page.'; }
  
  story = (MAP_ID === 'rime' ? createChapter2 : MAP_ID === 'waterville' ? CH3.createChapter3 : createStory)(scene, world, fish, fx, audio, hud, {   // ch3: (+ waterville)
    addScore(n) { G.score += n; }, save, player: P, shells: () => G.shells,
-@@ -1367,8 +1370,9 @@
+@@ -1367,8 +1371,9 @@
      hud.toast(`Stung! <small>Stunned for ${TUNE.STUN_TIME} seconds</small>`, 'warn');
    },
    pause(on) { G.paused = on; input.state.enabled = !on; if (on) { input.reset(); P.charging = false; } },
@@ -1274,7 +1430,7 @@ diff -ruN now/js/main.js merged/build/js/main.js
    input: input.state, time: () => G.time, playing: () => G.mode === 'play' && !G.paused && !rotateUp(),   // ch3: for the story's parts (talking: the marks hide when the game stands still)
    penguin, renderer, rewarm: () => warmShaders(renderer, scene, camera, inkStyle, penguin.root),   // ch3: (part 5: the rider's seat; a mesh made mid-dive is built at once)
  });
-@@ -1407,10 +1411,3 @@
+@@ -1407,10 +1412,3 @@
  // For tests and tuning from the console.
  window.__dive = { penguin, applyHat, replayChapter, armReplay, stills: () => stills, ink: inkStyle, story, P, G, TUNE, fish, fx, hud, portraits, audio, input, world, camera, renderer, scene, step, startDive, setOutfit, SPECIES, ALL_SPECIES, fmtGrams, save, mapId: MAP_ID, showBrinewick, BERG, airStops,
    topside, surface: { at: surfaceNow, onStill: onSurfaceStill }, tryLeap, leapClear };
@@ -1843,7 +1999,7 @@ diff -ruN now/js/sneak.js merged/build/js/sneak.js
        sndT -= dt;
 diff -ruN now/js/stallion.js merged/build/js/stallion.js
 --- now/js/stallion.js	2026-12-21 05:53:17.371905878 +0000
-+++ merged/build/js/stallion.js	2026-12-23 01:25:21.395716684 +0000
++++ merged/build/js/stallion.js	2026-12-23 02:18:20.498014009 +0000
 @@ -123,7 +123,6 @@
    spooked: { lean: 0.3, neck: 0.36, head: -0.32, tilt: 0, crest: -0.9, flop: 0, ears: 0.9, pin: 0.3, lidU: 0, lidD: 0, wide: 1, mouth: 0.6, blush: -1.6, curl: 1.5, fins: 1.3, finRate: 30, glow: 0.15, bob: 0.02, bobRate: 5, wig: 0, drop: 0.05, gasp: 1 },
  };
@@ -1877,6 +2033,31 @@ diff -ruN now/js/stallion.js merged/build/js/stallion.js
    // a fan of ribs (the shoulder fins, the back fin): the ribs are valleys and keep an ink line, the ridges between do
    // not. Seen from both sides.
    const fan = (b, base, d, nrm, R, span, wedges, bone, pleat = 0.035) => {
+@@ -792,7 +773,7 @@
+   const finDefs = ['finL', 'finR', 'dorsal'].map((n) => { const d = BONES[B[n]]; const dv = new THREE.Vector3(...d.d), nv = new THREE.Vector3(...d.nrm); return { bone: bn(n), twist: dv.clone(), flap: dv.clone().cross(nv).normalize(), sweep: nv.clone().multiplyScalar(Math.sign(nv.clone().cross(dv).z) || 1), side: d.side || 0 }; });
+   const bend = (b, a, yaw = 0, roll = 0) => b.rotation.set(-a, yaw, roll);
+ 
+-  let seatBack = 0, ridden = opts.ridden ?? null, held = 0, lidOn = false;
++  let seatBack = 0, ridden = opts.ridden ?? null, held = 0, lidOn = false, sleepy = false;
+   function update(dt, state = {}) {
+     dt = Math.min(0.1, Math.max(0, dt || 0));
+     t += dt;
+@@ -801,10 +782,13 @@
+     wasSpooked = spooked;
+     jolt *= Math.exp(-dt * 5);
+     // where the pose is heading: the mood, pushed toward alert / tired by the state, and spooked over all
+-    const base = MOODS[mood], tiredLid = Math.min(1, tired * 2);   // (the lids come down early: half tired is plainly heavy-lidded)
++    // (tired: the smile and the blush come early. The upper lid stays up until it is nearly half tired, then comes down in
++    // one go, heavy: a lid resting part way over a big eye read stern, most of all from the front)
++    sleepy = tired > (sleepy ? 0.4 : 0.46);
++    const base = MOODS[mood], early = Math.min(1, tired * 2);
+     for (const k in base) {
+       let v = base[k];
+-      v += (MOODS.tired[k] - v) * (k === 'lidU' || k === 'lidD' ? tiredLid : tired);
++      v += (MOODS.tired[k] - v) * (k === 'lidU' ? +sleepy : k === 'lidD' ? tired * sleepy : k === 'mouth' || k === 'blush' ? early : tired);
+       v += (ALERT[k] - v) * alert;
+       if (spooked) v = MOODS.spooked[k];
+       tgt[k] = v;
 diff -ruN now/js/stallions.js merged/build/js/stallions.js
 --- now/js/stallions.js	2026-12-22 03:18:46.012001967 +0000
 +++ merged/build/js/stallions.js	2026-12-23 01:25:55.108844364 +0000
@@ -1917,8 +2098,45 @@ diff -ruN now/js/stallions.js merged/build/js/stallions.js
        for (const h of all) drive(h, dt, camera);
 diff -ruN now/js/stills.js merged/build/js/stills.js
 --- now/js/stills.js	2026-12-20 08:53:34.174385880 +0000
-+++ merged/build/js/stills.js	2026-12-23 01:25:21.424727137 +0000
-@@ -623,22 +623,3 @@
++++ merged/build/js/stills.js	2026-12-23 02:13:16.832552181 +0000
+@@ -54,6 +54,7 @@
+ #stills .st-par img.st-pic { object-fit: cover; }
+ #stills .st-par img.st-box { inset: auto; }
+ #stills .st-col.st-down { gap: 12px; }
++#stills .st-col.st-row { flex-direction: row; } #stills .st-row .st-b + .st-b { margin-top: -32px; }
+ #stills .st-b.st-tl::before, #stills .st-b.st-tr::before { content: ""; position: absolute; top: 24px; width: 30px; height: 30px; background: #fffaf0; border: 4px solid #2a1d17; transform: rotate(45deg); }
+ #stills .st-b.st-tl::before { left: -19px; border-right: 0; border-top: 0; }
+ #stills .st-b.st-tr::before { right: -19px; border-left: 0; border-bottom: 0; }
+@@ -428,7 +429,9 @@
+         col.style.bottom = (H - w.at[1]) + 'px';
+         if (l) col.style.right = (W - w.at[0]) + 'px'; else col.style.left = w.at[0] + 'px';
+       }
+-      if (w.max) { col.style.maxWidth = w.max + 'px'; col.dataset.max = w.max; }
++      if (w.row) col.classList.add('st-row');   // (side by side, w.row at most in all: a low strip, so it hides less of the speaker on a phone)
++      const wide = w.row || w.max;
++      if (wide) { col.style.maxWidth = wide + 'px'; col.dataset.max = wide; }
+       col.style.transformOrigin = (l ? 'right ' : 'left ') + (down ? 'top' : 'bottom');
+       words.appendChild(col);
+     }
+@@ -437,7 +440,7 @@
+     b.className = 'st-b' + (down ? (col.children.length ? '' : (w.tail === 'up' ? ' st-tu' : l ? ' st-tr' : ' st-tl')) : ' tail');
+     if (w.tail === 'up' && w.tailAt) b.style.setProperty('--tail', w.tailAt + 'px');
+     b.innerHTML = (col.children.length ? '' : `<span class="who">${esc(w.who)}</span>`) + esc(w.say);
+-    if (w.max) b.style.maxWidth = w.max + 'px';
++    if (w.max) { b.style.maxWidth = w.max + 'px'; b.dataset.max = w.max; }
+     col.appendChild(b);
+     b.style.transformOrigin = down ? (l ? '100% 0%' : '0% 0%') : (l ? '90% 100%' : '10% 100%');
+     keepInView(col);
+@@ -464,7 +467,7 @@
+       return a > b ? (a + b) / 2 : Math.min(Math.max(0, a), b);
+     };
+     // a column asked to be wider than the screen (max) narrows to it, its words wrapping
+-    if (col.dataset.max) { const lim = Math.min(+col.dataset.max, Math.floor(Math.min(...poses.map((ps) => (vw - 2 * m) / (ps[2] * k))))); col.style.maxWidth = lim + 'px'; for (const b of col.children) b.style.maxWidth = lim + 'px'; }
++    if (col.dataset.max) { const lim = Math.min(+col.dataset.max, Math.floor(Math.min(...poses.map((ps) => (vw - 2 * m) / (ps[2] * k))))); col.style.maxWidth = lim + 'px'; for (const b of col.children) b.style.maxWidth = Math.min(lim, +b.dataset.max || lim) + 'px'; }
+     for (;;) {
+       const L0 = col.offsetLeft, T0 = col.offsetTop, w0 = col.offsetWidth, h0 = col.offsetHeight;
+       const room = Math.min(...poses.map((ps) => (vh - 2 * m) / (ps[2] * k)));
+@@ -623,22 +626,3 @@
    };
    return api;
  }
@@ -1943,7 +2161,7 @@ diff -ruN now/js/stills.js merged/build/js/stills.js
 -}
 diff -ruN now/js/tame.js merged/build/js/tame.js
 --- now/js/tame.js	2026-12-21 18:34:06.584566125 +0000
-+++ merged/build/js/tame.js	2026-12-23 01:29:07.541046817 +0000
++++ merged/build/js/tame.js	2026-12-23 01:48:52.594706546 +0000
 @@ -19,12 +19,12 @@
  import * as THREE from '../vendor/three.module.min.js';
  import { RIDE_SEAT } from './penguin.js';
@@ -1959,7 +2177,15 @@ diff -ruN now/js/tame.js merged/build/js/tame.js
  // which way to lean against each buck (x: right +, y: forward +)
  const LEAN = { left: [1, 0], right: [-1, 0], breach: [0, 1], dive: [0, -1] };
  
-@@ -54,6 +54,7 @@
+@@ -37,6 +37,7 @@
+ #ch3-name-pick { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 2px; pointer-events: auto; }
+ #ch3-name-pick button { min-width: 92px; min-height: 46px; padding: 0 14px; border-radius: 999px; border: 2px solid #fff; background: linear-gradient(180deg, #ffe9a6, #f0a43a); color: #10283c; font: 700 17px/1 inherit; font-family: inherit; cursor: pointer; touch-action: manipulation; }
+ #ch3-name-pick button:focus-visible { outline: 3px solid var(--sun, #ffd766); outline-offset: 2px; }
++@media (max-width: 600px) and (orientation: landscape) { #ch3-name-pick { gap: 6px; } #ch3-name-pick button { min-width: 0; min-height: 44px; padding: 0 12px; font-size: 14px; } }
+ `;
+ // the calm arc (a needle over a thin arc, green in the middle) inside the trust ring (fills a third a burst); our own art
+ const ARC_SVG = `<svg viewBox="0 0 112 84" aria-hidden="true">
+@@ -54,6 +55,7 @@
    const { hooks, hud, audio, fx, ch3 } = C;
    const TUNE = {
      RISE: 1.4,          // seconds to come up to the surface before the first buck
@@ -1967,7 +2193,7 @@ diff -ruN now/js/tame.js merged/build/js/tame.js
      TELL: 0.6,          // the tell, drawn on its body (the design's 0.6 s window: a gentle first stallion)
      STRIKE: 0.6,        // the buck itself
      GAP: 0.3,           // between bucks
-@@ -147,7 +148,8 @@
+@@ -147,7 +149,8 @@
      camAt.set(base.x - Math.sin(yaw) * TUNE.CAM_BACK - Math.cos(yaw) * TUNE.CAM_SIDE, T.ySurf + 1 + TUNE.CAM_UP, base.z - Math.cos(yaw) * TUNE.CAM_BACK + Math.sin(yaw) * TUNE.CAM_SIDE);
      camLook.set(base.x + Math.sin(yaw) * 1.8, base.y + 0.7, base.z + Math.cos(yaw) * 1.8);
      // Dusty's word, before the first try (once ever)
@@ -1977,7 +2203,7 @@ diff -ruN now/js/tame.js merged/build/js/tame.js
      arcEl.classList.remove('hidden', 'edge');
      say('start', { trust: +tr.toFixed(3), offBalance: !!opts.offBalance });
      whinny();
-@@ -180,7 +182,7 @@
+@@ -180,7 +183,7 @@
      if (!T) return null;
      readLean(inp, dt);
      // BUBBLE: the context word (FEED in a breather); main.js doesn't read it while the story steers
@@ -1986,7 +2212,7 @@ diff -ruN now/js/tame.js merged/build/js/tame.js
      step(dt, P);
      if (!T) return null;   // (slid off this frame: you swim again)
      // the rider sits the seat: where it will be, from its last pose (the stallion part draws it after this)
-@@ -205,6 +207,12 @@
+@@ -205,6 +208,12 @@
          T.yaw0 = T.yawS + angDiff(T.pyaw, T.yawS) * s;   // (wheeling round to your heading)
          yawOff = 0;
          spd = 0.3;
@@ -3384,7 +3610,7 @@ diff -ruN now/js/wvshoals.js merged/build/js/wvshoals.js
 +}
 diff -ruN now/style.css merged/build/style.css
 --- now/style.css	2026-12-20 22:38:25.317643491 +0000
-+++ merged/build/style.css	2026-12-23 01:32:33.450015828 +0000
++++ merged/build/style.css	2026-12-23 01:48:11.094513554 +0000
 @@ -1,3 +1,4 @@
 +@font-face { font-family: "Fredoka"; font-weight: 300 700; font-display: swap; src: url(vendor/fredoka-latin-wght-normal.woff2) format("woff2"); }
  :root {
@@ -3427,16 +3653,31 @@ diff -ruN now/style.css merged/build/style.css
  @media (prefers-reduced-motion: reduce) { #ending .shard-art canvas { animation: none; } }
  @media (max-height: 520px) and (orientation: landscape) {
    #ending .panel { width: min(740px, 100%); grid-template-columns: auto 1fr; column-gap: 18px; align-items: center; text-align: left; padding: 10px 18px 10px 14px; }
-@@ -680,3 +683,9 @@
+@@ -520,9 +523,9 @@
+   /* no height to spare: "Main menu" (its icon over its words) and the way back share the last row */
+   .jside { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "title title" "tools tools" "home close"; gap: 4px 6px; padding-bottom: 8px; }
+   .jtitle { grid-area: title; } #jtools { grid-area: tools; }
+-  #jhome { grid-area: home; align-self: end; flex-direction: column; gap: 1px; min-height: 42px; margin: 0; padding: 2px 9px; border-radius: 16px; font-size: 12px; }
++  #jhome { grid-area: home; align-self: end; flex-direction: column; gap: 1px; min-height: 42px; margin: 0; padding: 2px 5px; border-radius: 16px; font-size: 12px; }
+   #jhome svg { width: 18px; height: 18px; }
+-  .jside .go { grid-area: close; align-self: end; margin: 0; min-height: 42px; padding: 0 8px; font-size: 15px; line-height: 1.1; white-space: normal; }
++  .jside .go { grid-area: close; align-self: end; margin: 0; min-height: 42px; padding: 2px; font-size: 12.5px; line-height: 1.1; border-radius: 16px; white-space: normal; }
+   #jmaps { margin-top: 4px; } .jmap { min-height: 35px; }
+   #jmaps .jmap { min-height: 30px; padding: 2px 1px; } #jmaps .jmap .mi { display: none; }   /* ch3: three maps and no height to spare: the names and counts only */
+   #jreplay { display: none !important; } #jreplay2:not(.hidden) { display: inline-flex; }   /* replay: by "Start the journal over" instead */
+@@ -680,3 +683,12 @@
    .maps .map-card { padding: 7px 2px 4px 6px; } .maps .map-card .mico { display: none; } .maps .map-card .mname { grid-column: 1 / -1; font-size: 12.5px; }
    .map-card .mlock, .map-card .mdone { top: -10px; left: -9px; }
  }
 +/* a phone on its side: "Replay three" (the whole of it ran out of its button), and the sound button clear of the Waterville tab */
-+@media (max-height: 520px) and (orientation: landscape) { #jreplay .rch { display: none; } #jtools #sound { top: 4px; right: 6px; width: 36px; height: 36px; } }
++@media (max-height: 520px) and (orientation: landscape) { #jreplay .rch { display: none; } #jtools #sound { top: 4px; right: 6px; width: 34px; height: 34px; } }
++@media (max-height: 340px) and (orientation: landscape) { #jtools #sound { width: 30px; height: 30px; } }
 +@media (min-height: 521px) { #jreplay.armed { border-radius: 18px; } }
 +/* the derby on a phone held upright: its panel under the air bar */
 +@media (max-width: 560px) and (orientation: portrait) { body.ch3-race #ch3-race { top: calc(62px + var(--sat, 0px)); } body.ch3-race #ch3-back { top: calc(106px + var(--sat, 0px)); } }
 +body.ch3-race #air { width: auto; }
++/* riding, with a card open: the card lay over "Hop off", so the pill is its picture alone until the card shuts */
++@media (max-width: 860px) and (orientation: landscape) { body:has(#story:not(.hidden)) #ch3-mount { padding: 0 4px; } body:has(#story:not(.hidden)) #ch3-mount .w { display: none; } }
 diff -ruN now/vendor/FREDOKA-LICENSE merged/build/vendor/FREDOKA-LICENSE
 --- now/vendor/FREDOKA-LICENSE	1970-01-01 00:00:00.000000000 +0000
 +++ merged/build/vendor/FREDOKA-LICENSE	2026-12-23 01:25:07.982408498 +0000

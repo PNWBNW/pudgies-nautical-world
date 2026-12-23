@@ -155,7 +155,7 @@ export function createCh3Story(C) {
     switch (id) {
       case 'hattie': return step === 'derby' ? [q('hattie', LINES.supper)] : HELLO.map((t) => q('hattie', t));
       case 'dusty': return [...(step === 'catch' || step === 'tame' ? [q('dusty', LINES.tame)] : []), ...GRAPES.map((t) => q('dusty', t))];
-      case 'hollis': return LINES.hollis.map((t) => q('hollis', t));
+      case 'hollis': return C.parts.snails?.hollisPages?.(q) || LINES.hollis.map((t) => q('hollis', t));   // ch3 part 9 fix: once any are given, his first line and the tank
       case 'pip': return [q('pip', LINES.pip), q('tumble', LINES.tumble)];
       case 'tumble': return [q('tumble', LINES.kids)];
       case 'sunny': return [q('sunny', LINES.hat)];
@@ -197,7 +197,7 @@ export function createCh3Story(C) {
   function goalText() { return GOALS[ch3.s.step] || GOALS.arrive; }
   function goalHtml() {
     const step = ch3.s.step;
-    if (step === 'mend' && C.parts.mend?.goalHtml) return `<span class="ch3-p">${esc(goalText())}</span>` + C.parts.mend.goalHtml(esc);   // ch3 part 7: the jobs left
+    if (step === 'mend' && C.parts.mend?.goalHtml) return `<span class="ch3-p">${esc(goalText())}</span>` + C.parts.mend.goalHtml(esc) + (C.parts.snails?.goalHtml?.(esc) || '');   // ch3 part 7: the jobs left (ch3 part 9 fix: and the snails found)
     let h = '';
     if (step === 'arrive' && !has('hello')) h += `<span class="ch3-p ch3-q">Tom: "${esc(LINES.tom)}"</span>`;
     else if (step === 'arrive') h += `<span class="ch3-p ch3-q">Ma Hattie: "${esc(LINES.dustyNext)}"</span>`;
