@@ -152,3 +152,6 @@ ASKED Joshua about 05:52 (no answer yet): Brinewick's chapter 1 reef card, propo
 Part 10: check 2 failed on two small faults (the derby board's tier names are yellow on pastel, hard to read; the result card closes by itself 1.3 to 1.8 s after a harder derby because the stallion coasts more than 14 m). Fix 2 running. The harder derbies are fixed: Reef Cup ref 12.5 (gallop now and then), Tidal Crown ref 14 (gallop every straight).
 FOR JOSHUA at the end: someone who never uses DASH comes 6th in both harder derbies (the Coral Derby stays easy to win). To loosen: TIERS.reef.ref about 10.3, TIERS.crown.ref about 12.7.
 Final merge: part 10 also moved Ma Hattie at the line and placeAtLine (-49.4, -26.8), so recheck derbyfix's line spot and clip.js.
+
+## 10:37 UTC Dec 23: PART 10 PASSED (check 3, no failures). All ten parts have passed.
+Wave 3 is on its last step (full regression of ch3-build; it doesn't edit the game), so ch3-build is final. Frozen copy: ch3c/release/final/main3. FINAL MERGE STARTED in ch3c/release/final/: s1 = main3 + sea + slim (merge.sh), s2 = + prep, s3 = + derby fix, s4 = + ink.

@@ -52,7 +52,7 @@ No new save keys (only `talked` ids, and `ranch.best`/`ranch.tiers`, which part 
 - `js/ch3end.js` (new).
 - Small hunks marked `// ch3 part 10:`:
   - `js/chapter3.js` (1 row)
-  - `js/ch3story.js` (1 line)
+  - `js/ch3story.js` (1 line; fix round 2: 3 more lines, the `stay` card)
   - `js/waterville.js` (`setNight`, the floor and surface uniform, the hemisphere tint)
   - `js/surface.js` (`setNight`)
 
@@ -169,3 +169,34 @@ Tests, probes and stills are in `ch3c/part10/fix1/`; the logs are in `fix1/logs/
   - part7 mend 16/0 and replay 18/0
   - part8 done, tired, perf8, calm, lanes, dom and decent 11/0
   - part9 look
+
+## Fix round 2 (verify2's two findings, 2026-12-23)
+
+The new test is `fix2/stay.js` (stills in `fix2/shots/`). Logs are in `verify2/logs/`, with the prefixes `pre-` (before), `fx-` (the fixes) and `rg-` (regressions), written by `verify2/run.sh` with `TAG=`.
+
+**1. The derby board's tier names were sun-yellow on pastel (1.05 to 1.29:1). Fixed.**
+- **Reproduced.** `verify2/boardread.js` failed 3 checks: rgb(255,210,63) at 14px.
+- **Root cause.** `style.css` `#story b` (one id) beat TIER_CSS's `#ch3-tier-pick button` colour and size.
+- **Fix.** In `js/derby.js` TIER_CSS: `#story #ch3-tier-pick button b { color: #10283c; font-size: 16px; letter-spacing: 0; }` (two ids). On short screens (max-height 420px) it is 15px, as the rest of the button is there.
+- **After.** 4/0 on desktop and --mobile. Coral Derby 6.80:1, Reef Cup 8.10:1, Tidal Crown 8.36:1. Stills: `verify2/shots/boardread.png` and `boardread-m.png`.
+
+**2. The result card after a harder derby could close by itself 1.3 to 1.8 s after the finish. Fixed: it closes only when tapped.**
+- **Reproduced.** Timing-dependent. `verify2/resultcard.js` passed 4/0 in this round's first run, but the verifier's run (`rc-` logs) had closed after 1.8 s and 19.8 m. The cause is plain in the code: `js/ch3story.js` update() hides any card 14 m (LEAVE_R) from where it opened, and this card opens at the arch while the stallion is still moving.
+- **Fix.** The card is exempt from LEAVE_R (the second of verify2's options; the stallion still eases on, and the card is up the moment you cross).
+  - `js/ch3story.js` (3 lines): `mark()` takes `stay`, `paged(pages, kind, who, opts)` passes `opts.stay`, and the LEAVE_R check skips `up.stay`.
+  - `js/derby.js`: the harder derbies' result card is opened with `{ stay: true }`.
+  - Every other card is unchanged (the story race's cards, the board, talk), and the after-race still waits on this one.
+- **After.**
+  - `fix2/stay.js` 6/0, desktop and --mobile: the card is up, the stallion is warped 40 m on and the stick held 4 s, and the card stays. A tap on Close shuts it and the after-race goes on to `done`. The board card still shuts by itself 20 m away.
+  - `verify2/resultcard.js` 4/0 on both.
+
+**Regressions, all on the build copy, all passed:**
+- `verify2`: `v2.js` 96/0 (desktop and --mobile), `tiredcard.js` 3/0, `look.js` 2/0 (every ranch penguin swims, treads at the top or rides, feet at least 1 m off the floor).
+- Part 10: `board.js` 25/0 (desktop and --mobile), `ending.js` 13/0, `replay.js` 31/0, `chapter.js --mobile` 17/0, `full8.js` 10/0.
+- Earlier chapters:
+  - `t4.js --mobile` (completes, errors 0, first run)
+  - `vfy/title.js`, `vfy/unlock.js`
+  - `STRICT=1 ch2/full.js --mobile`, `ch2/resume.js`, `ch2merge/replay/replay.js` 69/0
+  - `vfy/perf-reef.js` (worst 463k / 185 calls), `vfy/perf-rime.js` (worst 452k triangles / 172 calls, errors 0)
+- `ch3b/part3`: opening 27/0, hat 33/0, relics 61/0, replay3 41/0, titlefit 19/0; p2 unlock, bytes, edge, swim and swim --mobile.
+- Earlier ch3c parts: part4 talk 34/0, part5 careful 31/0, part6 verify3 e2e 9/0, part7 mend 16/0 and replay 18/0.
