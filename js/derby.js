@@ -36,6 +36,18 @@ const damp = (r, dt) => 1 - Math.exp(-r * dt);
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const COARSE = !!window.matchMedia?.('(pointer: coarse)').matches;
+// ch3 part 10: the derby board's three picks (big, two-thumb friendly)
+const TIER_CSS = `
+#ch3-tier-pick { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 2px; pointer-events: auto; }
+#ch3-tier-pick button { position: relative; flex: 1 1 150px; min-height: 52px; padding: 6px 12px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; border-radius: 14px; border: 2px solid #fff; color: #10283c; font: 700 16px/1.1 inherit; font-family: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
+#ch3-tier-pick button small { font-weight: 600; font-size: 12.5px; opacity: 0.85; }
+#ch3-tier-pick button i { position: absolute; right: 8px; top: 6px; font-style: normal; font-size: 11px; opacity: 0.6; }
+#ch3-tier-pick .ch3-tier-coral { background: linear-gradient(180deg, #ffd2c8, #ff8f7a); }
+#ch3-tier-pick .ch3-tier-reef { background: linear-gradient(180deg, #c8fff4, #4fd1c5); }
+#ch3-tier-pick .ch3-tier-crown { background: linear-gradient(180deg, #fff0b8, #f0b83a); }
+#ch3-tier-pick button:focus-visible { outline: 3px solid var(--sun, #ffd766); outline-offset: 2px; }
+@media (max-height: 420px) { #ch3-tier-pick button { min-height: 46px; flex-basis: 130px; padding: 4px 10px; font-size: 15px; } }
+`;
 
 // ---------- the words (docs/CHAPTER3.md, word for word) ----------
 export const LINES = {
@@ -60,6 +72,19 @@ const RIDERS = [
 ];
 const ITEMS = { grapes: { word: 'GRAPES', name: 'Sea grapes' }, wall: { word: 'WALL', name: 'Bubble wall' }, whistle: { word: 'WHISTLE', name: 'Clam whistle' } };
 const ITEM_IDS = Object.keys(ITEMS);
+// ch3 part 10: the derbies (CHAPTER3.md "Derby tiers"): the story's Coral Derby, then, after the chapter, the harder
+// ones on the derby board at the pier. pace: the riders' shares of yours (Abe's to Jinx's, the others between, as in
+// the story's); band: how much of the fair-but-friendly rubber band; lanes: who rides the kelp lanes (their average
+// still the pace); walls: bubble walls a race (Rosa loves them); north2: the Reef Cup's second lane through the north
+// kelp; night: the Tidal Crown's night race (lantern buoys, more jellies)
+export const TIERS = {
+  coral: { name: 'Coral Derby', laps: 2, pace: [0.86, 0.92], band: 1, lanes: ['jinx'], walls: { rosa: 2 } },
+  reef: { name: 'Reef Cup', laps: 3, ref: 10, pace: [0.94, 0.99], band: 0.4, lanes: ['jinx', 'sunny'], walls: { rosa: 3, jinx: 1 }, north2: true },
+  crown: { name: 'Tidal Crown', laps: 3, ref: 10, pace: [0.98, 1.03], band: 0, lanes: ['jinx', 'sunny', 'rosa'], walls: { rosa: 3, jinx: 2 }, night: true },
+};
+export const TIER_IDS = ['coral', 'reef', 'crown'];
+const ORD = ['', '1st', '2nd', '3rd', '4th', '5th', '6th'];
+const fmtTime = (s) => { s = Math.max(0, s); const m = Math.floor(s / 60), r = s - m * 60; return `${m}:${r < 10 ? '0' : ''}${r.toFixed(1)}`; };
 
 const CSS = `
 body.ch3-race #air .label, body.ch3-race #air .bar, body.ch3-race #airnum, body.ch3-race #depth, body.ch3-race #depthmark, body.ch3-race #depthnum, body.ch3-race #scorebox, body.ch3-race #ch3-mount { display: none !important; }
@@ -134,7 +159,10 @@ export function createDerby(C) {
   for (let i = 0; i < N; i++) { const j = (i + 1) % N; LEN += Math.hypot(PX[j] - PX[i], PZ[j] - PZ[i]); }
   for (let i = 0; i < N; i++) { const a = (i + N - 1) % N, b = (i + 1) % N, dx = PX[b] - PX[a], dz = PZ[b] - PZ[a], l = Math.hypot(dx, dz) || 1; TX[i] = dx / l; TZ[i] = dz / l; }
   const SEG = ok ? LEN / N : 1;
-  const RACE = TUNE.LAPS * LEN;
+  let RACE = TUNE.LAPS * LEN;   // ch3 part 10: (a let: the harder derbies are three laps)
+  let tier = 'coral', TIER = TIERS.coral, laps = TUNE.LAPS, refNow = TUNE.REF;   // ch3 part 10: the derby being ridden (or at the line)
+  const storyRace = () => ch3.s.step === 'derby';             // the chapter's own Coral Derby (the ribbon, the tangle, Jinx)
+  const tangleOn = () => storyRace() || tier !== 'coral';     // the tangle: the story's, and every harder derby's
   const SURF = R()?.TUNE?.SURF ?? -0.4;
   const Q = { x: 0, z: 0, tx: 0, tz: 1 };   // (scratch: sample() writes here)
   const wrapS = (s) => ((s % LEN) + LEN) % LEN;
@@ -172,6 +200,10 @@ export function createDerby(C) {
   const BARS = [{ s: 100 }, { s: 300 }, { s: 480 }];
   const JELLIES = [];
   for (const [s0, s1, n] of [[160, 205, 5], [430, 462, 4]]) for (let k = 0; k < n; k++) JELLIES.push({ s: lerp(s0, s1, (k + 0.5) / n), c: (rand() - 0.5) * 6, a: 2 + rand() * 2.5, w: 0.5 + rand() * 0.4, ph: rand() * TAU, cool: 0, x: 0, z: 0, y: -0.6, squish: 0 });
+  // ch3 part 10: the Tidal Crown's extra jellies (a third stretch, and a few more in the other two), from their own
+  // dice so everything the story's derby rolls stays as it was; drawn and bumped only in the night race
+  { const r2 = mulberry32(0x7c0de); for (const [s0, s1, n] of [[150, 215, 3], [420, 470, 3], [535, 572, 4]]) for (let k = 0; k < n; k++) JELLIES.push({ s: lerp(s0, s1, (k + 0.25 + r2() * 0.5) / n), c: (r2() - 0.5) * 6, a: 2 + r2() * 2.5, w: 0.5 + r2() * 0.4, ph: r2() * TAU, cool: 0, x: 0, z: 0, y: -0.6, squish: 0, extra: true }); }
+  const jOn = (j) => !j.extra || TIER.night;
   // the kelp shortcuts: a straight lane from where it leaves the course to where it joins it again, through kelp
   const LANES = [{ id: 'north', s0: 75, s1: 225 }, { id: 'east', s0: 330, s1: 465 }].map((ln) => {
     posAt(ln.s0, 0, v1); posAt(ln.s1, 0, v2);
@@ -182,9 +214,18 @@ export function createDerby(C) {
     return o;
   });
   const LANE_SAVE = LANES.reduce((a, l) => a + (l.s1 - l.s0 - l.ch), 0);
+  // ch3 part 10: the Reef Cup's second course through the north kelp: a lane of its own, 7 to 9 m outside the north lane
+  // and parallel to it, from 84 m to 210 m round (it saves about 11 m; the north lane 18). Its stalks are drawn in every
+  // other race (so it is plain kelp then) and taken away for the Reef Cup, where yellow floats mark it
+  const NORTH2 = (() => {
+    posAt(84, 0, v1); posAt(210, 0, v2);
+    const ax = v1.x, az = v1.z, dx = v2.x - ax, dz = v2.z - az, ch = Math.hypot(dx, dz) || 1;
+    return { id: 'north2', s0: 84, s1: 210, ax, az, ux: dx / ch, uz: dz / ch, ch, ratio: (210 - 84) / ch, f0: 0, f1: 1 };
+  })();
+  let lanesNow = LANES;   // (the lanes open in this race: the Reef Cup adds NORTH2)
   const LN = { u: 0, w: 0, lane: null };
   function inLane(x, z, half = TUNE.LANE_IN) {
-    for (const ln of LANES) {
+    for (const ln of lanesNow) {
       const rx = x - ln.ax, rz = z - ln.az, u = (rx * ln.ux + rz * ln.uz) / ln.ch, w = rx * ln.uz - rz * ln.ux;
       if (u > -0.01 && u < 1.01 && Math.abs(w) < half) { LN.u = u; LN.w = w; LN.lane = ln; return ln; }
     }
@@ -193,6 +234,11 @@ export function createDerby(C) {
   // in the kelp itself (near a lane, off its clear middle, away from the course)
   function inKelp(x, z, dCourse) {
     if (dCourse < TUNE.OFF_D - 0.5) return false;
+    // ch3 part 10: (on the clear middle of a lane open in this race: never the stalks, whatever forest it runs through)
+    if (lanesNow !== LANES) for (const ln of lanesNow) {
+      const rx = x - ln.ax, rz = z - ln.az, u = (rx * ln.ux + rz * ln.uz) / ln.ch, w = rx * ln.uz - rz * ln.ux;
+      if (u > -0.01 && u < 1.01 && Math.abs(w) <= TUNE.LANE_HALF) return false;
+    }
     for (const ln of LANES) {
       const rx = x - ln.ax, rz = z - ln.az, u = (rx * ln.ux + rz * ln.uz) / ln.ch, w = rx * ln.uz - rz * ln.ux;
       if (u > ln.f0 && u < ln.f1 && Math.abs(w) > TUNE.LANE_HALF && Math.abs(w) < TUNE.FOREST_W) return true;
@@ -271,9 +317,16 @@ export function createDerby(C) {
     }
   }
   const kelpMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  const kelpMesh = add(new THREE.InstancedMesh(kelpParts, kelpMat, Math.max(1, kelpAt.length)), 'soft');
-  kelpAt.forEach((k, i) => { eu.set(k.lean, k.yaw, k.lean * 0.6); q1.setFromEuler(eu); kelpMesh.setMatrixAt(i, m4.compose(v1.set(k.x, k.y, k.z), q1, sc.set(1.3, k.h, 1.3))); });
-  kelpMesh.instanceMatrix.needsUpdate = true; kelpMesh.computeBoundingSphere();
+  // ch3 part 10: the stalks standing in the Reef Cup's second lane go in a mesh of their own (shown in every other race)
+  const inNorth2 = (k) => { const ln = NORTH2, rx = k.x - ln.ax, rz = k.z - ln.az, u = (rx * ln.ux + rz * ln.uz) / ln.ch, w = rx * ln.uz - rz * ln.ux; return u > -0.02 && u < 1.02 && Math.abs(w) < 2.4; };
+  const kelpGate = kelpAt.filter(inNorth2), kelpKeep = kelpAt.filter((k) => !inNorth2(k));
+  const kelpMesh = add(new THREE.InstancedMesh(kelpParts, kelpMat, Math.max(1, kelpKeep.length)), 'soft');
+  const kelpGateMesh = add(new THREE.InstancedMesh(kelpParts, kelpMat, Math.max(1, kelpGate.length)), 'soft');
+  for (const [mesh, list] of [[kelpMesh, kelpKeep], [kelpGateMesh, kelpGate]]) {
+    list.forEach((k, i) => { eu.set(k.lean, k.yaw, k.lean * 0.6); q1.setFromEuler(eu); mesh.setMatrixAt(i, m4.compose(v1.set(k.x, k.y, k.z), q1, sc.set(1.3, k.h, 1.3))); });
+    if (!list.length) mesh.setMatrixAt(0, m4.makeScale(0, 0, 0));
+    mesh.instanceMatrix.needsUpdate = true; mesh.computeBoundingSphere();
+  }
   dressing.push(kelpMesh);
   const floatAt = [];
   for (const ln of LANES) for (let u = 0.04; u < 0.97; u += 7 / ln.ch) for (const sd of [-1, 1]) floatAt.push({ x: ln.ax + ln.ux * u * ln.ch + ln.uz * sd * 2.2, z: ln.az + ln.uz * u * ln.ch - ln.ux * sd * 2.2 });
@@ -281,6 +334,12 @@ export function createDerby(C) {
   floatAt.forEach((f, i) => floatMesh.setMatrixAt(i, m4.makeTranslation(f.x, 0.02, f.z)));
   floatMesh.instanceMatrix.needsUpdate = true; floatMesh.computeBoundingSphere();
   dressing.push(floatMesh);
+  // ch3 part 10: the Reef Cup's second lane: its floats (the same yellow floats, shown only in that race)
+  const float2At = [];
+  { const ln = NORTH2; for (let u = 0.04; u < 0.97; u += 7 / ln.ch) for (const sd of [-1, 1]) float2At.push({ x: ln.ax + ln.ux * u * ln.ch + ln.uz * sd * 2.2, z: ln.az + ln.uz * u * ln.ch - ln.ux * sd * 2.2 }); }
+  const float2Mesh = add(new THREE.InstancedMesh(floatMesh.geometry, floatMesh.material, Math.max(1, float2At.length)));
+  float2At.forEach((f, i) => float2Mesh.setMatrixAt(i, m4.makeTranslation(f.x, 0.02, f.z)));
+  float2Mesh.instanceMatrix.needsUpdate = true; float2Mesh.computeBoundingSphere();
   // bubble walls (yours and Rosa's): a loose wall of big bubbles, four at most at once
   const WALLS = [0, 1, 2, 3].map(() => ({ on: false, prog: 0, lat: 0, x: 0, z: 0, yaw: 0, t: 0, owner: null, pop: 0 }));
   const WB = 12;
@@ -298,6 +357,48 @@ export function createDerby(C) {
     m.userData.inkHero = true; m.visible = false; scene.add(m); meshes.push(m);
     return m;
   })();
+  // ch3 part 10: the Tidal Crown's lantern buoys: a warm lantern on every other course buoy (js/waterville.js lays them,
+  // 7 m either side of the line), a bright core and a soft glow round it; unlit and never outlined, shown only at night
+  const LANTERNS = (L.derby?.buoys || []).filter((_, i) => i % 4 < 2 && (i >> 1) % 2 === 0);
+  const lanternCore = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe3a0 }), Math.max(1, LANTERNS.length));
+  const lanternGlow = new THREE.InstancedMesh(new THREE.SphereGeometry(0.62, 10, 7), new THREE.MeshBasicMaterial({ color: 0xff9a3c, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }), Math.max(1, LANTERNS.length));
+  for (const m of [lanternCore, lanternGlow]) { m.material.userData.inkKind = 0; m.visible = false; m.frustumCulled = false; scene.add(m); meshes.push(m); }
+  lanternGlow.renderOrder = 2;
+  function drawLanterns(k) {
+    const on = k > 0.02 && LANTERNS.length > 0;
+    lanternCore.visible = lanternGlow.visible = on;
+    if (!on) return;
+    const tt = C.world?.time?.value || t, calm = C.calm();
+    LANTERNS.forEach((b, i) => {
+      const y = 0.78 + Math.sin(tt * 1.3 + b.x * 0.3 + b.z * 0.2) * 0.07, fl = calm ? 1 : 1 + Math.sin(t * 7 + i * 1.7) * 0.06;
+      lanternCore.setMatrixAt(i, m4.makeTranslation(b.x, y, b.z));
+      lanternGlow.setMatrixAt(i, m4.compose(v1.set(b.x, y, b.z), q1.identity(), sc.setScalar(k * fl)));
+    });
+    lanternCore.instanceMatrix.needsUpdate = true; lanternGlow.instanceMatrix.needsUpdate = true;
+    lanternGlow.material.opacity = 0.3 * k;
+  }
+
+  // ch3 part 10: the derby board, on the pier's north rail a little short of the Wet Barn: a post and a painted board
+  // (three bands in the derbies' colours, a blue rosette at the top), up from the chapter's end. Its mark reads it
+  // (as the rules board's does): the derbies, each with its laps and your best
+  const DB = L.pier ? { x: (L.pier.x0 + L.pier.x1) / 2 - 5, z: L.pier.board.z } : null;
+  const boardMesh = (() => {
+    if (!DB) return null;
+    const parts = [
+      { geo: new THREE.BoxGeometry(0.2, 2.2, 0.2), pos: [0, 1.95, 0], color: '#8a6a4c' },
+      { geo: new THREE.BoxGeometry(2.3, 1.35, 0.12), pos: [0, 2.55, 0.08], color: '#e9dcc0' },
+      { geo: new THREE.BoxGeometry(2.42, 0.12, 0.16), pos: [0, 3.27, 0.08], color: '#8a6a4c' },
+      { geo: new THREE.BoxGeometry(2.42, 0.12, 0.16), pos: [0, 1.83, 0.08], color: '#8a6a4c' },
+    ];
+    ['#ff7a6a', '#2fb5b0', '#e8b33a'].forEach((c, k) => parts.push({ geo: new THREE.BoxGeometry(1.9, 0.26, 0.04), pos: [0, 2.82 - k * 0.36, 0.16], color: c }));
+    for (let k = 0; k < 10; k++) { const a = (k / 10) * TAU; parts.push({ geo: new THREE.SphereGeometry(0.07, 6, 4), pos: [Math.cos(a) * 0.12, 3.33 + Math.sin(a) * 0.12, 0.2], scale: [1, 1, 0.4], color: k % 2 ? '#3d8cff' : '#6cb2ff' }); }
+    parts.push({ geo: new THREE.CylinderGeometry(0.08, 0.08, 0.04, 10), rot: [Math.PI / 2, 0, 0], pos: [0, 3.33, 0.23], color: '#ffd23f' });
+    const m = new THREE.Mesh(mergeColored(parts), lit());
+    m.position.set(DB.x, 0, DB.z);
+    m.material.userData.inkFlat = true; m.visible = false; scene.add(m); meshes.push(m);
+    return m;
+  })();
+
   // the blue ribbon: a rosette with two tails, pinned on your stallion's bridle (on its head, by the cheek strap)
   // ch3 part 8: (about 1.7 times its first size, and a brighter blue, so it reads in the ride's own view)
   const ribbonMesh = (() => {
@@ -317,7 +418,7 @@ export function createDerby(C) {
   const riders = RIDERS.map((o, i) => {
     const h = ST()?.make?.('rider', { coat: o.coat, saddled: true, seed: 401 + i * 13, accent: o.accent }) || null;
     if (h) { h.owner = 'derby'; h.wild = false; h.visible = false; h.tack = true; h.s.setRidden?.(true); h.moodName = 'happy'; }
-    return { ...o, lat0: o.lat, easy: false, debt: 0, back: false, coastTo: 0, homeLat: 0, name: NAMES[o.id], h, i, prog: 0, v: 0, lat: o.lat, latT: o.lat, yaw: 0, x: 0, z: 0, place: 0, done: false, t: 0, wob: 0, glance: 0, hop: 0, walls: o.walls || 0, wallCd: 8, tangled: false, freeT: 0, mode: 'race', finishT: 0, ph: i * 1.3, at: new THREE.Vector3() };
+    return { ...o, pace: o.base, lanesNow: !!o.lanes, lat0: o.lat, easy: false, debt: 0, back: false, coastTo: 0, homeLat: 0, name: NAMES[o.id], h, i, prog: 0, v: 0, lat: o.lat, latT: o.lat, yaw: 0, x: 0, z: 0, place: 0, done: false, t: 0, wob: 0, glance: 0, hop: 0, walls: o.walls || 0, wallCd: 8, tangled: false, freeT: 0, mode: 'race', finishT: 0, ph: i * 1.3, at: new THREE.Vector3() };
   });
   const byId = Object.fromEntries(riders.map((r) => [r.id, r]));
   const hp = (r) => r.prog - r.debt;   // (where a rider honestly is: Abe, put ahead for the tangle, owes the difference)
@@ -363,6 +464,7 @@ export function createDerby(C) {
   let state = 'off', active = false, t = 0, countT = 0, fadeT = 0, raceT = 0, lastHomeT = -1, finCount = 0;
   const me = { prog: 0, s: 0, lat: 0, d: 0, done: false, place: 0, time: 0, rings: 0, brushes: 0, bumps: 0, items: 0, item: null, helped: false,
     home: false, near: false, easeT: 0, boostT: 0, boostAdd: 0, grapeT: 0, brushT: 0, brushGap: 0, wobT: 0, stallT: 0, offT: 0, wrongT: 0, kelpWas: false, e0: 1, x: 0, z: 0, lane: null };
+  const resc = () => (tier === 'coral' || storyRace() ? byId.sunny : byId.jinx);   // ch3 part 10: who turns back for Abe: Sunny in the story's derby, Jinx in the harder ones
   const tangle = { t: 0, phase: 'none', at: new THREE.Vector3(), prog: 0, win: -1, entered: false, helpT: 0, missed: false, by: null, far: false };
   let after = null, afterT = 0;   // what the after-race is waiting for: { step, t }; the time since it began
   let lineSpot = null, gridAt = [];
@@ -411,7 +513,7 @@ export function createDerby(C) {
     for (const r of riders) {
       const g = gridSlot(r.grid[0], r.grid[1]); if (!g) continue;
       r.prog = -TUNE.GRID[r.grid[0]]; r.lat = r.latT = g.lat; r.v = 0; r.yaw = g.yaw; r.x = g.x; r.z = g.z;
-      r.done = false; r.place = 0; r.mode = 'wait'; r.wob = 0; r.glance = 0; r.hop = 0; r.walls = r.id === 'rosa' ? 2 : 0; r.wallCd = 8; r.tangled = false; r.freeT = 0; r.finishT = 0; r.easy = false; r.back = false; r.debt = 0;
+      r.done = false; r.place = 0; r.mode = 'wait'; r.wob = 0; r.glance = 0; r.hop = 0; r.walls = TIER.walls[r.id] || 0; r.wallCd = 8; r.tangled = false; r.freeT = 0; r.finishT = 0; r.easy = false; r.back = false; r.debt = 0;
     }
   }
   function talkable(on) { const cb = CB(); for (const r of riders) { const f = cb?.folk?.[r.id]; if (f) f.talkOK = on; } }
@@ -423,6 +525,67 @@ export function createDerby(C) {
     for (const m of dressing) m.visible = on;
     if (!on) { wallMesh.visible = false; }
     else drawDressing(0, null);   // ch3 part 8: placed on the course the moment they show (never left at the origin)
+    showCourse();
+  }
+  // ch3 part 10: the course as this derby has it (the Reef Cup's second lane open: its stalks away, its floats out)
+  function showCourse() {
+    kelpGateMesh.visible = dressed && !TIER.north2 && kelpGate.length > 0;
+    float2Mesh.visible = dressed && !!TIER.north2;
+  }
+  // ch3 part 10: which derby: its laps, the riders' pace (Abe's share to Jinx's, the rest as in the story's, in between),
+  // who rides the kelp lanes, and the lanes open
+  function setTier(id) {
+    if (!TIERS[id]) id = 'coral';
+    tier = id; TIER = TIERS[id]; laps = TIER.laps; RACE = laps * LEN;
+    refNow = TIER.ref || TUNE.REF;   // (the harder derbies' "yours": what a rider who takes the rings averages, about 10 m/s, not a bare cruise)
+    lanesNow = TIER.north2 ? [...LANES, NORTH2] : LANES;
+    const [lo, hi] = TIER.pace;
+    for (const r of riders) { r.pace = lo + (hi - lo) * clamp((r.base - 0.86) / 0.06, 0, 1); r.lanesNow = TIER.lanes.includes(r.id); }
+    showCourse();
+    say('tier', { tier: id, laps });
+  }
+  // ch3 part 10: the derby board (and Ma Hattie, once the chapter is done): the derbies, each with its laps and your best
+  const pick = { up: false };
+  function bestText(id) { const b = ch3.ranch.best?.[id]; return b ? `Best: ${ORD[b.place] || b.place}, ${fmtTime(b.time)}` : 'Not ridden yet'; }
+  function boardPages(title) {
+    const rows = TIER_IDS.map((id, i) => `<button type="button" data-tier="${id}" class="ch3-tier-${id}"><b>${esc(TIERS[id].name)}</b><small>${TIERS[id].laps} laps · ${esc(bestText(id))}</small>${COARSE ? '' : `<i>${i + 1}</i>`}</button>`).join('');
+    return [{ title, html: `<span class="ch3-p">Harder races with better riders. Ma Hattie checks every stallion at the line.</span><span id="ch3-tier-pick">${rows}</span>` }];
+  }
+  function openBoard() {
+    const sy = SY(); if (!sy) return;
+    if (sy.open && sy.kind === 'board' && pick.up) { sy.hide(); return; }
+    sy.paged(boardPages('The derby board'), 'board');
+    pick.up = true; audio.stare?.();
+    say('board');
+  }
+  function choose(id) {
+    if (!TIERS[id] || !(state === 'off' || state === 'done' || state === 'line') || step() !== 'done') return false;
+    const sy = SY(), viaHattie = sy?.speaker === 'hattie';
+    sy?.hide?.(); pick.up = false;
+    enterTier(id);
+    say('chose', { tier: id, viaHattie });
+    if (viaHattie) checkAtLine(); else hud.toast(`${esc(TIERS[id].name)} <small>Talk to Ma Hattie at the line to start the race.</small>`);
+    return true;
+  }
+  // a derby after the chapter: the riders out on the grid, Ma Hattie at the line
+  function enterTier(id) {
+    setTier(id);
+    if (!dressed) dress(true);
+    hattieToLine(true);
+    takeRiders(true); toGrid(); talkable(true);
+    after = null; state = 'line';
+    // (the riders out for the first time since the dive began: their shaders built now, under the board's card, not
+    // in a frame of the race; js/warm.js through main.js's rewarm hook, as for the clear sea at the line)
+    if (!tierWarm && hooks.rewarm) { tierWarm = true; drawDressing(0, null); hooks.rewarm(); }
+  }
+  let tierWarm = false;
+  const qH = (line) => ({ title: C.parts.story?.PEOPLE?.hattie || 'Ma Hattie Marlow', html: `<span class="ch3-p ch3-q">"${esc(line)}"</span>` });
+  // Ma Hattie's check (picked through her card): rested and ridden, the race; tired, her word; on foot, where to go
+  function checkAtLine() {
+    const tired = energyNow() < (R()?.TUNE?.TIRED ?? TUNE.FRESH);
+    if (tired) { say('refused', { energy: +energyNow().toFixed(3), tier }); C.paged?.([qH(LINES.tired)], 'talk', 'hattie'); return; }
+    if (!mounted()) { C.paged?.([{ title: TIER.name, html: `<span class="ch3-p">Saddle and bridle on; race the ${esc(TIER.name)}.</span>` }], 'talk', 'hattie'); return; }
+    lineUp();
   }
   function hattieToLine(on) {
     const cb = CB(); if (!cb || !lineSpot) return;
@@ -439,20 +602,23 @@ export function createDerby(C) {
   function energyNow() { const r = R(); return r ? r.energy : 1; }
   // TALK to Ma Hattie at the line (js/ch3story.js asks here): mounted and rested, the race; tired, her word; on foot, the goal
   function pagesFor(id, q) {
+    // ch3 part 10: once the chapter is done, Ma Hattie runs the derby board's races (away from the line: the board)
+    if (active && step() === 'done' && id === 'hattie' && (state === 'off' || state === 'done')) { pick.up = true; return boardPages(C.parts.story?.PEOPLE?.hattie || 'Ma Hattie Marlow'); }
     if (!active || state === 'off' || state === 'done') return undefined;
     if (state === 'count' || state === 'race' || state === 'lineup') return null;   // (racing: nobody stops to chat)
     if (id !== 'hattie') return undefined;
     if (state === 'after') return undefined;
     const tired = energyNow() < (R()?.TUNE?.TIRED ?? TUNE.FRESH);
-    if (!mounted() && !tired) return [{ title: 'The Coral Derby', html: `<span class="ch3-p">${esc(C.parts.story?.goalText?.() || '')}</span>` }];
+    if (!mounted() && !tired) return [{ title: storyRace() ? 'The Coral Derby' : TIER.name, html: `<span class="ch3-p">${esc(storyRace() ? C.parts.story?.goalText?.() || '' : `Saddle and bridle on; race the ${TIER.name}.`)}</span>` }];
     if (tired) { say('refused', { energy: +energyNow().toFixed(3) }); return [q('hattie', LINES.tired)]; }   // (ridden up, or led: she checks the stallion either way)
     lineUp();
     return null;
   }
   function lineUp() {
     if (state !== 'line') return false;
-    say('lineup', { energy: +energyNow().toFixed(3) });
-    hud.toast('The Coral Derby <small>Ma Hattie checks every stallion at the line.</small>');
+    if (storyRace()) setTier('coral');   // (the chapter's own derby is always the Coral Derby)
+    say('lineup', { energy: +energyNow().toFixed(3), tier });
+    hud.toast(`${storyRace() ? 'The Coral Derby' : esc(TIER.name)} <small>Ma Hattie checks every stallion at the line.</small>`);
     state = 'lineup'; fadeT = 0;
     me.e0 = energyNow();
     fadeEl.classList.remove('hidden'); void fadeEl.offsetWidth; fadeEl.classList.add('on');
@@ -493,8 +659,9 @@ export function createDerby(C) {
     for (const rg of RINGS) rg.got = -9;
     for (const w of WALLS) w.on = false;
     tangle.phase = 'none'; tangle.win = -1; tangle.entered = false; tangle.helpT = 0; tangle.missed = false; tangle.by = null; tangle.far = false;
-    ch3.patch({ tries: (ch3.s.tries || 0) + 1 });
-    say('go', { tries: ch3.s.tries });
+    if (storyRace()) ch3.patch({ tries: (ch3.s.tries || 0) + 1 });   // ch3 part 10: (tries: the story's derby)
+    else if (tier !== 'coral' && !ch3.ranch.tiers.includes(tier)) ch3.patchRanch({ tiers: [...ch3.ranch.tiers, tier] });   // (the harder derbies ridden)
+    say('go', { tries: ch3.s.tries, tier });
   }
 
   // ---------- the ride's mods (js/ride.js reads them each frame) ----------
@@ -537,7 +704,7 @@ export function createDerby(C) {
         else { me.stallT = TUNE.BAR_STALL_T; S.stall(); fx.puff?.(v1.set(h.pos.x, BAR_TOP, h.pos.z), 6, 0.8); say('stall', { s: b.s }); }
       }
       // jellyfish: a bump is a wobble (never the sting)
-      for (const j of JELLIES) if (j.cool <= 0 && (j.x - x) ** 2 + (j.z - z) ** 2 < TUNE.JELLY_R * TUNE.JELLY_R) { j.cool = 2; j.squish = 1; wobble('jelly'); me.bumps++; }
+      for (const j of JELLIES) if (jOn(j) && j.cool <= 0 && (j.x - x) ** 2 + (j.z - z) ** 2 < TUNE.JELLY_R * TUNE.JELLY_R) { j.cool = 2; j.squish = 1; wobble('jelly'); me.bumps++; }
       // the kelp: off a lane's clear middle, the stalks brush you
       const kelp = inKelp(x, z, PJ.d);
       if (kelp && me.brushGap <= 0) brush();
@@ -609,24 +776,25 @@ export function createDerby(C) {
   // ---------- the riders' race ----------
   function leaderProg() { let m = me.done ? Infinity : me.prog; for (const r of riders) if (!r.done) m = Math.max(m === Infinity ? -Infinity : m, r.prog); return m; }
   function riderTarget(r) {
-    let k = r.base;
-    if (r.lanes) k *= jinxRaw;
+    let k = r.pace;   // ch3 part 10: (the derby's share: js TIERS)
+    if (r.lanesNow) k *= jinxRaw;
     if (r.late) k *= r.prog < LEN ? 0.955 : 1.045;   // Barnaby: slow start, strong finish
-    if (r.easy) return k * TUNE.REF;                  // Abe, freed: no catching up
+    if (r.easy) return k * refNow;                  // Abe, freed: no catching up
     // fair but friendly: far behind you, a little quicker; far ahead, a little easier
     if (!me.done) {
       const gap = hp(r) - me.prog;
-      if (gap < -TUNE.BAND_NEAR) k *= 1 + TUNE.BAND_GAIN * clamp((-gap - TUNE.BAND_NEAR) / (TUNE.BAND_FAR - TUNE.BAND_NEAR), 0, 1);
-      else if (gap > TUNE.BAND_NEAR) k *= 1 - TUNE.BAND_LOSE * clamp((gap - TUNE.BAND_NEAR) / (TUNE.BAND_FAR - TUNE.BAND_NEAR), 0, 1);
+      const band = TIER.band;   // ch3 part 10: strong in the story's derby, gentle in the Reef Cup, none in the Tidal Crown
+      if (gap < -TUNE.BAND_NEAR) k *= 1 + band * TUNE.BAND_GAIN * clamp((-gap - TUNE.BAND_NEAR) / (TUNE.BAND_FAR - TUNE.BAND_NEAR), 0, 1);
+      else if (gap > TUNE.BAND_NEAR) k *= 1 - band * TUNE.BAND_LOSE * clamp((gap - TUNE.BAND_NEAR) / (TUNE.BAND_FAR - TUNE.BAND_NEAR), 0, 1);
       // the first derby's last stretch: the leader, with you close behind, tires a little
-      if (!ch3.s.derbyWon && RACE - r.prog < TUNE.LAST && gap > 0 && gap < TUNE.LAST_R) {
+      if (storyRace() && !ch3.s.derbyWon && RACE - r.prog < TUNE.LAST && gap > 0 && gap < TUNE.LAST_R) {
         let lead = true; for (const o of riders) if (o !== r && !o.done && o.prog > r.prog) lead = false;
         if (lead) k *= 1 - TUNE.LAST_TIRE;
       }
     }
     if (r.wob > 0) k *= TUNE.WOBBLE_K;
     if (r.glance > 0) k *= 0.8;
-    return k * TUNE.REF;
+    return k * refNow;
   }
   function riderStep(r, dt, P) {
     r.t += dt; r.wob = Math.max(0, r.wob - dt); r.glance = Math.max(0, r.glance - dt); r.hop = Math.max(0, r.hop - dt);
@@ -650,12 +818,12 @@ export function createDerby(C) {
     // along the course (or a kelp lane: its saving counts)
     const sm = wrapS(r.prog);
     let rate = 1, laneU = -1, lane = null;
-    if (r.lanes && r.mode === 'race') for (const ln of LANES) if (sm >= ln.s0 && sm < ln.s1) { rate = ln.ratio; laneU = (sm - ln.s0) / (ln.s1 - ln.s0); lane = ln; }
+    if (r.lanesNow && r.mode === 'race') for (const ln of LANES) if (sm >= ln.s0 && sm < ln.s1) { rate = ln.ratio; laneU = (sm - ln.s0) / (ln.s1 - ln.s0); lane = ln; }
     r.prog += r.v * rate * dt;
     // where across the course: their own line; Sunny takes every ring; nobody runs into you or a jellyfish
     let latT = r.lat0 ?? r.lat;
     if (r.rings) { for (const rg of RINGS) { const d = wrapD(rg.s - sm); if (d > -2 && d < 16) { latT = rg.lat; break; } } }
-    if (r.lanes) { for (const ln of LANES) { const d1 = wrapD(ln.s0 - sm), d2 = wrapD(sm - ln.s1); if ((d1 > -1 && d1 < 22) || (d2 > -1 && d2 < 18)) latT = 0; } }
+    if (r.lanesNow) { for (const ln of LANES) { const d1 = wrapD(ln.s0 - sm), d2 = wrapD(sm - ln.s1); if ((d1 > -1 && d1 < 22) || (d2 > -1 && d2 < 18)) latT = 0; } }
     if (r.wobbly && !C.calm()) latT += Math.sin(r.t * 2.3 + r.ph) * 0.8;
     if (r.mode === 'escort') latT = byId.abe.lat - 2.4;
     if (r.mode === 'home') latT = r.homeLat;
@@ -665,7 +833,7 @@ export function createDerby(C) {
     let latMax = 5.6;
     let latRate = 1.6;
     if ((state === 'after' || state === 'done') && me.home && me.near && gapMe > -24 && gapMe < 4) { latT = Math.max(latT, me.lat + 3.6); latMax = 7.5; latRate = 4.5; }   // (by you, stopped past the arch: on your far side from the camera)
-    for (const j of JELLIES) { const d = wrapD(j.s - sm); if (d > 0 && d < 6) { const jl = j.lat; if (Math.abs(latT - jl) < 1.8) latT = jl + (latT >= jl ? 2 : -2); } }
+    for (const j of JELLIES) { if (!jOn(j)) continue; const d = wrapD(j.s - sm); if (d > 0 && d < 6) { const jl = j.lat; if (Math.abs(latT - jl) < 1.8) latT = jl + (latT >= jl ? 2 : -2); } }
     r.latT = clamp(latT, -latMax, latMax);
     r.lat += clamp(r.latT - r.lat, -latRate * dt, latRate * dt);
     // where that is
@@ -681,7 +849,7 @@ export function createDerby(C) {
     // walls dropped by others
     for (const w of WALLS) if (w.on && w.owner !== r.id && crossedProg(prev, r.prog, w.prog) && Math.abs(r.lat - w.lat) < TUNE.WALL_R) { popWall(w); r.wob = TUNE.WOBBLE_T; }
     // the tangle (lap two, by the north kelp): Pebblefin is caught
-    if (r.id === 'abe' && r.mode === 'race' && tangle.phase === 'none' && state === 'race' && !ch3.s.derbyWon && prev < LEN + TUNE.TANGLE_S && r.prog >= LEN + TUNE.TANGLE_S) catchAbe();
+    if (r.id === 'abe' && r.mode === 'race' && tangle.phase === 'none' && state === 'race' && tangleOn() && !(storyRace() && ch3.s.derbyWon) && prev < LEN + TUNE.TANGLE_S && r.prog >= LEN + TUNE.TANGLE_S) catchAbe();
     // home: under the arch after two laps
     if (r.mode !== 'home' && !r.done && r.prog >= RACE) finish(r);
   }
@@ -695,12 +863,18 @@ export function createDerby(C) {
     tangle.phase = 'caught'; tangle.prog = abe.prog; tangle.at.set(abe.x, SURF, abe.z); tangle.win = -1; tangle.entered = false; tangle.by = null;
     abe.h.group.add(lineMesh); lineMesh.position.set(0, 0, 0); lineMesh.visible = true;
     say('tangled', { prog: +abe.prog.toFixed(1), teleported: at !== null });
+    tangle.early = false;
+    // ch3 part 10: in the harder derbies Jinx is the first to turn back (you can still get there first and HELP)
+    if (tier !== 'coral' && !storyRace()) {
+      const j = resc();
+      if (!j.done && j.mode === 'race') { j.mode = 'detour'; j.freeT = 0; j.detT = 0; j.back = false; tangle.early = true; hud.toast('Jinx Tanner turns back <small>Little Abe is caught in old fishing line</small>'); say('jinx-turns'); }
+    }
     // you are already past him: Sunny will see to it
     if (me.prog > abe.prog + 4) missed('past');
   }
   // the lap-two scene: Abe is put in place ahead of you, out of sight, if he is not going to get there first himself
   function tangleSetup() {
-    if (tangle.phase !== 'none' || ch3.s.derbyWon || state !== 'race') return;
+    if (tangle.phase !== 'none' || !tangleOn() || (storyRace() && ch3.s.derbyWon) || state !== 'race') return;
     const abe = byId.abe, at = LEN + TUNE.TANGLE_S;
     if (me.prog < at - 110 || me.prog > at - 35) return;
     if (abe.prog >= me.prog) return;   // (ahead of you: he gets there first by himself)
@@ -715,6 +889,8 @@ export function createDerby(C) {
   let camRef = null;
   const FAR_D = 14, FAR_FADE = 0.32;   // (tapped HELP further on than this: you are brought back under a fade)
   function tangleStep(dt) {
+    // ch3 part 10: (Jinx, turned back first, got there before you: he frees Abe)
+    if (tangle.phase === 'caught' && tangle.early && resc().mode === 'freeing') { tangle.phase = 'sunny'; tangle.missed = true; say('missed', { why: 'rescuer-first' }); }
     if (tangle.phase === 'caught') {
       const h = myH(); if (!h) return;
       const d = Math.hypot(h.pos.x - tangle.at.x, h.pos.z - tangle.at.z);
@@ -754,10 +930,10 @@ export function createDerby(C) {
       tangle.t += dt; lineMesh.scale.setScalar(1 - clamp(tangle.t / 4, 0, 1) * 0.85);
       if (tangle.t >= 4) freeAbe('abe');
     } else if (tangle.phase === 'sunny') {
-      const sn = byId.sunny;
+      const sn = resc();
       if (sn.mode === 'freeing') {
         sn.freeT += dt; lineMesh.scale.setScalar(1 - clamp(sn.freeT / TUNE.SUNNY_FREE, 0, 1) * 0.85);
-        if (sn.freeT >= TUNE.SUNNY_FREE) { freeAbe('sunny'); sn.mode = 'escort'; }
+        if (sn.freeT >= TUNE.SUNNY_FREE) { freeAbe(sn.id); sn.mode = 'escort'; }
       }
     }
   }
@@ -767,15 +943,16 @@ export function createDerby(C) {
     const h = myH();
     tangle.far = !!h && Math.hypot(h.pos.x - tangle.at.x, h.pos.z - tangle.at.z) > FAR_D;
     if (tangle.far) { fadeEl.classList.remove('hidden'); void fadeEl.offsetWidth; fadeEl.classList.add('on'); }
-    ch3.patch({ helpedAbe: true });
+    if (storyRace()) ch3.patch({ helpedAbe: true });   // ch3 part 10: (the story's choice: Jinx's words after it)
     say('help');
     return true;
   }
   function missed(why) {
     if (tangle.phase !== 'caught') return;
     tangle.phase = 'sunny'; tangle.missed = true;
-    ch3.patch({ helpedAbe: false });
-    const sn = byId.sunny;
+    if (storyRace()) ch3.patch({ helpedAbe: false });
+    const sn = resc();
+    if (sn.mode === 'detour' || sn.mode === 'freeing') { say('missed', { why, coming: sn.id }); return; }   // ch3 part 10: (Jinx turned back already)
     if (sn.done) { tangle.phase = 'self'; tangle.t = 0; say('missed', { why, sunnyHome: true }); return; }   // (Sunny is home already: Abe wriggles free, with a little time)
     sn.mode = 'detour'; sn.freeT = 0; sn.detT = 0;
     say('missed', { why, sunnyAhead: sn.prog > tangle.prog });
@@ -789,14 +966,14 @@ export function createDerby(C) {
     } else if (sn.prog > abe.prog + 10) {
       // ch3 part 8: well ahead of him: she rides back along the course, on its outside (never straight over the key)
       sn.back = true;
-      sn.v += clamp(TUNE.REF * sn.base - sn.v, -6 * dt, sn.acc * dt);
+      sn.v += clamp(refNow * sn.pace - sn.v, -6 * dt, sn.acc * dt);
       sn.prog -= sn.v * dt; posAt(sn.prog, -6.5, v1);
     } else {
       sn.back = true;
       v2.set(abe.x - Math.sin(abe.yaw) * 1.2 + Math.cos(abe.yaw) * -2.4, 0, abe.z - Math.cos(abe.yaw) * 1.2 - Math.sin(abe.yaw) * -2.4);
       const dx = v2.x - sn.x, dz = v2.z - sn.z, d = Math.hypot(dx, dz);
       // ch3 part 8: never slower than a walk as she closes in (d * 1.5 alone crawled, and she never quite got there)
-      sn.v += clamp(clamp(d * 1.5, 2.5, TUNE.REF * sn.base) - sn.v, -6 * dt, sn.acc * dt);
+      sn.v += clamp(clamp(d * 1.5, 2.5, refNow * sn.pace) - sn.v, -6 * dt, sn.acc * dt);
       const stepL = Math.min(d, sn.v * dt);
       v1.set(sn.x + (d > 1e-4 ? (dx / d) * stepL : 0), 0, sn.z + (d > 1e-4 ? (dz / d) * stepL : 0));
       sn.detT = (sn.detT || 0) + dt;
@@ -811,6 +988,7 @@ export function createDerby(C) {
     tangle.phase = 'free'; tangle.by = by;
     lineMesh.visible = false; lineMesh.scale.setScalar(1); abe.h?.group.remove(lineMesh); scene.add(lineMesh);
     abe.mode = 'race'; abe.v = 1; abe.easy = true;   // (a little shaken: he takes the rest of it easy, and cheerful)
+    { const rs = resc(); if (rs.mode === 'detour' || rs.mode === 'freeing') { rs.mode = 'escort'; rs.back = false; } }   // ch3 part 10: (whoever turned back rides home with him)
     S.whoop();
     if (abe.h) fx.spark?.(v1.set(abe.x, 0.6, abe.z), 14, 0xffe27a, 3);
     if (by === 'you') hud.toast('Fishing line <small>Into your satchel, for the bin at the pier</small>');
@@ -839,10 +1017,23 @@ export function createDerby(C) {
     if (called) { me.done = true; me.place = finCount + 1; me.time = 0; say('called', { place: me.place }); }
     clearMods();
     const rd = R(); if (rd) { const e = Math.max(0, me.e0 - TUNE.COST); rd.energy = Math.min(rd.energy, e); rd.saveEnergy?.(); }
-    // the best (place, then time)
-    const best = ch3.ranch.best?.coral;
-    if (me.time > 0 && (!best || me.place < best.place || (me.place === best.place && me.time < best.time))) ch3.patchRanch({ best: { ...(ch3.ranch.best || {}), coral: { place: me.place, time: me.time } } });
+    // the best (place, then time), kept per derby (ch3 part 10: the harder ones too)
+    const best = ch3.ranch.best?.[tier];
+    const isBest = me.time > 0 && (!best || me.place < best.place || (me.place === best.place && me.time < best.time));
+    if (isBest) ch3.patchRanch({ best: { ...(ch3.ranch.best || {}), [tier]: { place: me.place, time: me.time } } });
     backEl.classList.add('hidden');
+    // ch3 part 10: a derby after the chapter: the result, a cheer, and your best; then everyone rides home
+    if (!storyRace()) {
+      state = 'after'; afterT = 0; after = { step: 'tier', t: 0 };
+      const b = ch3.ranch.best?.[tier];
+      const head = me.place === 1 ? 'First across the arch!' : me.time > 0 ? `${ORD[me.place]} across the arch.` : 'Everyone\'s home.';
+      const lines = [`<span class="ch3-p">${head}${me.time > 0 ? ` Time ${fmtTime(me.time)}.` : ''}</span>`];
+      if (isBest && best) lines.push('<span class="ch3-p">A new best!</span>');
+      if (b) lines.push(`<span class="ch3-p ch3-n">${esc(bestText(tier))}</span>`);
+      C.paged?.([{ title: TIER.name, html: lines.join('') }], 'talk', null);
+      say('result', { place: me.place, helped: me.helped, tier, time: me.time });
+      return;
+    }
     state = 'after'; afterT = 0; after = { step: me.place === 1 ? 'ribbon' : 'kind', t: 0 };
     if (me.place === 1) {
       ch3.patch({ derbyWon: true });
@@ -870,7 +1061,11 @@ export function createDerby(C) {
     } else if (after.step === 'jinx') {
       if (comeStep(dt) || after.t > 12) { after = { step: 'jinx-card', t: 0 }; jinxCard(); }
     } else if (after.step === 'jinx-card') {
-      if (!open) { after = null; state = 'done'; leaveRace(); ch3.setStep('done'); say('done'); }
+      // ch3 part 10: then the chapter is done, and its ending card (js/ch3end.js)
+      if (!open) { after = null; state = 'done'; leaveRace(); ch3.setStep('done'); say('done'); C.parts.end?.show?.(); }
+    } else if (after.step === 'tier') {
+      // ch3 part 10: the result read: the riders ride home and stay by the arch a while, as after the chapter's race
+      if (!open && after.t > 0.4) { after = null; state = 'done'; leaveRace(); say('tier-done', { tier }); }
     } else if (after.step === 'kind') {
       // ch3 part 8: then a quick fade, and you are back at the line beside Ma Hattie (wherever the race was called), the
       // riders on the grid; the rest card is read there
@@ -902,9 +1097,9 @@ export function createDerby(C) {
     if (tangle.phase === 'helping') { freeAbe('you'); return; }
     if (tangle.phase === 'self') { freeAbe('abe'); return; }
     if (tangle.phase !== 'sunny') return;
-    const sn = byId.sunny, abe = byId.abe;
+    const sn = resc(), abe = byId.abe;
     if (sn.mode === 'detour') { sn.prog = abe.prog - 1.2; sn.lat = abe.lat - 2.4; posAt(sn.prog, sn.lat, v1); sn.x = v1.x; sn.z = v1.z; sn.yaw = abe.yaw; sn.back = false; }
-    freeAbe('sunny'); sn.mode = 'escort';
+    freeAbe(sn.id); sn.mode = 'escort';
     say('settled');
   }
   // (back to the line after a race lost: nothing of the tangle stays on Pebblefin)
@@ -1020,8 +1215,8 @@ export function createDerby(C) {
   }
   function paintStrip(force = false) {
     const list = standings(), key = list.map((o) => o.id).join(',');
-    const lap = clamp(Math.floor(Math.max(0, me.prog) / LEN) + 1, 1, TUNE.LAPS);
-    const lt = `Lap ${lap}/${TUNE.LAPS}`; if (lapEl.textContent !== lt) lapEl.textContent = lt;
+    const lap = clamp(Math.floor(Math.max(0, me.prog) / LEN) + 1, 1, laps);
+    const lt = `Lap ${lap}/${laps}`; if (lapEl.textContent !== lt) lapEl.textContent = lt;
     if (key === order && !force) return;
     order = key;
     for (const o of list) { strip.appendChild(chips[o.id]); chips[o.id].classList.toggle('done', o.done); }
@@ -1055,6 +1250,44 @@ export function createDerby(C) {
     return true;
   }
 
+  // ---------- ch3 part 10: the Tidal Crown's night (js/waterville.js and js/surface.js setNight), lanterns on ----------
+  let nightK = 0, nightSet = -1;
+  let lineFarT = 0;   // (a derby picked but not ridden: how long you have been well away from the line)
+  function nightStep(dt) {
+    const want = TIER.night && (state === 'lineup' || state === 'count' || state === 'race' || state === 'after') ? 1 : 0;
+    if (want && state === 'lineup' && fadeT >= 0.3) nightK = 1;   // (under the lining-up fade: night at once)
+    else nightK = clamp(nightK + (want ? 1 : -1) * dt * (want ? 1.5 : 0.5), 0, 1);
+    if (Math.abs(nightK - nightSet) > 1e-3 || (nightK === 0 && nightSet !== 0)) { nightSet = nightK; C.world?.setNight?.(nightK); hooks.topside?.setNight?.(nightK); }
+    drawLanterns(nightK);
+  }
+  // the derby board's picks: a tap (or Enter on one), or the keys 1, 2, 3 while the card shows them
+  const pickEv = (e) => {
+    const b = e.target.closest?.('#ch3-tier-pick button'); if (!b) return;
+    if (e.type === 'click' && e.detail !== 0) return;
+    e.preventDefault(); e.stopPropagation(); choose(b.dataset.tier);
+  };
+  const storyText = document.getElementById('story-text');
+  storyText?.addEventListener('pointerdown', pickEv); storyText?.addEventListener('click', pickEv);
+  window.addEventListener('keydown', (e) => {
+    if (!active || !document.getElementById('ch3-tier-pick') || !SY()?.open || !hooks.input?.enabled) return;
+    const i = ['Digit1', 'Digit2', 'Digit3', 'Numpad1', 'Numpad2', 'Numpad3'].indexOf(e.code);
+    if (i >= 0) { e.preventDefault(); choose(TIER_IDS[i % 3]); }
+  });
+  if (!document.getElementById('ch3-tier-css')) { const st = document.createElement('style'); st.id = 'ch3-tier-css'; st.textContent = TIER_CSS; document.head.appendChild(st); }
+  // its mark (as the rules board's: read only if tapped; Tab and Enter on keys), from the chapter's end
+  let boardRow = false;
+  function addBoardRow() {
+    if (boardRow || !DB || !C.act?.add) return;
+    boardRow = true;
+    const at = new THREE.Vector3(DB.x, -0.3, DB.z + 1.2), top = new THREE.Vector3(DB.x, 3.9, DB.z);
+    C.act.add({
+      id: 'derby-board', word: null, label: 'Read the derby board', glyph: 'board',
+      near(p) { if (step() !== 'done' || !(state === 'off' || state === 'done' || state === 'line')) return null; const dx = p.pos.x - at.x, dy = p.pos.y - at.y, dz = p.pos.z - at.z, d2 = dx * dx + dy * dy + dz * dz; return d2 < 36 ? Math.sqrt(d2) : null; },
+      run() { openBoard(); },
+      mark(out) { out.copy(top); return true; },
+    });
+  }
+
   // ---------- each frame ----------
   function enterDerbyDay() {
     if (!ok) return;
@@ -1071,7 +1304,14 @@ export function createDerby(C) {
     const st = step();
     // derby day begins (supper's over: a new day, and your stallion fresh for it)
     if (state === 'off' && st === 'derby') { enterDerbyDay(); const rd = R(); if (rd && dt > 0) { rd.energy = 1; rd.saveEnergy?.(); } }
+    nightStep(dt);   // ch3 part 10: the Tidal Crown's night, in and out
+    if (boardMesh) boardMesh.visible = st === 'done';   // ch3 part 10: the derby board, from the chapter's end
     if (state === 'off') { if (dressed !== (st === 'done')) dress(st === 'done'); if (dressed) drawDressing(dt, camera); showRibbon(ch3.s.derbyWon); return; }
+    // ch3 part 10: a derby picked on the board but not ridden: well away from the line, the riders go about their day
+    if (state === 'line' && st === 'done') {
+      lineFarT = Math.hypot(P.pos.x - (lineSpot?.x || 0), P.pos.z - (lineSpot?.z || 0)) > 90 ? lineFarT + dt : 0;
+      if (lineFarT > 4) { takeRiders(false); hattieToLine(false); talkable(true); state = 'off'; lineFarT = 0; say('line-left'); }
+    }
     hattieToLine(state !== 'done' || ridersOut);
     // the clear sea is drawn after the ink (js/inkstyle.js isAfter), so its program is a different one: built now, once,
     // at the line, rather than in the frame the 3-2-1 starts (js/warm.js through main.js's rewarm hook)
@@ -1140,6 +1380,7 @@ export function createDerby(C) {
     });
     crateMesh.instanceMatrix.needsUpdate = true;
     JELLIES.forEach((j, i) => {
+      if (!jOn(j)) { posAt(j.s, j.c, v1); jellyMesh.setMatrixAt(i, m4.compose(v1.set(v1.x, j.y, v1.z), q1.identity(), sc.setScalar(0))); return; }   // ch3 part 10: (the night race's extras)
       j.cool = Math.max(0, j.cool - dt); j.squish = Math.max(0, j.squish - dt * 2);
       j.lat = clamp(j.c + (calm ? 0 : Math.sin(t * j.w * 0.4 + j.ph)) * j.a, -6, 6);
       posAt(j.s, j.lat, v1); j.x = v1.x; j.z = v1.z;
@@ -1169,6 +1410,7 @@ export function createDerby(C) {
     begin() {
       active = true; t = 0;
       if (!ok) return;
+      addBoardRow();   // ch3 part 10
       const st = step();
       state = 'off'; after = null;
       if (st === 'derby') enterDerbyDay();
@@ -1184,12 +1426,16 @@ export function createDerby(C) {
     update, pagesFor, camFor,
     // (for tests)
     state() {
-      return { state, prog: +me.prog.toFixed(2), s: +me.s.toFixed(2), lat: +me.lat.toFixed(2), d: +me.d.toFixed(2), done: me.done, place: me.place, time: me.time, rings: me.rings, brushes: me.brushes, bumps: me.bumps, item: me.item, helped: me.helped, raceT: +raceT.toFixed(2),
+      return { tier, laps, night: +nightK.toFixed(2), state, prog: +me.prog.toFixed(2), s: +me.s.toFixed(2), lat: +me.lat.toFixed(2), d: +me.d.toFixed(2), done: me.done, place: me.place, time: me.time, rings: me.rings, brushes: me.brushes, bumps: me.bumps, item: me.item, helped: me.helped, raceT: +raceT.toFixed(2),
         tangle: { phase: tangle.phase, entered: tangle.entered, by: tangle.by, prog: +tangle.prog.toFixed(1) }, after: after ? after.step : null,
         riders: riders.map((r) => ({ id: r.id, prog: +r.prog.toFixed(2), lat: +r.lat.toFixed(2), v: +r.v.toFixed(2), mode: r.mode, done: r.done, place: r.place, x: +r.x.toFixed(2), z: +r.z.toFixed(2) })),
         order: standings().map((o) => o.id), LEN: +LEN.toFixed(2), word: C.act.word };
     },
+    // ch3 part 10: the '?' after the chapter: the derby board
+    goalHtml: (e) => `<span class="ch3-p">The derby board at the pier: the Reef Cup and the Tidal Crown.</span>`,
     lineUp: () => lineUp(),
+    // ch3 part 10: the derbies after the chapter (for tests: the board's picks as a tap makes them)
+    TIERS, TIER_IDS, NORTH2, choose, openBoard, enterTier, setTier, boardPages, board: DB, boardMesh, lanterns: LANTERNS, lanternCore, lanternGlow, kelpGateMesh, float2Mesh,
     startNow() { if (state === 'off' && step() === 'derby') enterDerbyDay(); if (state !== 'line') return false; lineUp(); return true; },
     brush, wobble, help, useItem, giveItem(it) { me.item = it; },
     catchAbe: (at) => catchAbe(at ?? LEN + TUNE.TANGLE_S),
@@ -1200,6 +1446,7 @@ export function createDerby(C) {
   Object.defineProperties(api, {
     racing: { get: () => state === 'count' || state === 'race' || state === 'lineup' },
     stateName: { get: () => state },
+    tierNow: { get: () => tier }, raceLen: { get: () => RACE }, nightK: { get: () => nightK },   // ch3 part 10
   });
   return api;
 }

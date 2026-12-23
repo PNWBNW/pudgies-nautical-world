@@ -68,6 +68,9 @@ const toFolk = (page, id, off = 2.2) => page.evaluate(([id, off]) => {
   const x = f.pos.x + ax * off, z = f.pos.z + az * off;
   P.pos.set(x, -0.3, z); P.vel.set(0, 0, 0); P.yaw = Math.atan2(f.pos.x - x, f.pos.z - z); P.pitch = 0;
   B.wait(1.2, 0);
+  if (f.kind === 'swim') { B.wait(2.0, 0); const x2 = f.pos.x + ax * off, z2 = f.pos.z + az * off; P.pos.set(x2, -0.3, z2); P.vel.set(0, 0, 0); P.yaw = Math.atan2(f.pos.x - x2, f.pos.z - z2); B.wait(1.2, 0); }   // (a kid swims up to its spot at the top: go to where it is now)
   return { word: c.C.act.word, btn: document.querySelector('#btnB span').textContent, f: [f.pos.x, f.pos.y, f.pos.z] };
 }, [id, off]);
 module.exports.tp = tp; module.exports.readAll = readAll; module.exports.toFolk = toFolk;
+// game-time wait (the game's own frames)
+module.exports.gwait = async (page, sec) => { const t0 = await page.evaluate(() => window.__dive.G.time); await page.waitForFunction((t) => window.__dive.G.time >= t, t0 + sec, { polling: 30, timeout: 180000 }); };

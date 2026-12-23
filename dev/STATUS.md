@@ -122,3 +122,10 @@ All files survived. The three runs resumed by themselves from where they were (d
 
 ## 02:36 UTC Dec 23
 Part 9 (snails) fix 1 done, check 2 running. Release prep fix 1 still going into merged/build (edited by hand: merge.sh must not overwrite it; carry its changes over 3-way in the final step). Derby fix round 1 on its long race runs. Nothing stuck, no usage limit hit.
+
+## 04:36 UTC Dec 23
+- **Part 9 (snails) PASSED check 2** (small nits only). Part 10 (replay, harder derbies, ending card) being built since 03:09.
+- Nits for the final step: 2 of 12 sea slugs sit inside coral trunks (snails.js slugSpots); tank snails look dull and small from the water; docs/CHAPTER3.md side-quest "Needed?" row says given snails stay on Replay, but Decided 7 says all start over: reword the row (only the payment stays).
+- **Release prep fix 1 DONE**, check 1 running. Carry over 3-way with base prep/fix/before, mine merged/build (script prep/fix/dry/m3.py; dry run onto ch3-build then ink: 0 conflicts). Notes: prep/FIXES.md, prep/FOR_DERBY.md. js/prof.js deleted; vendor/ gains the font.
+- **Derby fix 1 DONE** (js/derby.js, ride.js, waterville.js), check 1 running. Outer-rope wins are tight (2 to 4 m).
+- Still needs Joshua: Brinewick's reef card wording (chapter 1 against chapter 2).

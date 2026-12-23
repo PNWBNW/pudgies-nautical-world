@@ -1,0 +1,13 @@
+// chapter two's ending reached the way a player does (the key card's own button), then Main menu with a real tap; what the title then offers
+const { S, L, snap } = require('./lib.js');
+module.exports = async (page, h) => {
+  const C2 = require(S + 'ch3c/release/prep/play/ch2/lib.js'), mob = process.argv.includes('--mobile'); await page.setViewportSize({ width: 844, height: 390 });
+  const s = { score: 500, shells: 9, story: { step: 5, done: true, hints: 0 }, shellIds: [1, 2], rimeShellIds: [3], ch2: { step: 'done', clues: ['floe', 'wall', 'stone'], met: true, held: ['compass', 'tooth', 'horn', 'lens'], placed: ['compass', 'tooth', 'horn', 'lens'], wrong: 1, key: true, done: true }, relics: { compass: true, tooth: true, horn: true, lens: true, key: true }, completed: { ch1: true, ch2: true } };
+  await L.goto(page, h, s, 'rime'); await L.startDive(page, 'snorkel');
+  await page.evaluate(() => { const c = window.__ch2?.clam || window.__dive.story.clam || window.__dive.clam; c.showEnding(); }); await page.waitForTimeout(1200);
+  const t = await page.evaluate(() => { const e = document.getElementById('ch2-ending'), p = e.querySelector('.panel').getBoundingClientRect(); return { hid: e.classList.contains('hidden'), txt: e.querySelector('.lede').textContent, stats: e.querySelector('.ck-stats').textContent, p: [p.top, p.bottom].map(Math.round), b: [...e.querySelectorAll('button')].map((b) => { const r = b.getBoundingClientRect(); return [b.textContent, Math.round(r.top), Math.round(r.bottom), Math.round(r.width)]; }) }; });
+  L.check('the ending says Waterville is unlocked and where', !t.hid && /unlocked: pick Waterville on the title screen/.test(t.txt), JSON.stringify(t)); L.check('both buttons on screen, 44 px', t.b.every((b) => b[1] >= 0 && b[2] <= 390 && b[2] - b[1] >= 43)); await snap(page, 'ch2end' + (mob ? '-m' : ''));
+  const n = page.waitForNavigation({ timeout: 90000 }); n.catch(() => {}); if (mob) await page.tap('#ch2-ending .ck-home'); else await page.click('#ch2-ending .ck-home'); await n; await L.ready(page); await page.waitForTimeout(1000);
+  const a = await page.evaluate(() => ({ title: window.__dive.G.mode, locked: document.querySelector('.map-card[data-map=waterville]').className, sub: document.querySelector('.map-card[data-map=waterville]').textContent })); L.check('Main menu: the title, Waterville open', a.title === 'title' && !/locked/.test(a.locked), JSON.stringify(a)); await snap(page, 'ch2end-title' + (mob ? '-m' : ''));
+  const sv = await L.read(page); L.check('the save kept', sv.ch2.done && sv.completed.ch2 && sv.shells === 9); L.summary(h);
+};

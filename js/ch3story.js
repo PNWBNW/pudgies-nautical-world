@@ -202,6 +202,7 @@ export function createCh3Story(C) {
     if (step === 'arrive' && !has('hello')) h += `<span class="ch3-p ch3-q">Tom: "${esc(LINES.tom)}"</span>`;
     else if (step === 'arrive') h += `<span class="ch3-p ch3-q">Ma Hattie: "${esc(LINES.dustyNext)}"</span>`;
     if (!(step === 'arrive' && has('hello'))) h += `<span class="ch3-p">${esc(goalText())}</span>`;
+    if (step === 'done') h += C.parts.derby?.goalHtml?.(esc) || '';   // ch3 part 10: the derby board's races
     h += C.parts.snails?.goalHtml?.(esc) || '';   // ch3 part 9: the snails found
     return h;
   }

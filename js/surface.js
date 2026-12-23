@@ -480,6 +480,18 @@ export function createTopside(scene, world, mapId) {
 
   // ch3: Waterville's clear shallows (0 = the sea as usual, 1 = see-through), for the derby's top-down view
   let clearK = 0;
+  // ch3 part 10: Waterville's night race (js/derby.js): the sky, the haze and the sea go to a starlit blue, the sun to a
+  // pale moon; k 0 is the day exactly as it was (the colours are put back from copies)
+  const dayCol = { h: horizon.clone(), z: zenith.clone(), sun: skyMat.uniforms.uSunC.value.clone(), sh: seaU.uShallow.value.clone(), dp: seaU.uDeep.value.clone() };
+  const NIGHT = { h: new THREE.Color('#3a4f8c'), z: new THREE.Color('#0d1a3d'), sun: new THREE.Color('#e8f0ff'), sh: new THREE.Color('#1e6f9a'), dp: new THREE.Color('#0d3560') };
+  function setNight(k) {
+    if (!WV) return;
+    k = Math.min(1, Math.max(0, +k || 0));
+    horizon.copy(dayCol.h).lerp(NIGHT.h, k); zenith.copy(dayCol.z).lerp(NIGHT.z, k);
+    skyMat.uniforms.uSunC.value.copy(dayCol.sun).lerp(NIGHT.sun, k * 0.7);
+    skyMat.uniforms.uClouds.value = L.clouds * (1 - 0.85 * k);   // (a clear night: the white clouds thin away)
+    seaU.uShallow.value.copy(dayCol.sh).lerp(NIGHT.sh, k); seaU.uDeep.value.copy(dayCol.dp).lerp(NIGHT.dp, k);
+  }
   function setClear(k) {
     if (!WV) return;
     clearK = clamp(k, 0, 1);
@@ -488,7 +500,7 @@ export function createTopside(scene, world, mapId) {
   }
 
   return {
-    update, splash, group, setClear, get clear() { return clearK; },   // ch3: (+ setClear)
+    update, splash, group, setClear, setNight, get clear() { return clearK; },   // ch3: (+ setClear)
     waveY: (x, z) => waveY(x, z, time.value),
     get above() { return above; },
     get triangles() { let t = 0; group.traverse((o) => { if (o.isMesh) t += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; }); return t; },

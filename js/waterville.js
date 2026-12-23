@@ -246,10 +246,13 @@ export function createWatervilleWorld(scene) {
     fcol[i * 3] = c.r; fcol[i * 3 + 1] = c.g; fcol[i * 3 + 2] = c.b;
   }
   fgeo.setAttribute('color', new THREE.BufferAttribute(fcol, 3));
+  const nightU = { value: 0 };   // ch3 part 10: the night race (setNight): the sun's caustics on the sand fade, the surface darkens
   const floorMat = (() => {
     const mat = addCaustics(new THREE.MeshLambertMaterial({ vertexColors: true }), time, 0.8, 0.04), caustics = mat.onBeforeCompile;
     mat.onBeforeCompile = (shader) => {
       caustics(shader);
+      shader.uniforms.uNightK = nightU;   // ch3 part 10
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNightK;').replace('#include <aomap_fragment>', 'totalEmissiveRadiance *= 1.0 - uNightK * 0.85;\n#include <aomap_fragment>');
       // ripples in the sand, drawn per pixel, fading out where they would shimmer
       shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         {
@@ -285,7 +288,7 @@ export function createWatervilleWorld(scene) {
 
   // ---------- the surface from below: a bright ripple, and straight up a window onto the warm sky ----------
   const surfMat = new THREE.ShaderMaterial({
-    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 } }]),
+    uniforms: { ...THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 } }]), uNightK: nightU },   // ch3 part 10: (uNightK shared, not merged: one value)
     fog: true, side: THREE.DoubleSide, transparent: true,
     vertexShader: /* glsl */ `
       varying vec3 vW;
@@ -299,6 +302,7 @@ export function createWatervilleWorld(scene) {
       }`,
     fragmentShader: /* glsl */ `
       uniform float uTime;
+      uniform float uNightK;
       varying vec3 vW;
       #include <fog_pars_fragment>
       ${CAUSTIC_GLSL}
@@ -310,6 +314,7 @@ export function createWatervilleWorld(scene) {
         float win = smoothstep(0.42, 0.7, dir.y);
         col = mix(col, vec3(1.0, 0.95, 0.82) + c * 0.08, win * 0.55);
         float peek = smoothstep(-1.3, -0.35, cameraPosition.y) * smoothstep(-0.05, 0.12, dir.y);
+        col *= mix(vec3(1.0), vec3(0.3, 0.4, 0.66), uNightK);   // ch3 part 10: (the night race)
         gl_FragColor = vec4(col, 1.0 - max(win * 0.5, peek * 0.72));
         #include <fog_fragment>
       }`,
@@ -722,6 +727,10 @@ export function createWatervilleWorld(scene) {
   const fogCol = new THREE.Color(), tmp = new THREE.Vector3(), edgeN = { x: 0, z: 0 };
   const curtain = new THREE.Color('#9fe0e8'), weedTint = new THREE.Color('#6f9a4a');
   let shade01 = 0, edge01 = 0, weed01 = 0;
+  // ch3 part 10: the Tidal Crown's night race (js/derby.js setNight): the water a deep blue, the light low and cool
+  let night01 = 0; let nightWas = false;
+  const hemiDay = hemi.color.clone();
+  const nightCol = new THREE.Color('#123a6e'), nightUp = new THREE.Color('#1d4f8a');
   const DENSITY = [[0, 0.016], [6, 0.018], [15, 0.023], [24, 0.028]];
   const HEMI = [[0, 1.3], [4, 1.3], [12, 1.12], [24, 0.9]];
   const SUN = [[0, 1.55], [4, 1.55], [12, 1.25], [24, 0.85]];
@@ -773,16 +782,19 @@ export function createWatervilleWorld(scene) {
     weed01 = lerp(weed01, weedDensity(cp.x, cp.z) * (cp.y < -0.2 ? 1 : 0), damp(2, dt));
     fogCol.lerp(weedTint, weed01 * 0.22).lerp(curtain, edge01 * 0.3);
     fogCol.multiplyScalar(1 - shade01 * 0.35);
+    if (night01 > 0) fogCol.lerp(nightCol, night01 * 0.8);   // ch3 part 10
     scene.fog.color.copy(fogCol);
     scene.background.copy(fogCol);
     scene.fog.density = ramp(depth, DENSITY) * (1 + weed01 * 0.35) * (1 + edge01 * 1.1);
-    const dim = 1 - shade01;
+    const dim = (1 - shade01) * (1 - night01 * 0.6);   // ch3 part 10: (and the night race's dark)
     hemi.intensity = ramp(depth, HEMI) * dim;
+    if (night01 > 0 || nightWas) { nightWas = night01 > 0; hemi.color.copy(hemiDay).lerp(nightUp, night01 * 0.6); }   // ch3 part 10: (a cool night light)
     sun.intensity = ramp(depth, SUN) * dim * dim;
     dome.position.copy(cp);
     domeMat.uniforms.uMid.value.copy(fogCol);
     wvWaterColor(Math.max(0, depth - 10), domeMat.uniforms.uUp.value).lerp(new THREE.Color(1, 0.97, 0.88), 0.25).multiplyScalar(1 - shade01 * 0.6);
     wvWaterColor(depth + 14, domeMat.uniforms.uDown.value);
+    if (night01 > 0) { domeMat.uniforms.uUp.value.lerp(nightUp, night01 * 0.8); domeMat.uniforms.uDown.value.lerp(nightCol, night01 * 0.8); }   // ch3 part 10
     // the sun's rays follow the camera on a grid; none in the barn
     const rayFade = (1 - smoothstep(14, 24, depth)) * (1 - shade01);
     rayMat.opacity = 0.2 * rayFade;
@@ -821,6 +833,7 @@ export function createWatervilleWorld(scene) {
     mapId: 'waterville', landmarks, jellySpots: [], spawn: landmarks.spawn,
     underside: { surface, dome },   // (js/surface.js hides these while the camera is above the water)
     update, time, kelpSpots, colliders, vents, group, caves: [], solids, reef, systems: [],
+    setNight(k) { night01 = clamp(+k || 0, 0, 1); nightU.value = night01; },   // ch3 part 10: the night race (0 day .. 1 night), set on a change, never per frame
     shells: shellSys.list, shellSystem: shellSys, forests, habitats, seeps: reef.seeps,
     kelpAround: (p) => reef.kelpAround(p),
     weedDensity,

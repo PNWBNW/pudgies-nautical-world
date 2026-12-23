@@ -159,7 +159,7 @@ diff -ruN now/js/ch3cam.js merged/build/js/ch3cam.js
  
 diff -ruN now/js/ch3story.js merged/build/js/ch3story.js
 --- now/js/ch3story.js	2026-12-22 14:50:00.181648962 +0000
-+++ merged/build/js/ch3story.js	2026-12-23 01:28:44.658312424 +0000
++++ merged/build/js/ch3story.js	2026-12-23 03:37:11.218967717 +0000
 @@ -56,6 +56,10 @@
    done: 'The blue ribbon hangs on the gate of corral #1.',
  };
@@ -171,22 +171,17 @@ diff -ruN now/js/ch3story.js merged/build/js/ch3story.js
  const CSS = `
  body.map-waterville #quest.ch3 { display: flex; }
  #story .ch3-p { display: block; margin: 0 0 5px; }
-@@ -151,8 +155,12 @@
+@@ -150,6 +154,9 @@
+     const step = ch3.s.step;
      const own = C.parts.mend?.pagesFor?.(id, q); if (own) return own;   // ch3 part 7: mending day's words (js/mend.js)
      const race = C.parts.derby?.pagesFor?.(id, q); if (race !== undefined) return race;   // ch3 part 8: the derby's (null: no card, it has started the race)
++    // (with a stallion of your own, "you'll have to catch your own" and how to catch one are behind you: one of the rules)
++    if (id === 'hattie' && (step === 'rideback' || step === 'care' || step === 'done')) return [q('hattie', RULES[step === 'done' ? 4 : 0])];
++    if (id === 'dusty' && ch3.ranch?.stallion) return [q('dusty', RULES[1])];
      switch (id) {
--      case 'hattie': return step === 'derby' ? [q('hattie', LINES.supper)] : HELLO.map((t) => q('hattie', t));
--      case 'dusty': return [...(step === 'catch' || step === 'tame' ? [q('dusty', LINES.tame)] : []), ...GRAPES.map((t) => q('dusty', t))];
-+      case 'hattie': {   // (with a stallion of your own, "you'll have to catch your own" is behind you: she says one of her rules)
-+        const line = step === 'derby' ? LINES.supper : step === 'done' ? RULES[4] : step === 'rideback' || step === 'care' ? RULES[0] : null;
-+        return line ? [q('hattie', line)] : HELLO.map((t) => q('hattie', t));
-+      }
-+      case 'dusty': if (ch3.ranch?.stallion) return [q('dusty', RULES[1])];   // (nothing left to catch)
-+        return [...(step === 'catch' || step === 'tame' ? [q('dusty', LINES.tame)] : []), ...GRAPES.map((t) => q('dusty', t))];
-       case 'hollis': return LINES.hollis.map((t) => q('hollis', t));
-       case 'pip': return [q('pip', LINES.pip), q('tumble', LINES.tumble)];
-       case 'tumble': return [q('tumble', LINES.kids)];
-@@ -182,6 +190,13 @@
+       case 'hattie': return step === 'derby' ? [q('hattie', LINES.supper)] : HELLO.map((t) => q('hattie', t));
+       case 'dusty': return [...(step === 'catch' || step === 'tame' ? [q('dusty', LINES.tame)] : []), ...GRAPES.map((t) => q('dusty', t))];
+@@ -182,6 +189,13 @@
      audio.stare?.();
      remember('hello', 'hattie');
    }
@@ -200,15 +195,15 @@ diff -ruN now/js/ch3story.js merged/build/js/ch3story.js
    function readBoard() {
      if (!active) return false;
      if (up && up.kind === 'board') { hide(); return true; }
-@@ -196,6 +211,7 @@
+@@ -194,6 +208,7 @@
+   // ---------- '?' : the goal ----------
+   function goalText() { return GOALS[ch3.s.step] || GOALS.arrive; }
    function goalHtml() {
++    if (ch3.s.step === 'tame') return `<span class="ch3-p">${esc(goalText())}</span><span class="ch3-p">${LEAN} ${leanWith()}</span>`;
      const step = ch3.s.step;
      if (step === 'mend' && C.parts.mend?.goalHtml) return `<span class="ch3-p">${esc(goalText())}</span>` + C.parts.mend.goalHtml(esc);   // ch3 part 7: the jobs left
-+    if (step === 'tame') return `<span class="ch3-p">${esc(goalText())}</span><span class="ch3-p">${LEAN} ${leanWith()}</span>`;
      let h = '';
-     if (step === 'arrive' && !has('hello')) h += `<span class="ch3-p ch3-q">Tom: "${esc(LINES.tom)}"</span>`;
-     else if (step === 'arrive') h += `<span class="ch3-p ch3-q">Ma Hattie: "${esc(LINES.dustyNext)}"</span>`;
-@@ -259,7 +275,7 @@
+@@ -259,7 +274,7 @@
          if (w && (p.pos.x - w.x) ** 2 + (p.pos.z - w.z) ** 2 < TUNE.HELLO_R * TUNE.HELLO_R) hello();
        }
      },
@@ -416,7 +411,7 @@ diff -ruN now/js/clam.js merged/build/js/clam.js
    function showKeyCard() { seen = true; keyCard.classList.remove('hidden'); opts.pause?.(true); audio.newCard?.(); opts.save?.(); }
 diff -ruN now/js/cowboys.js merged/build/js/cowboys.js
 --- now/js/cowboys.js	2026-12-22 14:49:36.015935687 +0000
-+++ merged/build/js/cowboys.js	2026-12-23 02:32:17.464335988 +0000
++++ merged/build/js/cowboys.js	2026-12-23 03:37:11.215798484 +0000
 @@ -41,6 +41,7 @@
  const LEAN_BACK = 0.05;                   // a little proud, as the player stands up to tread water
  const HAT_KEY = [0xff0000, 0x00ff00, 0x0000ff];   // brim, crown, band while baking: swapped for each person's colours
@@ -703,7 +698,7 @@ diff -ruN now/js/cowboys.js merged/build/js/cowboys.js
      // ch3 part 7: park a rider at { x, y (the seat), z, yaw } off their loop (mending day), or null: ride on from there,
      // picking the loop up at its nearest point (7c: a parked rider sits at the surface, whatever y says)
      park(id, spot) {
-@@ -856,10 +892,10 @@
+@@ -856,7 +892,7 @@
      begin() {
        active = true;
        if (!rowsIn) { rowsIn = true; for (const f of list) C.act.add(f.row); }
@@ -711,11 +706,7 @@ diff -ruN now/js/cowboys.js merged/build/js/cowboys.js
 +      for (const r of riders) { const own = C.parts.derby?.riders?.find((q) => q.id === r.id); if (own?.h) api.setMount(r.id, own.h); ride(r, 0, C.P, 0, true, null); }   // (out training they ride the stallion they race)
        for (const f of list) if (f.kind === 'swim' && f.on) { f.u = 0; f.up = false; }
      },
--    end() { active = false; for (const f of list) { f.mesh.visible = false; f.shown = false; } for (const r of riders) r.mount.visible = false; },
-+    end() { active = false; for (const f of list) { f.mesh.visible = false; f.shown = false; } for (const r of riders) { r.mount.visible = false; if (r.real) r.real.visible = false; } },
-     update(dt, P, time, camera) {
-       if (!active) return;
-       const calm = C.calm(), speaker = C.parts.story?.speaker || null;
+     end() { active = false; for (const f of list) { f.mesh.visible = false; f.shown = false; } for (const r of riders) r.mount.visible = false; },
 @@ -882,7 +918,11 @@
          if (vis !== f.mesh.visible) f.mesh.visible = vis;
          const far = c2 > FAR * FAR;   // (the half-ring skin)
@@ -3610,7 +3601,7 @@ diff -ruN now/js/wvshoals.js merged/build/js/wvshoals.js
 +}
 diff -ruN now/style.css merged/build/style.css
 --- now/style.css	2026-12-20 22:38:25.317643491 +0000
-+++ merged/build/style.css	2026-12-23 01:48:11.094513554 +0000
++++ merged/build/style.css	2026-12-23 03:35:33.587575429 +0000
 @@ -1,3 +1,4 @@
 +@font-face { font-family: "Fredoka"; font-weight: 300 700; font-display: swap; src: url(vendor/fredoka-latin-wght-normal.woff2) format("woff2"); }
  :root {
@@ -3665,7 +3656,7 @@ diff -ruN now/style.css merged/build/style.css
    #jmaps { margin-top: 4px; } .jmap { min-height: 35px; }
    #jmaps .jmap { min-height: 30px; padding: 2px 1px; } #jmaps .jmap .mi { display: none; }   /* ch3: three maps and no height to spare: the names and counts only */
    #jreplay { display: none !important; } #jreplay2:not(.hidden) { display: inline-flex; }   /* replay: by "Start the journal over" instead */
-@@ -680,3 +683,12 @@
+@@ -680,3 +683,13 @@
    .maps .map-card { padding: 7px 2px 4px 6px; } .maps .map-card .mico { display: none; } .maps .map-card .mname { grid-column: 1 / -1; font-size: 12.5px; }
    .map-card .mlock, .map-card .mdone { top: -10px; left: -9px; }
  }
@@ -3676,6 +3667,7 @@ diff -ruN now/style.css merged/build/style.css
 +/* the derby on a phone held upright: its panel under the air bar */
 +@media (max-width: 560px) and (orientation: portrait) { body.ch3-race #ch3-race { top: calc(62px + var(--sat, 0px)); } body.ch3-race #ch3-back { top: calc(106px + var(--sat, 0px)); } }
 +body.ch3-race #air { width: auto; }
++body.ch3-race .toast:not(:last-child) { display: none; }   /* (racing: only the newest, so your stallion stays in view) */
 +/* riding, with a card open: the card lay over "Hop off", so the pill is its picture alone until the card shuts */
 +@media (max-width: 860px) and (orientation: landscape) { body:has(#story:not(.hidden)) #ch3-mount { padding: 0 4px; } body:has(#story:not(.hidden)) #ch3-mount .w { display: none; } }
 diff -ruN now/vendor/FREDOKA-LICENSE merged/build/vendor/FREDOKA-LICENSE
