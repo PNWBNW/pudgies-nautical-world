@@ -2,7 +2,7 @@
 // start (all six riders, Ma Hattie, the arch), the race camera at the 3-2-1 (six riders on screen), the race sampled every
 // 4 s with the decent bot, a forced pack of six round you at the busiest spots (the north kelp, the jellies, rings, crates),
 // the kelp lanes on foot and riding (the ride's own camera, after the chapter). Budget 600k / 260 (aim 480k / 210).
-// No shader program is built from 2 s into the dive to the end of the race.
+// No shader program is built from the board's pick (which builds the riders' under its card) to the end of the race.
 const L = require('./lib.js');
 const MOB = process.argv.includes('--mobile');
 const { check } = L;
@@ -37,6 +37,7 @@ module.exports = async (page, h) => {
     if (tier !== 'reef') P0 = await fresh();
     await page.evaluate(L.rbInPage);
     await page.evaluate((t) => window.__ch3.parts.derby.choose(t), tier);
+    await page.waitForTimeout(300); P0 = await progs();   // (picking on the board builds the riders' shaders under its card: from here on, none)
     await L.toLine(page, 1);
     for (const yaw of [0, 3.14]) { await page.evaluate((y) => { const R = window.__ch3.parts.ride; R.yaw = y; R.h.yaw = y; for (let i = 0; i < 30; i++) window.__b.tick(); }, yaw); await note(`${tier}: at the line, facing ${yaw}`); }
     await page.evaluate(() => { window.__ch3.parts.derby.lineUp(); window.__rb.start({ still: true }); window.__rb.ticks(150); });

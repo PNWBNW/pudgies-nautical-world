@@ -129,3 +129,21 @@ Part 9 (snails) fix 1 done, check 2 running. Release prep fix 1 still going into
 - **Release prep fix 1 DONE**, check 1 running. Carry over 3-way with base prep/fix/before, mine merged/build (script prep/fix/dry/m3.py; dry run onto ch3-build then ink: 0 conflicts). Notes: prep/FIXES.md, prep/FOR_DERBY.md. js/prof.js deleted; vendor/ gains the font.
 - **Derby fix 1 DONE** (js/derby.js, ride.js, waterville.js), check 1 running. Outer-rope wins are tight (2 to 4 m).
 - Still needs Joshua: Brinewick's reef card wording (chapter 1 against chapter 2).
+
+## Dec 23: DERBY FIX PASSED (run wf_67000f6a-039 finished, check 1, no failures)
+Final step: 3-way base release/now, mine release/derbyfix/build (js/derby.js, ride.js, waterville.js).
+- **derby.js now conflicts with part 10's edits in ch3-build**, one place, riderTarget: keep part 10's `if (r.easy) return k * refNow;` and put the new `if (r.early && !ch3.s.derbyWon) k *= ...` line ABOVE it. The other two merge cleanly.
+- After merging rerun derbyfix/work ropes.js, sunny.js and one race set (verify1/races.js), plus the prep fixer's "a cheer for every rider" failure in tests/part8/full.js (3 to 5 of 6 cheered with the 03:25 derby.js; the derby checker says full passes: confirm on the merged copy).
+- Nits to look at then: Rosa rides 2 to 2.7 m under water AFTER the race (cowboys.js loop; prep fix 41 may already cure it, check); way-back arrow hides a word of the cheer toast when off course at the call; steering sideways over the Wet Barn roof ridge stops the stallion (z -50.3, outside the ropes); one sea star 7 cm under the sand at x -12.1 z -40.2.
+- New interface text to show Joshua: "A cheer for you! Every rider gets one, last place too".
+Still running: wave 3 part 10, release prep check 1.
+
+## 05:50 UTC Dec 23: RELEASE PREP PASSED (wf_8da63a37-748 finished, check 1, no failures)
+Carry over with prep/fix/dry/m3.py <base prep/fix/before> <lane merged/build> <main> <out>.
+For the final step from its nits: js/mend.js:650 has Ma Hattie speaking two sentences the doc gives as narration (make them narration); blocked-saving notice should sit below the controls help, not replace it; js/inkstyle.js still reads an old saved ink=0 (drop it); put the new non-spoken wording into the docs (prep/FIXES.md lists it); update the repo README; check the local font loads on the artifact page; update tests (input-real, tame-bot for the new card; ch2/lib.js tapSel).
+Only wave 3 is still running: part 10 check 1 failed, fix 1 running since 05:45.
+Pictures for Joshua sent: taming card, Sunny and Rosa on their real stallions.
+
+## 06:36 UTC Dec 23
+Part 10 fix 1 still running (harder derbies too easy with DASH; Ma Hattie lined up over the arch post; the Crown's night looks olive-grey). Derby fix and release prep are finished; the final step waits only on wave 3.
+ASKED Joshua about 05:52 (no answer yet): Brinewick's chapter 1 reef card, proposed "There's a story in these marks, and I'll need time with it. But this part's a chart! Here's the Berg, and this line runs on past it…" (index.html #brinewick, rest unchanged). Don't change it until Joshua answers; it doesn't block the final merge.

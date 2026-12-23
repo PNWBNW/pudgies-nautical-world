@@ -1,0 +1,12 @@
+// Kite Skippers met by a swimming bot (3 x 4 minutes), and what stands on screen; then toasts with and without reduced motion
+const { L, snap } = require('./lib.js');
+module.exports = async (page, h) => {
+  await page.setViewportSize({ width: 844, height: 390 }); await L.gotoWV(page, h, L.seedStep('grapes', { talked: ['hello', 'hattie', 'dusty'] }));
+  for (let run = 0; run < 3; run++) { if (run) { await page.reload(); await L.ready(page); } await L.dive(page, 'scuba'); await L.setup(page);
+    const r = await page.evaluate((run) => { const d = window.__dive, P = d.P, B = window.__b, sk = () => d.fish.list ? d.fish.list.filter((f) => f.sp.id === 'skipper') : d.fish.fish.filter((f) => f.sp.id === 'skipper'); let first = null, near = 0, n = 0, leaps = 0, was = new Map(), v = P.pos.clone(); B.bot = true; B.thr = 1;
+      const at0 = sk().length; for (let i = 0; i < 7200; i++) { if (i % 120 === 0) { P.yaw += (Math.sin(i * 0.37 + run * 2) * 0.9); } P.pitch = (P.pos.y < -2.5 ? 0.12 : -0.05); P.air = 300; B.tick(); if (Math.hypot(P.pos.x, P.pos.z) > 140) P.yaw = Math.atan2(-P.pos.x, -P.pos.z); n++; let seen = false; for (const f of sk()) { const dd = f.pos.distanceTo(P.pos); if (dd < 30) { v.copy(f.pos).project(d.camera); if (v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1) seen = true; } const up = f.pos.y > 0.15; if (up && !was.get(f) && dd < 30) leaps++; was.set(f, up); } if (seen) { near++; first ??= +(i / 30).toFixed(0); } } B.bot = false; return { at0, first, pct: +(100 * near / n).toFixed(1), leapsNear: leaps }; }, run);
+    console.log('skippers', JSON.stringify(r)); L.check('none as you dive in, none in the first 25 s', r.at0 === 0 && (r.first === null || r.first >= 25)); }
+  for (const rm of ['no-preference', 'reduce']) { await page.emulateMedia({ reducedMotion: rm });
+    const r = await page.evaluate(async () => { const hud = window.__dive.hud, o = []; for (const s of ['+10', 'Full up! <small>Six bunches is all you can carry, drop some by the tall weed for a stallion</small>']) { document.getElementById('toasts').innerHTML = ''; hud.toast(s); const t = document.getElementById('toasts').lastChild, a = performance.now(); let read = 0, last = a; while (t.isConnected && performance.now() - a < 12000) { await new Promise((q) => setTimeout(q, 60)); const n = performance.now(); if (+getComputedStyle(t).opacity > 0.6) read += n - last; last = n; } o.push([t.textContent.length, +(read / 1000).toFixed(1)]); } return o; }); L.check('toast time ' + rm, r[1][1] > 4 && r[0][1] < 2.2, JSON.stringify(r)); }
+  L.summary(h);
+};

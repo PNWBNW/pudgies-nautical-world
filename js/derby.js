@@ -76,11 +76,15 @@ const ITEM_IDS = Object.keys(ITEMS);
 // ones on the derby board at the pier. pace: the riders' shares of yours (Abe's to Jinx's, the others between, as in
 // the story's); band: how much of the fair-but-friendly rubber band; lanes: who rides the kelp lanes (their average
 // still the pace); walls: bubble walls a race (Rosa loves them); north2: the Reef Cup's second lane through the north
-// kelp; night: the Tidal Crown's night race (lantern buoys, more jellies)
+// kelp; night: the Tidal Crown's night race (lantern buoys, more jellies); ref: "yours" in m/s, the player each
+// harder derby is tuned for (ch3 part 10, measured over 3 laps): a rider on rings alone averages about 10, one who
+// gallops now and then (a burst every 8 s) about 12.7, one who gallops on every straight about 14.4, and DASH tapped at
+// every pip about 15.6 (a gallop costs no energy in a race, and a pip comes back every 3 s). So the Reef Cup is close
+// for a rider who gallops now and then, and the Tidal Crown for one who gallops on every straight.
 export const TIERS = {
   coral: { name: 'Coral Derby', laps: 2, pace: [0.86, 0.92], band: 1, lanes: ['jinx'], walls: { rosa: 2 } },
-  reef: { name: 'Reef Cup', laps: 3, ref: 10, pace: [0.94, 0.99], band: 0.4, lanes: ['jinx', 'sunny'], walls: { rosa: 3, jinx: 1 }, north2: true },
-  crown: { name: 'Tidal Crown', laps: 3, ref: 10, pace: [0.98, 1.03], band: 0, lanes: ['jinx', 'sunny', 'rosa'], walls: { rosa: 3, jinx: 2 }, night: true },
+  reef: { name: 'Reef Cup', laps: 3, ref: 12.5, pace: [0.94, 0.99], band: 0.4, lanes: ['jinx', 'sunny'], walls: { rosa: 3, jinx: 1 }, north2: true },
+  crown: { name: 'Tidal Crown', laps: 3, ref: 14, pace: [0.98, 1.03], band: 0, lanes: ['jinx', 'sunny', 'rosa'], walls: { rosa: 3, jinx: 2 }, night: true },
 };
 export const TIER_IDS = ['coral', 'reef', 'crown'];
 const ORD = ['', '1st', '2nd', '3rd', '4th', '5th', '6th'];
@@ -360,8 +364,12 @@ export function createDerby(C) {
   // ch3 part 10: the Tidal Crown's lantern buoys: a warm lantern on every other course buoy (js/waterville.js lays them,
   // 7 m either side of the line), a bright core and a soft glow round it; unlit and never outlined, shown only at night
   const LANTERNS = (L.derby?.buoys || []).filter((_, i) => i % 4 < 2 && (i >> 1) % 2 === 0);
-  const lanternCore = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe3a0 }), Math.max(1, LANTERNS.length));
-  const lanternGlow = new THREE.InstancedMesh(new THREE.SphereGeometry(0.62, 10, 7), new THREE.MeshBasicMaterial({ color: 0xff9a3c, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }), Math.max(1, LANTERNS.length));
+  const lanternCore = new THREE.InstancedMesh(new THREE.SphereGeometry(0.24, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe3a0 }), Math.max(1, LANTERNS.length));
+  // (the glow fades to nothing at its rim, seen from above as the race camera sees it: added light, black adds none)
+  const glowGeo = new THREE.SphereGeometry(1.1, 16, 10), gn = glowGeo.attributes.normal, gcol = new Float32Array(gn.count * 3);
+  for (let i = 0; i < gn.count; i++) { const g = Math.pow(Math.max(0, gn.getY(i)), 2.4); gcol[i * 3] = gcol[i * 3 + 1] = gcol[i * 3 + 2] = g; }
+  glowGeo.setAttribute('color', new THREE.BufferAttribute(gcol, 3));
+  const lanternGlow = new THREE.InstancedMesh(glowGeo, new THREE.MeshBasicMaterial({ color: 0xffa645, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }), Math.max(1, LANTERNS.length));
   for (const m of [lanternCore, lanternGlow]) { m.material.userData.inkKind = 0; m.visible = false; m.frustumCulled = false; scene.add(m); meshes.push(m); }
   lanternGlow.renderOrder = 2;
   function drawLanterns(k) {
@@ -375,7 +383,7 @@ export function createDerby(C) {
       lanternGlow.setMatrixAt(i, m4.compose(v1.set(b.x, y, b.z), q1.identity(), sc.setScalar(k * fl)));
     });
     lanternCore.instanceMatrix.needsUpdate = true; lanternGlow.instanceMatrix.needsUpdate = true;
-    lanternGlow.material.opacity = 0.3 * k;
+    lanternGlow.material.opacity = 0.95 * k;   // ch3 part 10: (a big soft glow, so it reads from the race camera high over you)
   }
 
   // ch3 part 10: the derby board, on the pier's north rail a little short of the Wet Barn: a post and a painted board
@@ -471,9 +479,13 @@ export function createDerby(C) {
   const GRID_LATS = [0.6, 3.7, 6.8];   // (the grid's three across, kept off the Wet Barn's roof by the pier)
   const hattieAt = () => lineSpot;
 
-  // the line: Ma Hattie's spot (treading water just outside the lane, by the arch's north post) and the grid behind it
+  // the line: Ma Hattie's spot (treading water just outside the lane, on the arch's north side) and the grid behind it.
+  // ch3 part 10: (12 m before the arch and 13.5 out, 3.1 m of water under her: 8 m off the north post and 20 degrees off
+  // the line from it, so seen from below nothing that stands out of the water sits right under her feet; at 3 m off
+  // the post, from the north, its top lined up with her feet and she read as standing on it)
+  const LINE_BACK = 12, LINE_LAT = 13.5;
   if (ok) {
-    posAt(LEN - 3, 9.3, v1); sample(LEN - 3);
+    posAt(LEN - LINE_BACK, LINE_LAT, v1); sample(LEN - LINE_BACK);
     lineSpot = { x: v1.x, z: v1.z, yaw: Math.atan2(-Q.tz, Q.tx), turn: true };
     gridAt = [];
     for (const row of [0, 1]) for (const lat of GRID_LATS) { const s = LEN - TUNE.GRID[row]; posAt(s, lat, v1); sample(s); gridAt.push({ row, k: GRID_LATS.indexOf(lat) - 1, lat, s, x: v1.x, z: v1.z, yaw: Math.atan2(Q.tx, Q.tz) }); }
@@ -537,7 +549,7 @@ export function createDerby(C) {
   function setTier(id) {
     if (!TIERS[id]) id = 'coral';
     tier = id; TIER = TIERS[id]; laps = TIER.laps; RACE = laps * LEN;
-    refNow = TIER.ref || TUNE.REF;   // (the harder derbies' "yours": what a rider who takes the rings averages, about 10 m/s, not a bare cruise)
+    refNow = TIER.ref || TUNE.REF;   // (the harder derbies' "yours": a rider who gallops, js TIERS, not a bare cruise)
     lanesNow = TIER.north2 ? [...LANES, NORTH2] : LANES;
     const [lo, hi] = TIER.pace;
     for (const r of riders) { r.pace = lo + (hi - lo) * clamp((r.base - 0.86) / 0.06, 0, 1); r.lanesNow = TIER.lanes.includes(r.id); }
@@ -1110,11 +1122,11 @@ export function createDerby(C) {
   // you, beside Ma Hattie at the line (within TALK of her, turned to her, clear of the grid's front row)
   function placeAtLine() {
     const rd = R(); if (!rd || !lineSpot) return;
-    posAt(LEN - 4, 4.6, v1);
+    posAt(LEN - LINE_BACK + 3, LINE_LAT - 3, v1);   // ch3 part 10: (beside her, about 4 m off; the grid's front row 4 m off)
     const yaw = Math.atan2(lineSpot.x - v1.x, lineSpot.z - v1.z);
     rd.warp?.(v1.x, v1.z, yaw);
     if (!mounted() && C.P?.pos) { C.P.pos.set(v1.x + Math.sin(yaw) * 1.5, SURF, v1.z + Math.cos(yaw) * 1.5); C.P.vel?.set(0, 0, 0); }
-    me.prog = -4; me.s = wrapS(me.prog); me.lat = 4.6; me.home = false; me.done = false;
+    me.prog = -(LINE_BACK - 3); me.s = wrapS(me.prog); me.lat = LINE_LAT - 3; me.home = false; me.done = false;
   }
   // ch3 part 8: home under the arch, you ride on a few metres past it and stop there, so the camera behind you is
   // clear of the arch's pennants (and the riders still coming home go round you)

@@ -260,6 +260,7 @@ export function createWatervilleWorld(scene) {
           float w = sin(rp.x * 1.7 + sin(rp.y * 0.35) * 2.2 + rp.y * 0.4);
           float fade = 1.0 - smoothstep(0.3, 1.1, fwidth(rp.x * 1.7) + fwidth(rp.y * 0.4));
           diffuseColor.rgb *= 1.0 + w * 0.05 * fade * smoothstep(-12.0, -2.0, vCausticPos.y);
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.4, 0.5, 0.84), uNightK);   // ch3 part 10: (the night race: the sand darker and cooler; 1 by day)
         }`);
     };
     mat.customProgramCacheKey = () => 'wv-floor';
