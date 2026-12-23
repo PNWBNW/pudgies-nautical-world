@@ -41,12 +41,13 @@ const TIER_CSS = `
 #ch3-tier-pick { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 2px; pointer-events: auto; }
 #ch3-tier-pick button { position: relative; flex: 1 1 150px; min-height: 52px; padding: 6px 12px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; border-radius: 14px; border: 2px solid #fff; color: #10283c; font: 700 16px/1.1 inherit; font-family: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
 #ch3-tier-pick button small { font-weight: 600; font-size: 12.5px; opacity: 0.85; }
+#story #ch3-tier-pick button b { color: #10283c; font-size: 16px; letter-spacing: 0; }   /* (over style.css '#story b', sun-yellow at 14px) */
 #ch3-tier-pick button i { position: absolute; right: 8px; top: 6px; font-style: normal; font-size: 11px; opacity: 0.6; }
 #ch3-tier-pick .ch3-tier-coral { background: linear-gradient(180deg, #ffd2c8, #ff8f7a); }
 #ch3-tier-pick .ch3-tier-reef { background: linear-gradient(180deg, #c8fff4, #4fd1c5); }
 #ch3-tier-pick .ch3-tier-crown { background: linear-gradient(180deg, #fff0b8, #f0b83a); }
 #ch3-tier-pick button:focus-visible { outline: 3px solid var(--sun, #ffd766); outline-offset: 2px; }
-@media (max-height: 420px) { #ch3-tier-pick button { min-height: 46px; flex-basis: 130px; padding: 4px 10px; font-size: 15px; } }
+@media (max-height: 420px) { #ch3-tier-pick button { min-height: 46px; flex-basis: 130px; padding: 4px 10px; font-size: 15px; } #story #ch3-tier-pick button b { font-size: 15px; } }
 `;
 
 // ---------- the words (docs/CHAPTER3.md, word for word) ----------
@@ -1042,7 +1043,7 @@ export function createDerby(C) {
       const lines = [`<span class="ch3-p">${head}${me.time > 0 ? ` Time ${fmtTime(me.time)}.` : ''}</span>`];
       if (isBest && best) lines.push('<span class="ch3-p">A new best!</span>');
       if (b) lines.push(`<span class="ch3-p ch3-n">${esc(bestText(tier))}</span>`);
-      C.paged?.([{ title: TIER.name, html: lines.join('') }], 'talk', null);
+      C.paged?.([{ title: TIER.name, html: lines.join('') }], 'talk', null, { stay: true });   // (read at a gallop past the arch: shut only by a tap)
       say('result', { place: me.place, helped: me.helped, tier, time: me.time });
       return;
     }

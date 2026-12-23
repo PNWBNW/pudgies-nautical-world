@@ -102,7 +102,8 @@ export function createCh3Story(C) {
     el.text.scrollTop = 0;
   }
   function hide() { up = null; pager = null; cardT = 0; el.card.classList.add('hidden'); el.card.classList.remove('ch3-paged'); }
-  function mark(kind, who) { up = { kind, who: who || null, x: P ? P.pos.x : 0, z: P ? P.pos.z : 0 }; }
+  // (stay: a card that shuts only when it is tapped, never by swimming or riding away; ch3 part 10: a derby's result)
+  function mark(kind, who, stay = false) { up = { kind, who: who || null, x: P ? P.pos.x : 0, z: P ? P.pos.z : 0, stay }; }
   function card(title, html, seconds = 0, kind = 'say', who = null) {
     pager = null; el.card.classList.remove('ch3-paged');
     show(title, html); cardT = seconds; mark(kind, who);
@@ -117,7 +118,7 @@ export function createCh3Story(C) {
     nextB.classList.toggle('go2', last);
     nextB.setAttribute('aria-label', last ? 'Close' : 'Next');
   }
-  function paged(pages, kind = 'say', who = null) { pager = { pages, i: 0 }; cardT = 0; mark(kind, who); showPage(); }
+  function paged(pages, kind = 'say', who = null, opts = null) { pager = { pages, i: 0 }; cardT = 0; mark(kind, who, !!opts?.stay); showPage(); }
   // the next page, or shut on the last one (the card's own button, and BUBBLE while it reads TALK)
   function next() {
     if (!up) return;
@@ -256,7 +257,7 @@ export function createCh3Story(C) {
       if (cardT > 0) { cardT -= dt; if (cardT <= 0) hide(); }
       if (glowT > 0) { glowT -= dt; if (glowT <= 0) el.quest?.classList.remove('near'); }
       // a card shuts by itself once you have swum well away from where it opened
-      if (up && (p.pos.x - up.x) ** 2 + (p.pos.z - up.z) ** 2 > TUNE.LEAVE_R * TUNE.LEAVE_R) hide();
+      if (up && !up.stay && (p.pos.x - up.x) ** 2 + (p.pos.z - up.z) ** 2 > TUNE.LEAVE_R * TUNE.LEAVE_R) hide();
       // Ma Hattie's first hello: the one card that opens untapped, once, near the pier
       if (!up && ch3.s.step === 'arrive' && !has('hello') && dt > 0 && hooks.playing?.() !== false && !p.leap && !p.floatUp && inOpenAir(p)) {
         const w = C.parts.cowboys?.where?.('hattie') || (L.pier ? { x: L.pier.x, z: L.pier.z } : null);
