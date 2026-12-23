@@ -17,8 +17,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { OBJECTS, OBJECT_INFO } from './ch2state.js';
 import { treasureInline } from './treasures.js';
-
-export const SUNSET = new THREE.Vector3(-1, 0, 0);   // where the sun goes down on the Rime Coast: the west
+import { compassTraded, keptExtras, keptItem, keyLine } from './satchel.js';   // ch3: the satchel shared by every map (the trade, chapter three's keepsakes)
 
 export const CLUES = [
   { id: 'floe', short: 'The sunken floe', where: 'A carving on a sunken floe', line: 'The crown never sits where the sun goes down.' },
@@ -84,7 +83,7 @@ body.map-rime #quest.ch2 { display: flex; }
 #story.ch2-paged #ch2-nav { display: flex; }
 #ch2-nav button { min-width: 48px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 2px solid rgba(255, 215, 102, 0.75); background: rgba(255, 255, 255, 0.08); color: #fff; font: 700 15px/1 inherit; font-family: inherit; touch-action: manipulation; cursor: pointer; }
 #ch2-nav button:disabled { opacity: 0.28; cursor: default; }
-#ch2-nav button.go2 { background: linear-gradient(180deg, #ffc163, var(--orange, #ff8a2b)); border-color: #fff; }
+#ch2-nav button.go2 { background: linear-gradient(180deg, #ffc163, var(--orange, #ff8a2b)); border-color: #fff; color: #06224a; }
 #ch2-nav .ch2-dots { display: flex; gap: 6px; }
 #ch2-nav .ch2-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, 0.3); }
 #ch2-nav .ch2-dots i.on { background: var(--sun); }
@@ -400,7 +399,8 @@ export function createCh2Story(scene, world, fx, audio, hud, ch2, opts = {}) {
 
   function keptRow(kept) {   // keyfix: compact, one line each
     return '<section class="ch2-kept" aria-label="Kept treasures"><h4>Kept treasures <small>for later chapters</small></h4><div class="ch2-krow">'
-      + kept.map((o) => `<div class="ch2-kt${o === 'key' ? ' key' : ''}"><span class="ch2-ki">${OBJECT_SVG[o] || ''}</span><span class="ch2-kn"><b>${esc(o === 'key' ? 'The Shardbearer\'s key' : OBJECT_INFO[o].name)}</b><small>${esc(KEPT_LINE[o])}</small></span></div>`).join('')
+      + kept.map((o) => (o === 'compass' && compassTraded() ? keptItem('compass') : o === 'key' && keyLine() ? keptItem('key', keyLine()) : `<div class="ch2-kt${o === 'key' ? ' key' : ''}"><span class="ch2-ki">${OBJECT_SVG[o] || ''}</span><span class="ch2-kn"><b>${esc(o === 'key' ? 'The Shardbearer\'s key' : OBJECT_INFO[o].name)}</b><small>${esc(KEPT_LINE[o])}</small></span></div>`)).join('')   // ch3: the compass greyed once traded to Tom
+      + keptExtras().map((k) => keptItem(k)).join('')   // ch3: and chapter three's keepsakes (js/satchel.js)
       + '</div></section>';
   }
 
@@ -475,7 +475,7 @@ export function createCh2Story(scene, world, fx, audio, hud, ch2, opts = {}) {
         crownSeen = true;
         if (['intro', 'clues'].includes(s.step)) {
           ch2.setStep('pups');
-          if (mode !== 'met') card('The crowned ice', '<span class="ch2-p">Overhead, the berg\'s keel hangs down in three long points, like a crown turned upside down. This is the place. Somewhere below, something chirps.</span>', 9, 'crown');
+          if (mode !== 'met') card('The crowned ice', '<span class="ch2-p">Overhead, the bottom of the berg hangs down in three long points, like a crown turned upside down. This is the place. Somewhere below, something chirps.</span>', 9, 'crown');
         }
       }
       // the pups: chirps carry about 45 m; the first time you come within 15 m, they say hello

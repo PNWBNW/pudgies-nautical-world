@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { damp, smoothstep } from './util.js';
 
-export function createFx(scene) {
+export function createFx(scene, camera) {
   // ---------- bubbles and sparks: one pooled instanced mesh ----------
   const CAP = 320;
   const mesh = new THREE.InstancedMesh(
@@ -42,6 +42,7 @@ export function createFx(scene) {
 
   // ---------- ink: the dark cloud a squid leaves behind ----------
   // Each cloud is a dozen soft dark puffs that swell, drift and thin out over a few seconds. One instanced mesh for all of them.
+  // From outside a cloud is dark. With the diver or the camera in it, it thins to a haze: the view is never blacked out.
   const INK_PUFFS = 12, INK_MAX = 5, INK_LIFE = 7.5, INK_FADE = 3;
   const inkAttr = new THREE.InstancedBufferAttribute(new Float32Array(INK_PUFFS * INK_MAX * 2), 2);   // (how thick, how much it glows)
   inkAttr.setUsage(THREE.DynamicDrawUsage);
@@ -71,6 +72,7 @@ export function createFx(scene) {
   inkMesh.frustumCulled = false; inkMesh.renderOrder = 6; inkMesh.count = 0;
   inkMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   scene.add(inkMesh);
+  const INK_DARK = 0.6, INK_HAZE = 0.12;   // how dark one puff is, seen from outside .. from inside
   const inks = [];
   const inkRadius = (c) => c.r * (0.3 + 0.7 * (1 - Math.exp(-c.age * 2.4))) + c.age * 0.1;
   const inkStrength = (c) => Math.min(1, c.age / 0.2) * (1 - smoothstep(INK_LIFE - INK_FADE, INK_LIFE, c.age));
@@ -178,13 +180,18 @@ export function createFx(scene) {
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
 
       // ink
-      let ni = 0;
+      let ni = 0, hazy = 0;
+      for (const c of inks) {   // (c.near: 1 with the camera or the diver in the cloud, 0 with both a few metres off)
+        const R = inkRadius(c);
+        c.near = 1 - Math.min(smoothstep(1.5, 5.5, camera.position.distanceTo(c.pos) - R * 1.4), smoothstep(1, 1.5, anchor.distanceTo(c.pos) / R));
+        hazy += c.near * inkStrength(c);
+      }
       for (let i = inks.length - 1; i >= 0; i--) {
         const c = inks[i];
         c.age += dt;
         if (c.age >= INK_LIFE) { inks.splice(i, 1); continue; }
         c.pos.addScaledVector(c.vel, dt); c.vel.multiplyScalar(1 - damp(2.6, dt)); c.pos.y += 0.06 * dt;
-        const R = inkRadius(c), k = inkStrength(c) * 0.6;
+        const R = inkRadius(c), k = inkStrength(c) * (INK_DARK + (INK_HAZE / Math.max(1, hazy) - INK_DARK) * c.near);
         for (const pf of c.puffs) {
           const w = 0.12 * Math.sin(time * 0.9 + pf.ph);
           m4.compose(pv.set(c.pos.x + pf.x * R * (0.72 + w), c.pos.y + pf.y * R * 0.72 + w * 0.4, c.pos.z + pf.z * R * (0.72 - w)), ident, sv.set(R * pf.s * 1.15, R * pf.s, R * pf.s * 1.15));

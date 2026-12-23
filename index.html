@@ -4,10 +4,63 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Pudgies Nautical World: a fan concept</title>
-<meta name="claude:search" content="Pudgies Nautical World (PNW) is an unofficial fan concept: a playable 3D underwater diving prototype with a story. You follow the echoes of PNW.X, the legendary Shardbearer, down a reef, through kelp forests and caverns, into a knotted maze of glowing halls under the sand, and bring back a shard of crystal covered in a script nobody can read. You swim a cartoon penguin through a reef, chase fish and dash to catch them, blow bubble rings, and watch your air. A snorkel free-dives on 30 seconds of breath, from air vent to bubble spring; the scuba suit goes to 100 m in comfort on a 5-minute tank, for bigger, rarer fish. Pearl shells lie on the sea bed to collect. Bright toy-like 3D with touch controls; a fish-catching swim game and collection journal.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<meta name="claude:search" content="Pudgies Nautical World (PNW), an unofficial fan concept: a playable 3D underwater game for kids in three chapters. Swim a cartoon penguin down a coral reef after the echoes of PNW.X, meet the seal pups of the icy Rime Coast, then tame your own tide stallion in sunny Waterville and race it in the Coral Derby. Chase fish, blow bubble rings, watch your air, collect pearl shells and fill a journal of sea creatures. Touch and keyboard. Not affiliated with or endorsed by Pudgy Penguins or Pudgy World.">
+<meta name="description" content="An unofficial fan concept: a 3D underwater adventure for kids in three chapters, with fish to catch, seal pups to outplay and a tide stallion to befriend.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%230e4f97'/%3E%3Cpath d='M4 16c3-6 14-9 20-1l5-4v10l-5-4C18 25 7 22 4 16z' fill='%23ffd23f'/%3E%3Ccircle cx='11' cy='14.5' r='1.8' fill='%23141820'/%3E%3C/svg%3E">
+<link rel="preload" href="vendor/fredoka-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script type="importmap">{ "imports": {
+"./js/airstops.js": "./js/airstops.js?v=3",
+"./js/audio.js": "./js/audio.js?v=3",
+"./js/blubberbay.js": "./js/blubberbay.js?v=3",
+"./js/care.js": "./js/care.js?v=3",
+"./js/cave.js": "./js/cave.js?v=3",
+"./js/ch2state.js": "./js/ch2state.js?v=3",
+"./js/ch2story.js": "./js/ch2story.js?v=3",
+"./js/ch3cam.js": "./js/ch3cam.js?v=3",
+"./js/ch3end.js": "./js/ch3end.js?v=3",
+"./js/ch3state.js": "./js/ch3state.js?v=3",
+"./js/ch3story.js": "./js/ch3story.js?v=3",
+"./js/chapter2.js": "./js/chapter2.js?v=3",
+"./js/chapter3.js": "./js/chapter3.js?v=3",
+"./js/clam.js": "./js/clam.js?v=3",
+"./js/cowboys.js": "./js/cowboys.js?v=3",
+"./js/derby.js": "./js/derby.js?v=3",
+"./js/fish.js": "./js/fish.js?v=3",
+"./js/fx.js": "./js/fx.js?v=3",
+"./js/grapes.js": "./js/grapes.js?v=3",
+"./js/hud.js": "./js/hud.js?v=3",
+"./js/inkstyle.js": "./js/inkstyle.js?v=3",
+"./js/input.js": "./js/input.js?v=3",
+"./js/main.js": "./js/main.js?v=3",
+"./js/maze.js": "./js/maze.js?v=3",
+"./js/mend.js": "./js/mend.js?v=3",
+"./js/penguin.js": "./js/penguin.js?v=3",
+"./js/portrait.js": "./js/portrait.js?v=3",
+"./js/pups.js": "./js/pups.js?v=3",
+"./js/reef.js": "./js/reef.js?v=3",
+"./js/ride.js": "./js/ride.js?v=3",
+"./js/rime.js": "./js/rime.js?v=3",
+"./js/satchel.js": "./js/satchel.js?v=3",
+"./js/snails.js": "./js/snails.js?v=3",
+"./js/sneak.js": "./js/sneak.js?v=3",
+"./js/solid.js": "./js/solid.js?v=3",
+"./js/stallion.js": "./js/stallion.js?v=3",
+"./js/stallions.js": "./js/stallions.js?v=3",
+"./js/stills.js": "./js/stills.js?v=3",
+"./js/story.js": "./js/story.js?v=3",
+"./js/surface.js": "./js/surface.js?v=3",
+"./js/talk.js": "./js/talk.js?v=3",
+"./js/tame.js": "./js/tame.js?v=3",
+"./js/treasures.js": "./js/treasures.js?v=3",
+"./js/util.js": "./js/util.js?v=3",
+"./js/warm.js": "./js/warm.js?v=3",
+"./js/waterville.js": "./js/waterville.js?v=3",
+"./js/world.js": "./js/world.js?v=3",
+"./js/wvfish.js": "./js/wvfish.js?v=3",
+"./js/wvlife.js": "./js/wvlife.js?v=3",
+"./js/wvshoals.js": "./js/wvshoals.js?v=3"
+} }</script>
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -76,7 +129,7 @@
 
 <div id="title" class="overlay">
   <div class="panel">
-    <div class="kicker">PNW &middot; unofficial fan concept</div>
+    <div class="kicker">PNW &middot; unofficial fan concept<small class="fan">Not affiliated with or endorsed by Pudgy Penguins or Pudgy World.</small></div>
     <h1>Pudgies Nautical World</h1>
     <p class="lede"><b>Chapter one: the Jellylight Forest.</b> Was PNW.X, the Shardbearer, myth or real? Follow his echoes down.</p>
     <div class="outfits">
@@ -91,6 +144,7 @@
         <div class="name">Scuba Suit</div>
         <ul><li>Easy dives to 100 m</li><li>A 5-minute air tank</li><li>Refill at deep air vents</li></ul>
       </button>
+      <button id="hat-toggle" class="hat-toggle" type="button" aria-pressed="true" aria-label="The Shardbearer's hat" hidden><!-- ch3: the Hat toggle (shown once the hat is held) --><svg class="hico" viewBox="0 0 32 32" aria-hidden="true"><path d="M2 20c3 3 8 4.5 14 4.5S27 23 30 20c-2 .7-4.6 1-6.6 1H8.6C6.6 21 4 20.7 2 20z" fill="#8a5a2e" stroke="#2a1d17" stroke-width="1.3" stroke-linejoin="round"/><path d="M9 21c-.7-5 0-10 2.6-12.6 1.3-1.3 3-1.3 4.4.7 1.4-2 3.1-2 4.4-.7C23 11 23.7 16 23 21z" fill="#b98247" stroke="#2a1d17" stroke-width="1.3" stroke-linejoin="round"/><path d="M9.2 18.4c4.6 1 9 1 13.6 0l.2 2.4c-4.8 1-9.2 1-14 0z" fill="#4a2e1d"/><circle cx="12.5" cy="19.6" r="0.9" fill="#f6e3d0"/><circle cx="16" cy="19.9" r="0.9" fill="#ffb6a6"/><circle cx="19.5" cy="19.6" r="0.9" fill="#ffd9a0"/></svg><span class="htxt">Hat on</span><span class="hsw" aria-hidden="true"><i></i></span></button>
     </div>
     <div class="maps" role="group" aria-label="Map">
       <button class="map-card" data-map="reef" type="button">
@@ -104,13 +158,20 @@
         <svg class="mlock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="#ffd36b"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="#ffd36b" stroke-width="2.4"/><circle cx="12" cy="15.5" r="1.6" fill="#6a4a10"/></svg>
         <svg class="mdone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#5fe0a8" stroke="#fff" stroke-width="2.2"/><path d="M7.4 12.4l3.1 3 6-6.4" fill="none" stroke="#0d5a45" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg><!-- replay: chapter two finished -->
       </button>
+      <button class="map-card" data-map="waterville" type="button"><!-- ch3: the third map -->
+        <svg class="mico" viewBox="0 0 32 32" aria-hidden="true"><path d="M13.5 22l1.3-11h2.4l1.3 11z" fill="#fff2d6"/><path d="M16 11L9 5.5M16 11l6.5-5.5M16 11l-5 6.5M16 11l5.5 6" stroke="#ffcf6b" stroke-width="2.4" stroke-linecap="round"/><circle cx="16" cy="11" r="1.6" fill="#c9773a"/><path d="M2 25c2.5-2 4.5-2 7 0s4.5 2 7 0 4.5-2 7 0 4.5 2 7 0v4H2z" fill="#4fd8e2"/></svg>
+        <span class="mtxt"><span class="mname">Waterville</span><span class="msub">Chapter three</span></span>
+        <svg class="mlock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="#ffd36b"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="#ffd36b" stroke-width="2.4"/><circle cx="12" cy="15.5" r="1.6" fill="#6a4a10"/></svg>
+        <svg class="mdone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#5fe0a8" stroke="#fff" stroke-width="2.2"/><path d="M7.4 12.4l3.1 3 6-6.4" fill="none" stroke="#0d5a45" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
     </div>
     <div id="replays" class="hidden"><!-- replay: play a finished or started chapter again -->
       <button class="replay link" data-ch="1" type="button"><svg class="ricon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12a6.5 6.5 0 1 0 2-4.7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M4.2 4.6l.9 4.6 4.5-1.1" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="rtxt">Replay chapter one</span></button>
       <button class="replay link" data-ch="2" type="button"><svg class="ricon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12a6.5 6.5 0 1 0 2-4.7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M4.2 4.6l.9 4.6 4.5-1.1" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="rtxt">Replay chapter two</span></button>
+      <button class="replay link" data-ch="3" type="button"><svg class="ricon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12a6.5 6.5 0 1 0 2-4.7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M4.2 4.6l.9 4.6 4.5-1.1" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="rtxt">Replay chapter three</span></button><!-- ch3 -->
     </div>
     <button id="start" class="go">Dive in</button>
-    <p class="how" id="how"></p>
+    <div class="hows"><p class="how" id="how"></p><p class="how nosave" id="nosave" hidden>This browser is not saving: your dive is only kept until you close or reload the page.</p></div>
   </div>
 </div>
 
@@ -169,9 +230,8 @@
   </div>
 </div>
 
-<div id="fail" class="overlay hidden"><div class="panel"><h2>This needs WebGL</h2><p>Your browser couldn't start 3D graphics, so the dive can't load here. Try another browser or device.</p></div></div>
+<div id="fail" class="overlay hidden"><div class="panel"><h2>This device can't show the game</h2><p>The browser couldn't start 3D graphics (WebGL). Try another browser or device.</p></div></div>
 
-<script type="module" src="js/main.js"></script>
-<script type="module">if (/[?&]prof=1\b/.test(location.search)) import('./js/prof.js');   // prof: the frame profiler, tests only (js/prof.js)</script>
+<script type="module" src="js/main.js?v=3"></script>
 </body>
 </html>

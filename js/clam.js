@@ -476,11 +476,12 @@ export function createClam(scene, world, fx, audio, ch2, opts = {}) {
   const endCard = card('ch2-ending', `<div class="panel"><div class="ck-art"><canvas width="320" height="440" role="img" aria-label="The Shardbearer's key, glowing"></canvas></div><div class="ck-text">
     <div class="kicker">The story, told right</div><h2>Chapter two complete</h2>
     <p class="quote">&ldquo;Tell my story under it, and the old shell will give you my key.&rdquo;</p>
-    <p class="lede">Four treasures told in the right order, seven pups who want a rematch, and a key that fits nothing under the sea. Its door is somewhere back on shore. That's chapter three.</p>
-    <p class="ck-stats"></p><button class="go" type="button">Keep exploring</button></div></div>`);
+    <p class="lede">Four treasures told in the right order, seven pups who want a rematch, and a key that fits nothing under the sea. Its door is somewhere back on shore. That's chapter three, and it is unlocked: pick Waterville on the title screen any time.</p>
+    <p class="ck-stats"></p><div class="end-btns"><button class="go" type="button">Keep exploring</button><button class="ck-home" type="button">Main menu</button></div></div></div>`);
   drawKeyArt(keyCard.querySelector('canvas')); drawKeyArt(endCard.querySelector('canvas'));
   keyCard.querySelector('.go').addEventListener('click', () => { keyCard.classList.add('hidden'); showEnding(); });
   endCard.querySelector('.go').addEventListener('click', () => { endCard.classList.add('hidden'); opts.pause?.(false); });
+  endCard.querySelector('.ck-home').addEventListener('click', () => opts.home?.());
 
   const toast = (h, k) => opts.hud?.toast?.(h, k);
   function showKeyCard() { seen = true; keyCard.classList.remove('hidden'); opts.pause?.(true); audio.newCard?.(); opts.save?.(); }

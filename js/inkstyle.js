@@ -22,8 +22,9 @@
 // write and blend are expensive there); the line pass itself (13 depth taps a pixel) is ~30 ms of a ~170 ms frame and
 // is unchanged. With the ink on, a frame now costs about what it does with it off.
 //
-// One switch: localStorage 'ink' = '0' turns it all off, '1' on (unset: DEFAULT_ON); ?ink=0 / ?ink=1 in the URL wins
-// and is remembered. Read once, as the page loads. INK below holds the knobs; window.__ink.K is the same object, live
+// One switch, for this page load only: ?ink=0 / ?ink=1 in the URL (with neither, DEFAULT_ON). Nothing is remembered: an
+// 'ink' saved by an older version is ignored and cleared, since nothing in the game could turn it back. Read once, as
+// the page loads. INK below holds the knobs; window.__ink.K is the same object, live
 // (all but toon, facets and msaa, which are read as materials and the target are made).
 import * as THREE from '../vendor/three.module.min.js';
 
@@ -59,16 +60,12 @@ export const INK = {
                         // materials marked userData.inkKind = 0 are drawn after the ink, over it: no lines through them
 };
 
-// knobs can be tried without editing: localStorage 'inkKnobs' = '{"msaa":0}'
-try { const o = JSON.parse(localStorage.getItem('inkKnobs') || 'null'); if (o) Object.assign(INK, o); } catch (_) { /* ignore */ }
-
-const DEFAULT_ON = true;   // with nothing saved: on (false: off until 'ink' = '1')
+const DEFAULT_ON = true;
 const readSwitch = () => {
+  try { localStorage.removeItem('ink'); } catch (_) { /* no storage: nothing to clear */ }
   try {
     const q = new URLSearchParams(location.search).get('ink');
-    if (q === '0' || q === '1') localStorage.setItem('ink', q);
-    const v = localStorage.getItem('ink');
-    return v === null ? DEFAULT_ON : v !== '0';
+    return q === '0' || q === '1' ? q !== '0' : DEFAULT_ON;
   } catch (_) { return DEFAULT_ON; }
 };
 export const INK_ON = readSwitch();

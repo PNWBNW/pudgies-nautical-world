@@ -968,7 +968,6 @@ export function createReef({ group, time, floorDepth, solids, colliders, vents, 
   // ---------- the near pool and the far copies ----------
   const cells = new Map(), built = [];
   const ckey = (i, k) => (i + 64) * 128 + (k + 64);
-  let nearMeshes = 0;
   function build() {
     for (let ti = 0; ti < types.length; ti++) {
       const t = types[ti];
@@ -999,7 +998,7 @@ export function createReef({ group, time, floorDepth, solids, colliders, vents, 
       mesh.setColorAt(0, _c.set(0xffffff));
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
       mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; t.cap = mesh.instanceMatrix.count;
-      group.add(mesh); nearMeshes++;
+      group.add(mesh);
     }
     // far copies: one mesh per 80 m square for leafy things and one for the rest
     const buckets = new Map(), fk = (v) => Math.floor(v / FAR_CELL + 8);
@@ -1019,6 +1018,8 @@ export function createReef({ group, time, floorDepth, solids, colliders, vents, 
       let v0 = 0, i0 = 0;
       for (let q = 0; q < b.items.length; q += 2) {
         const t = b.items[q], i = b.items[q + 1], g = t.far, gp = g.attributes.position, gn = g.attributes.normal, gc = g.attributes.color, gb = g.attributes.aBend, gi = g.index.array;
+        if (hideables.length) { const hd = hideables.find((e) => e.t === t && e.i === i); if (hd) hd.far = { pos, v0, n: gp.count, saved: null };   // ch3: (its far copy's vertices)
+        }
         _m.fromArray(t.matA, i * 16); _nm.getNormalMatrix(_m);
         const cr = t.colA[i * 3], cg = t.colA[i * 3 + 1], cb = t.colA[i * 3 + 2], rx = t.posA[i * 4], ry = t.posA[i * 4 + 1], rz = t.posA[i * 4 + 2];
         for (let k = 0; k < gp.count; k++) {
@@ -1041,6 +1042,7 @@ export function createReef({ group, time, floorDepth, solids, colliders, vents, 
       geo.setIndex(new THREE.BufferAttribute(idx, 1));
       geo.computeBoundingSphere(); geo.boundingSphere.radius += 2;
       const mesh = new THREE.Mesh(geo, b.leafy ? leafMat : solidMat), s = geo.boundingSphere;
+      for (const hd of hideables) if (hd.far && hd.far.pos === pos) hd.far.attr = geo.attributes.position;   // ch3:
       group.add(mesh);
       built.push({ mesh, x: s.center.x, y: s.center.y, z: s.center.z, r: s.radius });
     }
@@ -1136,8 +1138,29 @@ export function createReef({ group, time, floorDepth, solids, colliders, vents, 
       for (let k = 0; k < 11; k++) t.mats[i * 16 + k] = 0;   // shrunk to nothing
     }
   }
+  // ch3: things a story takes away for a while and gives back (Waterville's corral #3 on mending day, js/mend.js):
+  // `hideable(name, index)` before build() (the index `put` gave), then `hide(h, true|false)` on an event, never per
+  // frame. Hidden, the near copy is shrunk to nothing and the far copy's vertices fold onto its root.
+  const hideables = [];
+  function hideable(name, i) { const h = { t: T[name], i, near: null, far: null, hidden: false }; hideables.push(h); return h; }
+  function hide(h, on) {
+    if (!h || !h.t.matA || h.hidden === !!on) return;
+    h.hidden = !!on;
+    const m = h.t.matA, o = h.i * 16;
+    if (on) { h.near = m.slice(o, o + 11); for (let k = 0; k < 11; k++) m[o + k] = 0; }
+    else if (h.near) m.set(h.near, o);
+    const f = h.far;
+    if (!f || !f.attr) return;
+    const p = f.pos, a = f.v0 * 3, b = (f.v0 + f.n) * 3;
+    if (on) {
+      if (!f.saved) f.saved = p.slice(a, b);
+      const rx = h.t.posA[h.i * 4], ry = h.t.posA[h.i * 4 + 1], rz = h.t.posA[h.i * 4 + 2];
+      for (let k = a; k < b; k += 3) { p[k] = rx; p[k + 1] = ry; p[k + 2] = rz; }
+    } else if (f.saved) p.set(f.saved, a);
+    f.attr.addUpdateRange(a, b - a); f.attr.needsUpdate = true;
+  }
   return {
-    crabs, keepClear,
+    crabs, keepClear, hideable, hide,
     put, coral, build, blocked, solidRocks, kelpSpots, habitats, seeps, bommies, forests, kelpAround, types, T,
     update(dt, camera, diver, ring) { if (diver) { updatePush(dt, diver, ring); crabs.update(dt, diver); } fillNear(camera); },
     get nearCount() { return nearCount; },

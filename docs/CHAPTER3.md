@@ -1,8 +1,8 @@
 # Chapter 3: Waterville and the Coral Derby
 
-Status: draft design, not built. Brainstormed by Joshua and his daughter, 2026-12-19; revised the same day with Joshua's answers and the chapter's life lesson.
+Status: **built**, 2026-12-23. Brainstormed by Joshua and his daughter, 2026-12-19; revised the same day with Joshua's answers and the chapter's life lesson. Where the game differs from the numbers and details below, or adds a word on screen, it is under **As built** at the end.
 
-**How to read this.** What Joshua and his daughter decided is written plainly. Anything this draft adds is marked *(proposed)*: numbers, rules, lines and art nobody has agreed to yet. Build detail is at the end, under **Build notes**.
+**How to read this.** What Joshua and his daughter decided is written plainly. Anything the first draft added is marked *(proposed)*: numbers, rules, lines and art that nobody had agreed to then, and that the game now uses unless **As built** says otherwise. Build detail is at the end, under **Build notes**.
 
 ## Decided
 1. **The derby prize** is just a **blue ribbon**.
@@ -23,8 +23,8 @@ Status: draft design, not built. Brainstormed by Joshua and his daughter, 2026-1
 1. **The lesson's exact wording**: Joshua is leaning toward caring for land, sea and animals and valuing different communities, but hasn't settled it. This draft shows it and never states it as a moral.
 2. **The building in Blubber Bay**: the Lamp House under the harbour lamp *(proposed)*, or something else?
 3. **The stallion**: named from suggestions (nothing typed is stored)? One stallion per player, and a replay starts you over with a new one.
-4. **The hat on other maps**: always on, or a toggle (proposed: a toggle, on by default)?
-5. **The harder derbies**: in chapter 3, or saved for later?
+4. **The hat on other maps**: built as a toggle, on by default. Keep it?
+5. **The harder derbies**: built, on the derby board after the chapter. Keep them, or hold them back?
 6. **What Pudgy World builds on land** and how their part hands over to ours (`CHAPTER3_LANDSIDE.md`); should our cutscene match their art once they have it?
 7. **Chapter 4's coast and people**: their names are Joshua and his daughter's to choose, after the cultural advice described in `CHAPTER4_NOTES.md`, section 3.
 
@@ -269,9 +269,9 @@ Nothing throws a rider off or knocks anyone out: friendly and readable for kids.
 - More than 25 m behind you, a rider gains up to 6%; more than 25 m ahead, loses up to 8%.
 - First derby only: within 30 m of the leader in the last 150 m, the leader's stallion tires a little.
 - A **decent** player (full stick, half the rings or more, no more than 3 kelp brushes, no items, a fresh stallion, with or without stopping to help) always wins the first derby, as Joshua wants.
-- Finish 2nd or lower: a kind card from Ma Hattie ("Not bad for a first ride. Let that stallion catch its breath, then again?") and race again after a short rest card.
+- Finish 2nd or lower: a kind card from Ma Hattie ("Not bad for a first ride. Let that stallion catch its breath, then again?") and race again after a short rest card. After the first loss she says only the second sentence.
 
-**Winning**: first across the arch wins the **blue ribbon**, pinned on your stallion's bridle, then kept in the satchel. No shells, no prize money: the ribbon is the prize. Every rider gets a cheer at the arch, last place too.
+**Winning**: first across the arch wins the **blue ribbon**, pinned on your stallion's bridle. When the chapter ends it hangs on the gate of corral #1, as the ending card says, and the satchel keeps a picture of it. No shells, no prize money: the ribbon is the prize. Every rider gets a cheer at the arch, last place too.
 
 **Harder derbies later** *(proposed)*: after the chapter, a derby board at the pier offers harder races with better riders (tiers under Build notes). Each still checks your stallion is rested first.
 
@@ -303,7 +303,7 @@ During free swim, **Hollis Quill** on Saddle Key mentions keeping **sea snails a
 | Old Wanderer | One of the 8 is a big, old snail in the snail pools with tiny babies on the rocks round her. She **can't be picked up**: hold still beside her and she stays put, her babies curl round her, and BUBBLE reads **LEAVE HER**. Pip or Tumble (whoever is nearest, or on the next card) pipes up: "That one's a mama, she lives here!" She counts as found (one of the 8) |
 | Reward | **5 pearl shells** per snail brought, the same purple shells as on the sea floor. Old Wanderer pays 5 for **finding** her, not for carrying her. After all 8 are found, Pip and Tumble give you one of Gumdrop's babies: it lives in the tank with a little name tag (the player picks the name from suggestions), the kids look after it, and it waves an eyestalk from the tank when you swim past. For the saddle, Pip carves you a snail-shell charm |
 | At the ranch | The 7 kept snails live in the tank (visible from the water); colourful sea slugs graze on the corral posts |
-| Needed? | Never; it's optional. Snails given (and Old Wanderer found) stay that way on Replay |
+| Needed? | Never; it's optional. On Replay the snails, Old Wanderer, the tank and the saddle charm all start over (Decided 7); only the pearl-shell payment stays, so no snail is paid for twice |
 
 Tumble *(proposed)*, at the end, looking out at the snail pools: "Is the mama lonely out there?" Hollis: "Nope. She's home."
 
@@ -421,7 +421,7 @@ Each cowboy has a few tap lines *(proposed)*: tips on creeping, the derby, the c
 | **The Shardbearer's hat** | Found in the Lamp House | Kept; worn on the penguin |
 | **Saddle and bridle** | From Tom | Kept |
 | **Your tide stallion** | Caught and tamed | Lives in corral #1 *(proposed)*; one per player. A chapter 3 replay starts over with a new one |
-| **Blue ribbon** | Won in the Coral Derby | Kept |
+| **Blue ribbon** | Won in the Coral Derby; on the bridle until the chapter ends | Kept in the satchel, and it hangs on corral #1's gate |
 | Grapes, snails, coral pieces, fishing line | Carried, used up | Not relics |
 
 **The satchel on every map** *(proposed)*: today it exists only on the Rime Coast. It becomes a shared part (`js/satchel.js`) on every map, reading `relics`, `ch3.traded` and `look`. The trade always wins: the compass stays greyed even after a chapter 2 replay wins it again, until a chapter 3 replay hands it back.
@@ -466,7 +466,7 @@ watervilleShellIds: [...]               // pearl shells picked here
 | Hat, saddle, bridle, ribbon | Stay in the satchel; the cutscene grants them again harmlessly. The hat stays on |
 | Your stallion | Starts over (decided): the old one is gone from the save, and you gather grapes, creep, catch and tame a new wild one, exactly as the first time. Still one stallion per player |
 | Mending day | Plays again (a new swell); the corral looks mended between replays |
-| Derby | Starts over: the story derby, best times and harder tiers reset; the tangle comes back. The blue ribbon relic stays in the satchel (like the completed badge) |
+| Derby | Starts over: the story derby, best times and harder tiers reset; the tangle comes back. The blue ribbon relic stays in the satchel (like the completed badge); the one on the gate comes back when the derby is won again |
 | Sea snails | All back in their spots and the tank is empty; you find and bring them again, but pearl shells already paid (`ch3paid`) aren't paid twice. Old Wanderer is there again; finding her pays only the first time |
 | Chapter 2 replay after chapter 3 | The pups play with their own copies, as now; winning the compass again doesn't undo the trade (only a chapter 3 replay does) |
 
@@ -551,6 +551,8 @@ The ink pass draws the scene twice when "after" objects exist (inkstyle.js:376â€
 | **Reef Cup** | 3 | 94 to 99% | Gentle | A second course through the north kelp |
 | **Tidal Crown** | 3 | 98 to 103% | None | Night race, lantern buoys, more jellies |
 
+**How the harder two are tuned.** The riders' share is of "yours", a player's average speed over the race: 12.5 m/s in the Reef Cup, 14 m/s in the Tidal Crown (`ref` in `TIERS`, `js/derby.js`). Measured over 3 laps, a player who rides the rings and never gallops averages about 10, one who gallops every 8 seconds 12.7, one who gallops on every straight 14.4, and one who taps DASH at every pip 15.6. So the Reef Cup is close for a rider who gallops now and then, the Tidal Crown for one who gallops on every straight, and a rider who never gallops comes last in both. To make them easier, lower `ref`: about 10.3 and 12.7 would each be one step gentler.
+
 Each tier keeps your best time and place. Higher tiers' riders take smarter lines and use items better. A race costs about 0.35 energy, so two in a row means a rest: the tiers reward a rider who lets their stallion rest.
 
 ## Audio *(proposed; all synthesized, as now)*
@@ -562,8 +564,8 @@ Each tier keeps your best time and place. Higher tiers' riders take smarter line
 - Derby: starter's bell, 3-2-1 beeps, a gallop rhythm that speeds up, ring whoosh, crowd cheer (for every finisher).
 - Cutscenes: page-turn swish, lock click, a hat motif reused in chapter 4.
 
-## Build plan *(proposed)*
-Each part's tests pass before the next starts.
+## Build plan
+All ten parts are built. Each part's tests passed before the next started.
 
 1. **Stills**, with the Blubber Bay shot list in placeholder art.
    *Exit*: 60 fps on a phone held sideways; tap advances; Skip only after the first view; reduced motion gives fades; the grant at panel 13 and `ch3.seenOpening` at the end are the only things stored.
@@ -585,3 +587,41 @@ Each part's tests pass before the next starts.
    *Exit*: pearl shells paid once per snail, even across a replay (`ch3paid`); Old Wanderer can't be carried, and finding her pays once; the hold-still pickup works on the snorkel.
 10. **Replay, the harder derbies, the hand-over to chapter 4**.
    *Exit*: a replay deletes `ch3` and clears Waterville species' counts, records, firstDepth and seen, deletes `ranch` (the stallion, snails given, derby bests and tiers), and keeps the hat, saddle, bridle, ribbon, `ch3paid`, shells, bait, points and other maps' fish; the full cutscene plays and the compass trade happens again; the player still has at most one stallion; the derby board offers the tiers after the chapter.
+
+---
+
+# As built
+What the game says and does that isn't written above. Every spoken line in the game is one from this page; what follows is the main narration, labels and help, not every short label and tip: those are in the chapter's files (`js/sneak.js`, `js/tame.js`, `js/ride.js`, `js/care.js`, `js/mend.js`, `js/derby.js`, `js/snails.js`, `js/satchel.js`, `js/ch3story.js`, `js/ch3end.js`).
+
+**Changes from the design**
+- **The ribbon has one place at a time**: your stallion's bridle from the win until the chapter ends, then the gate of corral #1.
+- **The snail-shell charm** is on the saddle once all 8 are found in this playthrough, and gone again after a replay until they are.
+- **Anyone who offers TALK is at the surface.** Riders out training go under now and then; they offer it only when they are up.
+- **Your stallion's name** is picked from suggestions that nobody else's animal has (Waffles, Peaches and Truffle among them).
+- **A gallop** is 16 m/s, and a horseshoe pip comes back every 3 s (6 s when tired).
+- **Beside a snail**, while you hold still, the camera leans to one side so your own penguin doesn't hide it. It never moves while a card is open, and not at all with reduced motion.
+- **From supper to derby day** the screen fades, and folk are at the line when it clears. Picking a race at the board fades the same way.
+- **A worn-out stallion** at the end of a race stays with you until the result and Jinx's words are done; then it needs its rest.
+- **A game closed between the win and Jinx's words** opens again at the arch with Jinx, not with another race.
+- **Under the pier** a ridden stallion ducks, so its head stays below the planks.
+- **Kite Skippers** go about in one group and leap now and then, so one is a nice surprise.
+- **The Tidal Crown's night** is moonlit blue, with a warm pool of light round each lantern.
+- **The font**, Fredoka, comes with the game (`vendor/`, with its licence); nothing is loaded from another site.
+
+**On screen**
+| Where | Words |
+|---|---|
+| Title | "Not affiliated with or endorsed by Pudgy Penguins or Pudgy World." The help: "Shift or E is the BUBBLE button: rings, talking, feeding and more." If the browser blocks saving, under the help: "This browser is not saving: your dive is only kept until you close or reload the page." |
+| Taming, the first time | "Lean against each buck. Watch its head and tail.", then "Your right thumb leans: left, right, up and down." or "A, D, W and S lean, or the arrow keys." The first buck waits for the card to close, 25 seconds at most |
+| Saddle and bridle | *Tom's saddle and bridle fit like they were made for it.* |
+| Mending day | *A big swell has knocked loose the posts of corral #3. Broken coral pieces lie in the sand near the corral.* and *One gate needs new rope. Fetch a strand from the kelp by Saddle Key.* are told, not spoken |
+| At the line, once | "Ma Hattie Marlow: Talk to her at the line to start the race." |
+| The race | "Jinx Tanner turns back. Little Abe is caught in old fishing line"; "Fishing line. Into your satchel, for the bin at the pier"; for each rider home, "A cheer for (the rider)! Home under the arch"; for you, "A cheer for you! Home under the arch", or "A cheer for you! Every rider gets one, last place too"; "Everyone's riding home. Wait by the arch a moment" |
+| Won | **The blue ribbon**: "First across the arch! The blue ribbon is pinned on your stallion's bridle." |
+| Not won | Ma Hattie's line, then **A short rest**: "Your stallion catches its breath by the arch. Talk to Ma Hattie at the line to race again." |
+| The ending card | "The Coral Derby", "Chapter three complete", Jinx's question, the paragraph above, your stallion, your best and the snails found, "Keep exploring" |
+| The derby board | "Harder races with better riders. Ma Hattie checks every stallion at the line." Each race shows its laps and your best, or "Not ridden yet". Picked: "Talk to Ma Hattie at the line to start the race." On foot: "Saddle and bridle on; race the (name of the race)." |
+| A harder race's result | "First across the arch!" or "2nd across the arch.", "Time 2:12.3", "A new best!", "Everyone's home." |
+| Tip and '?' after the chapter | "The derby board: Harder races at the pier, with Ma Hattie"; "The derby board at the pier: the Reef Cup and the Tidal Crown." |
+| Journal | Old Shellback is tagged, never caught, and its page says so: "How to tag it", "Tagged and swam on", "Not tagged yet". Tips that need the headlamp begin "Wear the Scuba Suit" |
+| Replay three | "Tap again to replay chapter three: its story, your stallion and Waterville's fish start over (the hat, saddle, bridle and ribbon stay)" |

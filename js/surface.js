@@ -33,6 +33,9 @@ const LOOK = {
     shallow: 0x3fd6e6, deep: 0x1593c4, glint: 1.0 },
   rime: { horizon: 0xd4dee4, zenith: 0x86a9c0, sun: 0xfff6e6, sunDir: [-0.45, 0.34, -0.6], clouds: 0.85, fog: 0.0052,
     shallow: 0x6fa9b4, deep: 0x3d7489, glint: 0.6 },
+  // ch3: Waterville: a golden horizon under a high blue sky, a low warm sun, turquoise water
+  waterville: { horizon: 0xffe4b0, zenith: 0x4fb0ee, sun: 0xffd9a0, sunDir: [-0.5, 0.3, -0.45], clouds: 0.45, fog: 0.0034,
+    shallow: 0x5fe3e0, deep: 0x22a6d2, glint: 0.45 },
 };
 
 export function createTopside(scene, world, mapId) {
@@ -100,6 +103,13 @@ export function createTopside(scene, world, mapId) {
     uTime: time, uSun: { value: sunDir }, uH: { value: horizon }, uShallow: { value: new THREE.Color(L.shallow) }, uDeep: { value: new THREE.Color(L.deep) },
     uFog: { value: L.fog }, uGlint: { value: L.glint }, uDiver: { value: new THREE.Vector3(0, 0, 0) },   // (x, z, how much of a ring: 0 none)
   };
+  // ch3: Waterville's "clear shallows": the sea from above turns see-through (setClear), so a camera up in the air sees
+  // the sand, the coral and whoever is swimming. Only Waterville's shader has it: the other maps' text is unchanged.
+  const WV = mapId === 'waterville';
+  if (WV) seaU.uClear = { value: 0 };
+  const CLEAR_GLSL = !WV ? '' : `
+        col = mix(col, mix(col, uShallow, 0.55), uClear * 0.5);
+        a = mix(a, max(0.12 + fres * 0.55, f), uClear);`;
   const seaMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: true, fog: false, uniforms: seaU,
     vertexShader: /* glsl */ `
@@ -112,7 +122,7 @@ export function createTopside(scene, world, mapId) {
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
     fragmentShader: /* glsl */ `
-      uniform float uTime; uniform vec3 uSun; uniform vec3 uH; uniform vec3 uShallow; uniform vec3 uDeep; uniform float uFog; uniform float uGlint; uniform vec3 uDiver;
+      uniform float uTime; uniform vec3 uSun; uniform vec3 uH; uniform vec3 uShallow; uniform vec3 uDeep; uniform float uFog; uniform float uGlint; uniform vec3 uDiver;${WV ? ' uniform float uClear;' : ''}
       varying vec3 vW; varying vec2 vD;
       void main() {
         vec3 N = normalize(vec3(-vD.x, 1.0, -vD.y));
@@ -121,7 +131,7 @@ export function createTopside(scene, world, mapId) {
         vec3 col = mix(uShallow, uDeep, smoothstep(0.15, 0.9, 1.0 - V.y));
         col = mix(col, uH, fres * 0.75);
         float g = max(dot(reflect(-V, N), uSun), 0.0);
-        col += vec3(1.0, 0.97, 0.88) * (pow(g, 140.0) * 0.75 + pow(g, 16.0) * 0.06) * uGlint;
+        col += ${WV ? 'vec3(1.0, 0.84, 0.58)' : 'vec3(1.0, 0.97, 0.88)'} * (pow(g, 140.0) * 0.75 + pow(g, 16.0) * 0.06) * uGlint;
         // a little lighter on the crests
         col += vec3(0.08, 0.1, 0.1) * smoothstep(0.04, 0.12, vW.y);
         // ripples round the diver: a foam collar where the body meets the water and rings going out from it
@@ -134,7 +144,7 @@ export function createTopside(scene, world, mapId) {
         col = mix(col, uH, f);
         float a = mix(0.8, 0.97, fres);
         a = max(a, f);
-        a = max(a, clamp(collar * 0.9 * uDiver.z, 0.0, 1.0));
+        a = max(a, clamp(collar * 0.9 * uDiver.z, 0.0, 1.0));${CLEAR_GLSL}
         gl_FragColor = vec4(col, a);
         #include <colorspace_fragment>
       }`,
@@ -204,7 +214,7 @@ export function createTopside(scene, world, mapId) {
     g.computeBoundingSphere();
     return g;
   };
-  const rnd = mulberry32(mapId === 'rime' ? 7741 : 3317);
+  const rnd = mulberry32(mapId === 'rime' ? 7741 : mapId === 'waterville' ? 5521 : 3317);   // ch3: (+ waterville)
   const far = [], near = [];
   const ICE = { top: 0xffffff, low: 0x9fdcf2 }, ICE2 = { top: 0xf4fdff, low: 0x7cc7ea };
   const FAR_R = 175;
@@ -242,6 +252,8 @@ export function createTopside(scene, world, mapId) {
       const a = side * (Math.PI / 2 + (i - 2) * 0.16);
       far.push(lump(rnd, { x: Math.sin(a) * FAR_R, z: Math.cos(a) * FAR_R, w: 14 + rnd() * 8, h: 12 + rnd() * 16, d: 10, top: 0x8d969b, low: 0x6a7378, snow: 0xe6edf0, y: -1 }));
     }
+  } else if (WV) {
+    wvScenery();   // ch3
   } else {
     // the Berg: the home floe at (0, 0) wears a peak of old ice (it stands on the floe, out of the water, so nothing
     // under the water changes); its smaller neighbours wear little ones
@@ -381,8 +393,114 @@ export function createTopside(scene, world, mapId) {
     seaU.uDiver.value.set(diver ? diver.x : 0, diver ? diver.z : 0, diver ? clamp(diver.k, 0, 1) : 0);
   }
 
+  // ch3: the islands of Waterville above the water: Marlow Island (the town, the windmill, the ranch and its fences),
+  // Saddle Key (Hollis's porch), palms, and low golden shores on the horizon. Faceted and flat-shaded like the rest.
+  function wvScenery() {
+    const box = (x, y, z, w, h, d, color, ry = 0, rnd2 = rnd) => {   // a box from its foot (y) up
+      const g = new THREE.BoxGeometry(w, h, d).toNonIndexed();
+      g.translate(0, h / 2, 0); g.rotateY(ry); g.translate(x, y, z);
+      return paint(g, color, rnd2);
+    };
+    const gable = (x, y, z, w, h, d, color, ry = 0) => {   // a pitched roof over a w x d box, ridge along x
+      const g = new THREE.BufferGeometry(), W = w / 2 + 0.25, D = d / 2 + 0.3;
+      const P = [[-W, 0, -D], [W, 0, -D], [W, h, 0], [-W, 0, -D], [W, h, 0], [-W, h, 0], [W, 0, D], [-W, 0, D], [-W, h, 0], [W, 0, D], [-W, h, 0], [W, h, 0],
+        [-W, 0, -D], [-W, h, 0], [-W, 0, D], [W, 0, D], [W, h, 0], [W, 0, -D]];
+      for (let i = 0; i < P.length; i += 3) { const t = P[i]; P[i] = P[i + 2]; P[i + 2] = t; }   // (outward)
+      g.setAttribute('position', new THREE.Float32BufferAttribute(P.flat(), 3));
+      g.rotateY(ry); g.translate(x, y, z);
+      return paint(g, color);
+    };
+    const cyl = (x, y, z, r0, r1, h, color, seg = 8) => { const g = new THREE.CylinderGeometry(r1, r0, h, seg).toNonIndexed(); g.translate(x, y + h / 2, z); return paint(g, color); };
+    function paint(g, color, r2 = rnd) {
+      g.computeVertexNormals();
+      const p = g.attributes.position, cols = [], c = new THREE.Color();
+      for (let i = 0; i < p.count; i += 3) { c.set(color).multiplyScalar(0.94 + r2() * 0.1); for (let k = 0; k < 3; k++) cols.push(c.r, c.g, c.b); }
+      g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+      for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'color') g.deleteAttribute(k);
+      return g;
+    }
+    const SAND = { top: 0xf3dca2, low: 0xd8bd84 }, GRASS = { top: 0x9fcf6a, low: 0xd8c486 };
+    // Marlow Island: sandy shores, a grassy top
+    near.push(lump(rnd, { x: 0, z: -58, w: 25, h: 1.4, d: 16.5, ...SAND, y: 0.2, sink: 0.05 }));
+    near.push(lump(rnd, { x: 1, z: -59, w: 19, h: 2.2, d: 12, ...GRASS, y: 0.4, sink: 0.05 }));
+    near.push(lump(rnd, { x: 10, z: -63, w: 7, h: 3.6, d: 6, ...GRASS, y: 0.6, sink: 0.05 }));   // the windmill's knoll
+    // the town: little painted houses with red and blue roofs
+    const HOUSES = [[-9, -55, 3.2, 2.6, 0xfff0d8, 0xd8574a, 0.1], [-4, -51.5, 2.8, 2.4, 0xbfe6ff, 0x3a6ad0, -0.2], [-14, -60, 3, 2.6, 0xffd6a8, 0xd8574a, 0.3],
+      [-6, -62, 3.4, 2.8, 0xfff6e0, 0x5a8a4a, 0], [-1, -57, 2.6, 2.4, 0xffc8c8, 0x3a6ad0, -0.1], [-11, -66, 2.8, 2.4, 0xe8f4d0, 0xd8574a, 0.2]];
+    for (const [x, z, w, h, wall, roof, ry] of HOUSES) {
+      near.push(box(x, 1.0, z, w, h, w * 0.85, wall, ry));
+      near.push(gable(x, 1.0 + h, z, w, 1.3, w * 0.85, roof, ry));
+      near.push(box(x + Math.cos(ry) * 0.0, 1.0, z + w * 0.43, 0.7, 1.4, 0.08, 0x8a5a3a, ry));   // a door
+    }
+    // Marlow Ranch: a big red barn and its corral of white fences, east of the town
+    near.push(box(16, 0.9, -53, 6, 3.6, 4.5, 0xc8574a)); near.push(gable(16, 4.5, -53, 6, 2.4, 4.5, 0x7d6b5e));
+    near.push(box(16, 0.9, -50.7, 2.2, 2.6, 0.1, 0xf2ead8));
+    const fence = (x0, z0, x1, z1) => {
+      const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / 2)), ry = Math.atan2(x1 - x0, z1 - z0);
+      for (let i = 0; i <= n; i++) near.push(box(lerp(x0, x1, i / n), 0.9, lerp(z0, z1, i / n), 0.18, 1.2, 0.18, 0xf6f0e0));
+      for (const y of [1.45, 1.85]) near.push(box((x0 + x1) / 2, y, (z0 + z1) / 2, 0.1, 0.12, L, 0xf6f0e0, ry));
+    };
+    fence(11, -57, 21, -57); fence(21, -57, 21, -66); fence(21, -66, 11, -66); fence(11, -66, 11, -60);
+    // the windmill: a white tower, a cap, four sails
+    near.push(cyl(9, 2.8, -63, 1.5, 0.9, 7.5, 0xfff6e8, 10));
+    near.push(cyl(9, 10.3, -63, 1.05, 0.2, 1.4, 0xc8574a, 10));
+    for (let k = 0; k < 4; k++) {
+      const a = k * Math.PI / 2 + 0.4, g = new THREE.BoxGeometry(0.9, 4.4, 0.08).toNonIndexed();
+      g.translate(0, 2.4, 0); g.rotateZ(a); g.translate(9, 9.8, -61.9);
+      near.push(paint(g, k % 2 ? 0xfff2d6 : 0xe9dcc0));
+    }
+    // palms
+    const palm = (x, z, h, lean) => {
+      for (let i = 0; i < 5; i++) near.push(cyl(x + lean * i * 0.18, 0.6 + i * h / 5, z, 0.26 - i * 0.02, 0.22 - i * 0.02, h / 5 + 0.05, 0x9a7a52, 6));
+      const tx = x + lean * 0.9, ty = 0.6 + h;
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2 + rnd() * 0.4, g = new THREE.BoxGeometry(0.7, 0.06, 2.6).toNonIndexed();
+        g.translate(0, 0, 1.3); g.rotateX(0.45); g.rotateY(a); g.translate(tx, ty, z);
+        near.push(paint(g, k % 2 ? 0x5fae4a : 0x77c25a));
+      }
+      near.push(lump(rnd, { x: tx, y: ty - 0.1, z, w: 0.45, h: 0.4, top: 0x6a8a3a, low: 0x5a7a2a }));
+    };
+    palm(-20, -61, 5.5, 1); palm(-18, -52, 4.6, -0.8); palm(21, -50, 5, 0.6); palm(4, -47, 4.4, -0.5); palm(-3, -70, 5.2, 0.4);
+    // Saddle Key: a sandy hump, a little house with a porch facing south, two palms
+    near.push(lump(rnd, { x: 0, z: 40, w: 9, h: 1.3, d: 7, ...SAND, y: 0.2, sink: 0.05 }));
+    near.push(lump(rnd, { x: 1, z: 41, w: 6, h: 1.8, d: 4.6, ...GRASS, y: 0.4, sink: 0.05 }));
+    near.push(box(-1, 0.9, 41, 3.6, 2.6, 3, 0xfff0d8)); near.push(gable(-1, 3.5, 41, 3.6, 1.3, 3, 0x3a6ad0));
+    near.push(box(-1, 0.9, 38.6, 4.2, 0.2, 1.8, 0xb08a62));   // the porch
+    for (const px of [-2.9, 0.9]) near.push(box(px, 1.1, 37.9, 0.16, 2.2, 0.16, 0x8a6a4c));
+    near.push(box(-1, 3.2, 38.4, 4.4, 0.12, 2.2, 0x7d6b5e));
+    // ch3 part 9: (the snail tank on the porch rail is js/snails.js's now: a frame, glass, sand, the kept snails)
+    palm(5, 43, 4.2, 0.7); palm(-5, 38, 3.8, -0.6);
+    // on the horizon: low golden shores with palms, all round
+    for (let i = 0; i < 30; i++) {
+      const a = (i / 30) * Math.PI * 2 + rnd() * 0.15, r = FAR_R + rnd() * 10;
+      if (rnd() < 0.3) continue;
+      far.push(lump(rnd, { x: Math.sin(a) * r, z: Math.cos(a) * r, w: 14 + rnd() * 16, h: 3 + rnd() * 5, d: 8, top: 0x9fcf6a, low: 0xe8cf94, y: -1, sink: 0.1 }));
+    }
+  }
+
+  // ch3: Waterville's clear shallows (0 = the sea as usual, 1 = see-through), for the derby's top-down view
+  let clearK = 0;
+  // ch3 part 10: Waterville's night race (js/derby.js): the sky, the haze and the sea go to a starlit blue, the sun to a
+  // pale moon; k 0 is the day exactly as it was (the colours are put back from copies)
+  const dayCol = { h: horizon.clone(), z: zenith.clone(), sun: skyMat.uniforms.uSunC.value.clone(), sh: seaU.uShallow.value.clone(), dp: seaU.uDeep.value.clone() };
+  const NIGHT = { h: new THREE.Color('#3a4f8c'), z: new THREE.Color('#0d1a3d'), sun: new THREE.Color('#e8f0ff'), sh: new THREE.Color('#1e6f9a'), dp: new THREE.Color('#0d3560') };
+  function setNight(k) {
+    if (!WV) return;
+    k = Math.min(1, Math.max(0, +k || 0));
+    horizon.copy(dayCol.h).lerp(NIGHT.h, k); zenith.copy(dayCol.z).lerp(NIGHT.z, k);
+    skyMat.uniforms.uSunC.value.copy(dayCol.sun).lerp(NIGHT.sun, k * 0.7);
+    skyMat.uniforms.uClouds.value = L.clouds * (1 - 0.85 * k);   // (a clear night: the white clouds thin away)
+    seaU.uShallow.value.copy(dayCol.sh).lerp(NIGHT.sh, k); seaU.uDeep.value.copy(dayCol.dp).lerp(NIGHT.dp, k);
+  }
+  function setClear(k) {
+    if (!WV) return;
+    clearK = clamp(k, 0, 1);
+    seaU.uClear.value = clearK;
+    seaMat.depthWrite = clearK <= 0;   // (see-through: drawn after the ink, so the ink lines under the water show)
+  }
+
   return {
-    update, splash, group,
+    update, splash, group, setClear, setNight, get clear() { return clearK; },   // ch3: (+ setClear)
     waveY: (x, z) => waveY(x, z, time.value),
     get above() { return above; },
     get triangles() { let t = 0; group.traverse((o) => { if (o.isMesh) t += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; }); return t; },

@@ -18,6 +18,8 @@ function drawables(scene) {
 let settling = null, drawing = null;
 // atTitle: also draw everything once, a few things at a time and into a single pixel, while atTitle() says the title is
 // up (a phone's GPU driver can leave part of the work on a shader until the first time it really draws with it).
+// ch3: atTitle() may answer 'wait': a still-picture cutscene is playing over the title, so nothing is drawn (or
+// finished off) until it answers something else; false ends the drawing for good, as before.
 export function warmShaders(renderer, scene, camera, ink, diver, atTitle = null) {
   if (ink && !ink.target) { setTimeout(() => warmShaders(renderer, scene, camera, ink, diver, atTitle), 100); return; }   // (the ink's target comes with its first frame)
   if (ink) ink.patchScene();   // (the toon patch first: a program built before it would be built again after)
@@ -63,6 +65,7 @@ export function warmShaders(renderer, scene, camera, ink, diver, atTitle = null)
   const todo = renderer.info.programs.slice();
   clearTimeout(settling);
   const settle = () => {
+    if (atTitle && atTitle() === 'wait') { settling = setTimeout(settle, 250); return; }   // ch3: a picture story is up: later
     let n = 0;
     for (let i = todo.length - 1; i >= 0; i--) {
       const p = todo[i];
@@ -84,7 +87,9 @@ function drawSoon(renderer, scene, camera, ink, diver, atTitle) {
   clearTimeout(drawing);
   const tick = () => {
     drawing = null;
-    if (atTitle() && drawSome(renderer, scene, camera, ink, diver, 40)) drawing = setTimeout(tick, 40);
+    const at = atTitle();
+    if (at === 'wait') { drawing = setTimeout(tick, 250); return; }   // ch3: held, not dropped (a picture story covers the title)
+    if (at && drawSome(renderer, scene, camera, ink, diver, 40)) drawing = setTimeout(tick, 40);
   };
   drawing = setTimeout(tick, 40);
 }

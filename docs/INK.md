@@ -1,9 +1,9 @@
 # Ink style (coloring book): how to replay it onto another copy of the game
 
 Everything lives in one new file, `js/inkstyle.js`. The rest is 21 one-line hooks in 8 files, each marked
-`// ink:` so `grep -n "// ink:" js/*.js` lists them. With the ink off (localStorage `ink` = `0`, or `?ink=0`)
+`// ink:` so `grep -n "// ink:" js/*.js` lists them. With the ink off (`?ink=0`, for that page load only; it isn't saved, and an old saved setting is cleared)
 every hook is a no-op and the game draws exactly as before. Line numbers below are from
-`/home/user/pudgies-nautical-world`; match the anchor text, not the number.
+the game as it was before the ink; match the anchor text, not the number.
 
 ## 1. Copy the new file
 
@@ -13,7 +13,7 @@ every hook is a no-op and the game draws exactly as before. Line numbers below a
 
 ### js/main.js (4)
 - After `import { createTopside } from './surface.js';` (line 15) add:
-  `import { createInk, INK_ON } from './inkstyle.js';   // ink: the hand-inked style (js/inkstyle.js; localStorage 'ink'='0' turns it off)`
+  `import { createInk, INK_ON } from './inkstyle.js';   // ink: the hand-inked style (js/inkstyle.js; ?ink=0 turns it off for one page load)`
 - Line 61: in `new THREE.WebGLRenderer({ canvas, antialias: true, ... })` change `antialias: true` to
   `antialias: !INK_ON` and end the line with `// ink: its own target does the antialiasing`.
 - After `scene.add(penguin.root);` (line 80) add two lines:
@@ -87,8 +87,7 @@ After each of these lines add the hook shown (same indent):
 
 ## 5. Knobs
 
-All in `INK` at the top of `inkstyle.js`; try them without editing via localStorage `inkKnobs` (JSON) or live via
-`window.__ink.K`. `INK.half = false` if a phone struggles with the half-float target; `farK` / `fogLines` soften
+All in `INK` at the top of `inkstyle.js`; with the game open they can be tried live via `window.__ink.K`. `INK.half = false` if a phone struggles with the half-float target; `farK` / `fogLines` soften
 far lines (the long ice-ceiling edge in the Rime); `leafK` turns the grass lines down.
 
 ## 6. Chapter two (this copy: the live game with js/pups.js, ch2story.js, clam.js, ch2state.js)
@@ -123,7 +122,7 @@ a phone page, now about 2).
 
 ## 7. E2 replaces D (2026-12-17)
 
-`js/inkstyle.js` is now style E2 (/home/user/style-e2: A's screen-space depth ink, made cheap), which replaces D's
+`js/inkstyle.js` is now style E2 (A's screen-space depth ink, made cheap), which replaces D's
 object-id outlines. What changes for the hooks above:
 
 - Kept and used: the main.js four, `inkFlat` (faceted), `inkKind = 0` (now: drawn after the ink, over it, so glows,
@@ -139,5 +138,4 @@ object-id outlines. What changes for the hooks above:
   (identity: the skyline is inked by the depth pass).
 - One graft from E1: the pass skips its 13 depth taps where a line would be under 4% visible (was 1%).
 
-Knobs: `INK` at the top of inkstyle.js; localStorage `inkKnobs` (JSON) overrides, e.g. `{"msaa":4}` for smoother
-edges on a device that can afford it. `?ink=0` is the plain game.
+Knobs: `INK` at the top of inkstyle.js, e.g. `msaa: 4` for smoother edges on a device that can afford it. `?ink=0` is the plain game.

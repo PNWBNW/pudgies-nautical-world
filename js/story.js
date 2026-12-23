@@ -389,7 +389,7 @@ export function createStory(scene, world, fish, fx, audio, hud, hooks) {
     const eyes = new THREE.MeshBasicMaterial({ color: 0xfff6d8, transparent: true, opacity: 0, depthWrite: false, fog: false });   // two pale lights where the eyes were
     pg.root.traverse((o) => { if (o.isMesh) { const pupil = o.material.color && o.material.color.getHex() === 0x10131f; o.material = pupil ? eyes : skin; o.renderOrder = pupil ? 7 : 6; } });
     const glow = new THREE.Mesh(halo.geometry, facing(new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), 'glow', GLOW_SOFT));
-    glow.scale.set(1.1, 0.95, 1.7); glow.renderOrder = 5; pg.root.add(glow);
+    glow.scale.set(1.15, 1.05, 1.3); glow.renderOrder = 5; pg.root.add(glow);
     pg.root.scale.setScalar(1.15); pg.root.visible = false; pg.root.name = 'ghost'; scene.add(pg.root);
     const LOOK = 1.4, SWIM = 4.2, FADE = 1.3, SPEED = 7.2;
     const pos = new THREE.Vector3(), dir = new THREE.Vector3(0, 0, 1), want = new THREE.Vector3(), e = new THREE.Euler(0, 0, 0, 'YXZ');

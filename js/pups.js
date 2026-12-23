@@ -354,7 +354,6 @@ export function createPups(scene, world, fx, audio, ch2, opts = {}) {
   const home = HOME.clone();
   const RAD = 23;
   let outfit = 'snorkel', T = 0, clamBias = 0;
-  const say = opts.say || null;
 
   // ---- sound ----
   const synth = audio && audio.synth;
@@ -461,15 +460,6 @@ export function createPups(scene, world, fx, audio, ch2, opts = {}) {
       const r = 0.6 + rand() * 1.6, a = rand() * TAU, b = (rand() - 0.5) * 2;
       bubbles.push({ p: at.clone().add(tmp.set(Math.cos(a) * r * 0.55, b * r * 0.45, Math.sin(a) * r * 0.55)), v: new THREE.Vector3(Math.cos(a) * r * 1.5 + dir.x * 1.1, 0.25 + rand() * 0.4 + b * r * 0.9 + dir.y * 0.5, Math.sin(a) * r * 1.5 + dir.z * 1.1), s: 0.26 + rand() * 0.5, age: 0, life: 3.6 + rand() * 1.6 });   // (billowing round, up and down as well as out: a cloud, not a stream)
     }
-  }
-  // how much of Fizz's cloud lies between two points (0 clear .. 1 hidden): the brain uses it to pick its moments
-  function cloudBetween(a, b) {
-    let k = 0;
-    for (const q of bubbles) {
-      tmp3.subVectors(b, a); const L2 = tmp3.lengthSq() || 1, t = clamp(tmp.subVectors(q.p, a).dot(tmp3) / L2, 0, 1);
-      if (tmp.copy(a).addScaledVector(tmp3, t).distanceToSquared(q.p) < 1.2) k += 0.08;
-    }
-    return Math.min(1, k);
   }
 
   // ---------- helpers ----------
