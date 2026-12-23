@@ -27,7 +27,7 @@ Then open the address it prints. On a phone, turn it sideways.
 ## Controls
 
 - **Phone:** left thumb swims forward and back, right thumb steers. Tap DASH to catch, or hold it to charge. BUBBLE blows a ring.
-- **Keyboard and mouse:** W/S swim, A/D turn, drag the mouse (or the arrow keys, or R/F) to look, Space dashes, Shift or E is BUBBLE.
+- **Keyboard and mouse:** W/S swim, A/D turn, drag the mouse (or the arrow keys, or R/F) to look, Space dashes, Shift or E is BUBBLE. In chapter three, Q hops on and off your stallion and C (held) creeps.
 - **BUBBLE changes its word** when there is something to do: TALK, FEED, BRUSH, HELP and more.
 - **Riding:** the same thumbs steer your stallion, and DASH is a gallop.
 
@@ -48,13 +48,18 @@ Then open the address it prints. On a phone, turn it sideways.
 | `js/fish.js` | The species and how they behave |
 | `js/story.js`, `js/ch2story.js`, `js/chapter3.js`, `js/ch3story.js` | The three chapters; `chapter3.js` loads the parts of the third |
 | `js/pups.js`, `js/clam.js` | Chapter two's seal pups and giant clam |
-| `js/cowboys.js`, `js/stallions.js`, `js/tame.js`, `js/ride.js`, `js/care.js`, `js/derby.js`, `js/snails.js` | Chapter three's people, stallions, care, races and snails |
+| `js/cowboys.js`, `js/talk.js`, `js/stallion.js`, `js/stallions.js`, `js/grapes.js`, `js/sneak.js`, `js/tame.js`, `js/ride.js`, `js/care.js`, `js/mend.js`, `js/derby.js`, `js/snails.js`, `js/satchel.js` | Chapter three's people, stallions, grapes, taming, riding, care, mending day, races, snails and satchel |
+| `js/stills.js`, `js/ch3cam.js`, `js/ch3end.js` | Chapter three's opening pictures, its camera moves and its ending card |
 | `js/penguin.js` | The diver's model and outfits |
 | `js/inkstyle.js` | The hand-inked look |
 | `js/fx.js`, `js/hud.js`, `js/audio.js`, `js/input.js`, `js/util.js` | Effects, on-screen display, synthesized sound, touch and keys, helpers |
 | `assets/stills/` | The pictures of chapter three's opening |
-| `docs/` | The design: `STORY_ARC.md`, `CHAPTER2.md`, `CHAPTER3.md`, notes for chapter four, `INK.md` |
+| `docs/` | The design: `STORY_ARC.md`, `CHAPTER2.md`, `CHAPTER3.md`, `CHAPTER3_LANDSIDE.md`, notes for chapter four, `INK.md` |
 | `vendor/` | Three.js r170 and the Fredoka font, with their licences |
+
+## Putting out a new version
+
+`index.html` asks for every script and the style sheet with a version number (`?v=3`), so a browser that has the last release cached fetches the new one. For each release, raise the number everywhere in `index.html` (the import map, the style sheet and `js/main.js`), and give any new file in `js/` its own line in the import map.
 
 ## Credits and licences
 

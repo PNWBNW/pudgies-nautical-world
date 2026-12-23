@@ -603,7 +603,7 @@ function build() {
     // a rein: from the noseband, up the side of the neck above the shoulder fin, back to the rider's flipper (it is
     // built held, and lets go to the pommel when no one rides: the channel `rein`)
     const n0 = surf(8.78, A(-0.4), 0.05), way = surf(4.75, Math.PI / 2 - s * 1.0, 0.07), hand = seatPt(s * RIDER.hand[0], RIDER.hand[1], RIDER.hand[2]);
-    const pommel = surf(1.82, Math.PI / 2 - s * 0.3, 0.3).p;
+    const pommel = surf(1.82, Math.PI / 2 - s * 0.3, 0.1).p;
     const legs = [[n0, way, 2], [way, hand, 2]], pts = [];
     for (const [a, c, n] of legs) for (let k = pts.length ? 1 : 0; k <= n; k++) {
       const u = k / n, p = V3.mix(a.p, c.p, u); p[1] -= Math.sin(u * Math.PI) * 0.05;

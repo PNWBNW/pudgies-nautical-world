@@ -1124,7 +1124,7 @@ function refreshMaps() {
     c.classList.toggle('sel', id === MAP_ID); c.classList.toggle('locked', locked);
     c.setAttribute('aria-pressed', String(id === MAP_ID));
     const sub = c.querySelector('.msub');
-    if (sub) sub.textContent = id === 'reef' ? 'Chapter one' : id === 'waterville' ? (locked ? 'Finish chapter two to unlock' : ch3Subtitle(saved)) : locked ? 'Finish chapter one to unlock' : ch2Subtitle(saved, refreshMaps);   // ch2: 'Chapter two complete' / 'Chapter two', by the save; ch3: (+ waterville)
+    if (sub) sub.textContent = id === 'reef' ? (saved.completed?.ch1 ? 'Chapter one complete' : 'Chapter one') : id === 'waterville' ? (locked ? 'Finish chapter two to unlock' : ch3Subtitle(saved)) : locked ? 'Finish chapter one to unlock' : ch2Subtitle(saved, refreshMaps);   // ch2: 'Chapter two complete' / 'Chapter two', by the save; ch3: (+ waterville)
     c.classList.toggle('done', !locked && !!saved.completed?.[id === 'reef' ? 'ch1' : id === 'waterville' ? 'ch3' : 'ch2']);   // replay: a finished chapter keeps its check (ch3: + waterville)
   }
   refreshReplays();   // replay

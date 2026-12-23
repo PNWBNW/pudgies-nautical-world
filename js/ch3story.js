@@ -72,9 +72,10 @@ body.map-waterville #quest.ch3 { display: flex; }
 #story.ch3-paged #ch3-nav { display: flex; }
 #ch3-nav button { min-width: 48px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 2px solid rgba(255, 215, 102, 0.75); background: rgba(255, 255, 255, 0.08); color: #fff; font: 700 15px/1 inherit; font-family: inherit; touch-action: manipulation; cursor: pointer; }
 #ch3-nav button:disabled { opacity: 0.28; cursor: default; }
-#ch3-nav button.go2 { background: linear-gradient(180deg, #ffc163, var(--orange, #ff8a2b)); border-color: #fff; }
-#ch3-nav .ch3-dots { display: flex; gap: 6px; }
-#ch3-nav .ch3-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, 0.3); }
+#ch3-nav button.go2 { background: linear-gradient(180deg, #ffc163, var(--orange, #ff8a2b)); border-color: #fff; color: #06224a; }
+#ch3-nav button { flex: none; }
+#ch3-nav .ch3-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-width: 0; }
+#ch3-nav .ch3-dots i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, 0.3); }
 #ch3-nav .ch3-dots i.on { background: var(--sun); }
 #story.ch3-paged #story-x { width: 44px; height: 44px; }
 `;
@@ -107,7 +108,7 @@ export function createCh3Story(C) {
   }
   function hide() { up = null; pager = null; cardT = 0; el.card.classList.add('hidden'); el.card.classList.remove('ch3-paged'); }
   // (stay: a card that shuts only when it is tapped, never by swimming or riding away; ch3 part 10: a derby's result)
-  function mark(kind, who, stay = false) { up = { kind, who: who || null, x: P ? P.pos.x : 0, z: P ? P.pos.z : 0, stay }; }
+  function mark(kind, who, stay = false) { el.card.dataset.kind = kind; up = { kind, who: who || null, x: P ? P.pos.x : 0, z: P ? P.pos.z : 0, stay }; }
   function card(title, html, seconds = 0, kind = 'say', who = null) {
     pager = null; el.card.classList.remove('ch3-paged');
     show(title, html); cardT = seconds; mark(kind, who);

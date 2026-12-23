@@ -1,0 +1,45 @@
+{
+ "out": [
+  "PASS ribbon: Jinx speaks by himself  {\"t\":2.3,\"who\":\"jinx\",\"title\":\"Jinx Tanner\",\"riding\":true,\"st\":\"jinx-card\"}",
+  "PASS ribbon: the ending card  {\"cards\":[\"Jinx Tanner\",\"Jinx Tanner\",\"Jinx Tanner\"],\"up\":true,\"step\":\"done\",\"state\":\"done\"}",
+  "PASS ribbon: done, saved  {\"step\":\"done\",\"seenOpening\":true,\"traded\":true,\"talked\":[\"hello\",\"hattie\",\"dusty\",\"tip-creep\",\"tip-tame\",\"tip-care\",\"fed\",\"brushed\",\"bedded\",\"saddled\",\"tip-mend\",\"rope\",\"supper\",\"tip-line\"],\"grapes\":0,\"trust\":1,\"snailsCarried\":[],\"mended\":5,\"helpedAbe\":true,\"derbyWon\":true,\"tries\":2,\"done\":true}",
+  "PASS ribbon2: Jinx speaks by himself  {\"t\":2.3,\"who\":\"jinx\",\"title\":\"Jinx Tanner\",\"riding\":true,\"st\":\"jinx-card\"}",
+  "PASS ribbon2: the ending card  {\"cards\":[\"Jinx Tanner\",\"Jinx Tanner\",\"Jinx Tanner\"],\"up\":true,\"step\":\"done\",\"state\":\"done\"}",
+  "PASS ribbon2: done, saved  {\"step\":\"done\",\"seenOpening\":true,\"traded\":true,\"talked\":[\"hello\",\"hattie\",\"dusty\",\"tip-creep\",\"tip-tame\",\"tip-care\",\"fed\",\"brushed\",\"bedded\",\"saddled\",\"tip-mend\",\"rope\",\"supper\",\"tip-line\"],\"grapes\":0,\"trust\":1,\"snailsCarried\":[],\"mended\":5,\"helpedAbe\":true,\"derbyWon\":true,\"tries\":2,\"done\":true}",
+  "PASS no console errors  []"
+ ],
+ "texts": [
+  {
+   "title": "Jinx Tanner",
+   "text": "Jinx Tanner rides over, squints at your hat, and goes quiet.\n\"You stopped. Middle of the derby, you stopped for Abe.\"",
+   "step": "derby"
+  },
+  {
+   "title": "Jinx Tanner",
+   "text": "A long pause.\n\"Huh. Good ride, partner.\"",
+   "step": "derby"
+  },
+  {
+   "title": "Jinx Tanner",
+   "text": "Jinx tips back that black hat.\n\"Say... where'd you get that hat?\"",
+   "step": "derby"
+  }
+ ],
+ "toasts": [
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 0,
+   "s": "Giddy-up! W: go. A/D or the arrows: steer. Space: gallop. Q: hop off."
+  },
+  {
+   "t": 5.9,
+   "s": "The derby board Harder races at the pier, with Ma Hattie"
+  }
+ ],
+ "pops": [],
+ "notes": [],
+ "warnAt": []
+}

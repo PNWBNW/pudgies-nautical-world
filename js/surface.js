@@ -35,7 +35,7 @@ const LOOK = {
     shallow: 0x6fa9b4, deep: 0x3d7489, glint: 0.6 },
   // ch3: Waterville: a golden horizon under a high blue sky, a low warm sun, turquoise water
   waterville: { horizon: 0xffe4b0, zenith: 0x4fb0ee, sun: 0xffd9a0, sunDir: [-0.5, 0.3, -0.45], clouds: 0.45, fog: 0.0034,
-    shallow: 0x5fe3e0, deep: 0x22a6d2, glint: 1.1 },
+    shallow: 0x5fe3e0, deep: 0x22a6d2, glint: 0.45 },
 };
 
 export function createTopside(scene, world, mapId) {
@@ -131,7 +131,7 @@ export function createTopside(scene, world, mapId) {
         vec3 col = mix(uShallow, uDeep, smoothstep(0.15, 0.9, 1.0 - V.y));
         col = mix(col, uH, fres * 0.75);
         float g = max(dot(reflect(-V, N), uSun), 0.0);
-        col += vec3(1.0, 0.97, 0.88) * (pow(g, 140.0) * 0.75 + pow(g, 16.0) * 0.06) * uGlint;
+        col += ${WV ? 'vec3(1.0, 0.84, 0.58)' : 'vec3(1.0, 0.97, 0.88)'} * (pow(g, 140.0) * 0.75 + pow(g, 16.0) * 0.06) * uGlint;
         // a little lighter on the crests
         col += vec3(0.08, 0.1, 0.1) * smoothstep(0.04, 0.12, vW.y);
         // ripples round the diver: a foam collar where the body meets the water and rings going out from it

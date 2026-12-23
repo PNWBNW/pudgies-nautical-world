@@ -358,7 +358,7 @@ export function createLife(C) {
     ch.set('barrel', B.x1 - 0.5, DECK, plat + 0.5, 0, P.barrel()); ch.set('basket', B.x1 - 1.25, DECK, plat + 0.45, 0.4, P.basket());
     // over the platform's seaward edge: two nets, a ladder down into the water, ring-and-rope fenders
     const ez = B.z0 + 1;
-    for (const x of [B.x0 + 1.6, B.x1 - 4.6]) { ch.free((k) => net(k, [x, 0.76, ez], [x + 2.9, 0.76, ez], 1.05, { belly: -0.12, n: 7, m: 3 })); api.anchors.push({ kind: 'net', at: 'pier', x: x + 1.4, y: 0.76, z: ez, nx: 0, ny: 0, nz: -1, on: 'wood' }); }
+    for (const x of [B.x0 + 1.6, B.x1 - 4.6]) { ch.free((k) => net(k, [x, 0.76, ez], [x + 2.9, 0.76, ez], 0.58, { belly: -0.12, n: 7, m: 3 })); api.anchors.push({ kind: 'net', at: 'pier', x: x + 1.4, y: 0.76, z: ez, nx: 0, ny: 0, nz: -1, on: 'wood' }); }
     ch.set('ladder', B.x1 - 1.1, 0.8, ez, 0, (k) => { for (const s of [-1, 1]) k.box(0.07, 1.85, 0.07, WOOD, [s * 0.24, -0.62, -0.03]); for (let i = 0; i < 5; i++) k.box(0.44, 0.05, 0.06, WOOD, [0, 0.05 - i * 0.34, -0.03]); }, { n: new THREE.Vector3(0, 0, -1) });
     for (const x of [B.x0 + 0.7, B.x1 - 1.9]) ch.set('fender', x, 0.8, ez, 0, (k) => { k.rope([[0, 0.05, -0.02], [0, -0.35, -0.08]], 0.02, 4, ROPE); k.ball(0.15, 7, 5, CREAM, [0, -0.52, -0.12], [1, 1.3, 1]); k.cyl(0.155, 0.155, 0.09, 7, RED, [0, -0.52, -0.12], null, { open: true }); }, { n: new THREE.Vector3(0, 0, -1) });
     // the pilings: mussels at the tide line, weed under it, a starfish here and there

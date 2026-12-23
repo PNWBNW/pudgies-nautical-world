@@ -214,11 +214,11 @@ export function createCare(C) {
     finishJob('bed');
   }
 
-  function update(dt, P, time) {
+  function update(dt, P, time, camera) {
     now = time;
     if (!active) return;
     const r = R(), h = r?.h;
-    stallCam(dt, P, r, h);
+    stallCam(dt, P, r, h, camera?.aspect || 1);
     const showBeds = !!(ch3.ranch.stallion);
     if (oldBed.visible && !showBeds) oldBed.visible = false;
     if (!showBeds && newBed.visible) newBed.visible = false;
@@ -226,7 +226,7 @@ export function createCare(C) {
     const inStall = atStall(r);
     // the ticks: while it is in its stall and you are in or by the barn
     const near = inStall && P.pos.x > barn.x0 - 6 && P.pos.x < barn.x1 + 2 && P.pos.z > barn.z0 - 6 && P.pos.z < barn.z1 + 6;
-    if (ticks.classList.contains('hidden') === near) ticks.classList.toggle('hidden', !near);
+    if (ticks.classList.contains('hidden') === near) { ticks.classList.toggle('hidden', !near); document.body.classList.toggle('ch3-barn', near); }   // (the tips go up out of the stall's way: style.css)
     if (!inStall || dt <= 0) { brushK = 0; holdRing(0); return; }
     // the food on its way, then munching
     if (flyT >= 0 && food) {
@@ -263,7 +263,8 @@ export function createCare(C) {
   }
   // the stall camera (js/ch3cam.js): asked for each frame while you are at the job point with your stallion in its stall
   // (a moment longer as a job finishes); the director eases in and back out to main.js's chase camera
-  function stallCam(dt, P, r, h) {
+  const tall = (aspect) => clamp((1 - aspect) * 5, 0, 2.6);   // (a screen held upright is narrow: further back, so all of its head and flank fit)
+  function stallCam(dt, P, r, h, aspect) {
     // ch3 part 7c fix: while a card is open the camera stays as it is (talking never moves it): the stall view, if it
     // was on, holds till the card is shut; if it was off, it doesn't come on
     if (!C.parts.story?.open) {
@@ -273,7 +274,7 @@ export function createCare(C) {
     }
     if (!camOn || !h) return;
     // its head and flank, a little toward you (the food flies there, the brush is there)
-    camAt.set(sx0 + TUNE.CAM_X, TUNE.CAM_Y, sz + TUNE.CAM_Z);
+    camAt.set(sx0 + TUNE.CAM_X - tall(aspect), TUNE.CAM_Y, sz + TUNE.CAM_Z);
     camLook.set(h.pos.x - 1.0, h.pos.y + 0.5, h.pos.z).lerp(P.pos, 0.25);
     cam.want(camAt, camLook, 0, TUNE.CAM_RATE, camFrom);
   }
@@ -297,7 +298,7 @@ export function createCare(C) {
         dusty.near = (P) => (jobsDue() && P.pos.distanceToSquared(JP) < (TUNE.REACH + 0.3) * (TUNE.REACH + 0.3) ? null : near0.call(dusty, P));
       }
     },
-    end() { active = false; ticks.classList.add('hidden'); holdRing(0); if (food) { food.visible = false; food = null; } flyT = -1; munchT = 0; oldBed.visible = newBed.visible = false; },
+    end() { active = false; ticks.classList.add('hidden'); document.body.classList.remove('ch3-barn'); holdRing(0); if (food) { food.visible = false; food = null; } flyT = -1; munchT = 0; oldBed.visible = newBed.visible = false; },
     update, newRest, done, jobs,
     // (for tests)
     feedNow() { feed(C.P); }, brushNow() { brushed(); }, bedNow() { bed(); },

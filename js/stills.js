@@ -449,7 +449,7 @@ export function createStills({ root = document.body } = {}) {
       : b.animate([{ transform: 'scale(.55)', opacity: 0 }, { transform: 'scale(1.07)', opacity: 1, offset: 0.6 }, { transform: 'scale(1)', opacity: 1 }], { duration: 380, easing: 'ease-out' }));
   }
 
-  // a column of bubbles stays whole and on screen wherever the camera is in its move: measured in stage units against
+  // a column of bubbles stays whole and on screen wherever the camera is in its move, and inside the picture: measured in stage units against
   // the camera's start and end poses (the bubbles ride inside the camera), it slides up or down and sideways to fit; if
   // it is taller than the screen it shrinks (to 60% at most), and only past that does its oldest bubble go (the
   // speaker's name moving to the new top one). Run again for every column when the screen changes size.
@@ -457,6 +457,8 @@ export function createStills({ root = document.body } = {}) {
     const P = panels[idx];
     if (!P) return;
     const vw = box.clientWidth || innerWidth, vh = box.clientHeight || innerHeight, k = stageK, m = 10;
+    // (the picture's own box on the screen: held upright it is a band across the middle, and a bubble past its edge is cut off)
+    const X0 = Math.max(0, (vw - W * k) / 2) + m, X1 = Math.min(vw, (vw + W * k) / 2) - m, Y0 = Math.max(0, (vh - H * k) / 2) + m, Y1 = Math.min(vh, (vh + H * k) / 2) - m;
     const poses = !P.cam ? [[0, 0, 1]] : calm ? [P.cam.from] : [P.cam.to, P.cam.from];
     const sx = (x, [tx, , sc]) => vw / 2 + ((x - W / 2) * sc + tx) * k;
     const sy = (y, [, ty, sc]) => vh / 2 + ((y - H / 2) * sc + ty) * k;
@@ -467,12 +469,12 @@ export function createStills({ root = document.body } = {}) {
       return a > b ? (a + b) / 2 : Math.min(Math.max(0, a), b);
     };
     // a column asked to be wider than the screen (max) narrows to it, its words wrapping
-    if (col.dataset.max) { const lim = Math.min(+col.dataset.max, Math.floor(Math.min(...poses.map((ps) => (vw - 2 * m) / (ps[2] * k))))); col.style.maxWidth = lim + 'px'; for (const b of col.children) b.style.maxWidth = Math.min(lim, +b.dataset.max || lim) + 'px'; }
+    if (col.dataset.max) { const lim = Math.min(+col.dataset.max, Math.floor(Math.min(...poses.map((ps) => (X1 - X0) / (ps[2] * k))))); col.style.maxWidth = lim + 'px'; for (const b of col.children) b.style.maxWidth = Math.min(lim, +b.dataset.max || lim) + 'px'; }
     for (;;) {
       const L0 = col.offsetLeft, T0 = col.offsetTop, w0 = col.offsetWidth, h0 = col.offsetHeight;
-      const room = Math.min(...poses.map((ps) => (vh - 2 * m) / (ps[2] * k)));
+      const room = Math.min(...poses.map((ps) => (Y1 - Y0) / (ps[2] * k)));
       // a column standing on its speaker shrinks to fit the room above the speaker before it would slide down over them
-      const above = down ? Infinity : Math.min(...poses.map((ps) => (sy(T0 + h0, ps) - m) / (ps[2] * k)));
+      const above = down ? Infinity : Math.min(...poses.map((ps) => (sy(T0 + h0, ps) - Y0) / (ps[2] * k)));
       let sc = Math.min(1, room / h0, Math.max(0.6, above / h0));
       if (sc < 0.6 && col.children.length > 1) {   // last resort: the oldest bubble goes, its name to the next one
         const first = col.firstElementChild, who = first.querySelector('.who'), nx = first.nextElementSibling;
@@ -484,8 +486,8 @@ export function createStills({ root = document.body } = {}) {
       const w = w0 * sc, h = h0 * sc;
       // the box after scaling about its origin corner (left/right, top/bottom)
       const q = { l: l ? L0 + w0 - w : L0, r: l ? L0 + w0 : L0 + w, t: down ? T0 : T0 + h0 - h, b: down ? T0 + h : T0 + h0 };
-      const dy = fitIn(0, 0, poses.map((ps) => [(m - sy(q.t, ps)) / (ps[2] * k), (vh - m - sy(q.b, ps)) / (ps[2] * k)]));
-      const dx = fitIn(0, 0, poses.map((ps) => [(m - sx(q.l, ps)) / (ps[2] * k), (vw - m - sx(q.r, ps)) / (ps[2] * k)]));
+      const dy = fitIn(0, 0, poses.map((ps) => [(Y0 - sy(q.t, ps)) / (ps[2] * k), (Y1 - sy(q.b, ps)) / (ps[2] * k)]));
+      const dx = fitIn(0, 0, poses.map((ps) => [(X0 - sx(q.l, ps)) / (ps[2] * k), (X1 - sx(q.r, ps)) / (ps[2] * k)]));
       const t = [];
       if (dx || dy) t.push(`translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`);
       if (sc < 1) t.push(`scale(${sc.toFixed(3)})`);

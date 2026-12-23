@@ -290,14 +290,21 @@ export function createDerby(C) {
   dressing.push(jellyMesh);
   // the sandbars: a long, low ridge of sand across the course, its top a little under the water
   const BAR_TOP = -1.55;
+  const ridge = (u) => { const a = clamp((Math.abs(u) - 0.45) / 0.55, 0, 1); return 1 - a * a * (3 - 2 * a); };   // (1 along its middle, down to 0 at its ends)
   const barMesh = (() => {
     const parts = [];
     for (const b of BARS) {
       sample(b.s); b.x = Q.x; b.z = Q.z; b.yaw = Math.atan2(Q.tx, Q.tz);
       const fy = Math.min(floorY(Q.x, Q.z), BAR_TOP - 0.4), h = BAR_TOP - fy;
-      // (a squashed half-cylinder lying across, 17 m long)
-      parts.push({ geo: new THREE.CylinderGeometry(1, 1, 17, 12, 1, false, -Math.PI / 2, Math.PI), pos: [Q.x, fy, Q.z], rot: [0, b.yaw, Math.PI / 2], scale: [h, 1, 2.6], color: '#f0d9a0' });
-      for (let k = -3; k <= 3; k++) parts.push({ geo: new THREE.SphereGeometry(0.22, 6, 4), pos: [Q.x + Q.tz * k * 2.2 + (rand() - 0.5), BAR_TOP + 0.02, Q.z - Q.tx * k * 2.2 + (rand() - 0.5)], scale: [1, 0.45, 1], color: k % 2 ? '#ffd3a8' : '#f6f0e2' });   // (shells on its top)
+      // (half of a squashed cylinder lying across, 17 m long, its round side up; it runs down into the sand at both ends)
+      const g = new THREE.CylinderGeometry(1, 1, 17, 12, 14, true, 0, Math.PI), gp = g.attributes.position;
+      for (let i = 0; i < gp.count; i++) { const y = gp.getY(i), k = ridge(y / 8.5); gp.setX(i, gp.getX(i) * k - 0.06 / h); gp.setZ(i, gp.getZ(i) * (0.35 + 0.65 * k)); }
+      g.computeVertexNormals();
+      parts.push({ geo: g, pos: [Q.x, fy, Q.z], rot: [0, b.yaw, Math.PI / 2], scale: [h, 1, 2.6], color: '#f0d9a0' });
+      for (let k = -3; k <= 3; k++) {   // (shells on its top)
+        const off = k * 2.2 + (rand() - 0.5), fwd = rand() - 0.5, r = ridge(off / 8.5), up = Math.sqrt(Math.max(0, 1 - (fwd / (2.6 * (0.35 + 0.65 * r))) ** 2));
+        parts.push({ geo: new THREE.SphereGeometry(0.22, 6, 4), pos: [Q.x + Q.tz * off + Q.tx * fwd, fy + h * r * up + 0.02, Q.z - Q.tx * off + Q.tz * fwd], scale: [1, 0.45, 1], color: k % 2 ? '#ffd3a8' : '#f6f0e2' });
+      }
     }
     return add(new THREE.Mesh(mergeColored(parts), lit()), 'soft');
   })();
@@ -536,7 +543,7 @@ export function createDerby(C) {
     for (const r of riders) {
       if (!r.h) continue;
       if (on) { cb?.drive?.(r.id, true); r.h.visible = true; }
-      else { cb?.drive?.(r.id, false); r.h.visible = false; if (tangle.by === r) { lineMesh.visible = false; r.h.group.remove(lineMesh); scene.add(lineMesh); } }
+      else { cb?.drive?.(r.id, false); r.h.visible = false; if (tangle.by === r.id) { lineMesh.visible = false; r.h.group.remove(lineMesh); scene.add(lineMesh); } }
     }
     ridersOut = on;
   }
@@ -594,23 +601,38 @@ export function createDerby(C) {
     if (!TIERS[id] || !(state === 'off' || state === 'done' || state === 'line') || step() !== 'done') return false;
     const sy = SY(), viaHattie = sy?.speaker === 'hattie';
     sy?.hide?.(); pick.up = false;
-    enterTier(id);
+    enterTier(id, true);
     say('chose', { tier: id, viaHattie });
     if (viaHattie) checkAtLine(); else hud.toast(`${esc(TIERS[id].name)} <small>Talk to Ma Hattie at the line to start the race.</small>`);
     return true;
   }
-  // a derby after the chapter: the riders out on the grid, Ma Hattie at the line
-  function enterTier(id) {
+  // people changing places while you may be looking at them: behind a short fade, never a jump in plain sight
+  let cut = null, tierWarm = false;   // { t, run }
+  function fadeCut(run) {
+    cut = { t: 0, run };
+    fadeEl.classList.remove('hidden'); void fadeEl.offsetWidth; fadeEl.classList.add('on');
+  }
+  function cutStep(dt) {
+    cut.t += dt;
+    if (cut.t < 0.32) return;
+    const { run } = cut; cut = null;
+    run();
+    if (state !== 'lineup') { fadeEl.classList.remove('on'); setTimeout(() => { if (!fadeEl.classList.contains('on')) fadeEl.classList.add('hidden'); }, 350); }   // (lining up already: that fade is lifted below)
+  }
+  // a derby after the chapter: the riders out on the grid, Ma Hattie at the line (behind a fade when it is picked)
+  function enterTier(id, faded = false) {
     setTier(id);
     if (!dressed) dress(true);
-    hattieToLine(true);
-    takeRiders(true); toGrid(); talkable(true);
     after = null; state = 'line';
-    // (the riders out for the first time since the dive began: their shaders built now, under the board's card, not
-    // in a frame of the race; js/warm.js through main.js's rewarm hook, as for the clear sea at the line)
-    if (!tierWarm && hooks.rewarm) { tierWarm = true; drawDressing(0, null); hooks.rewarm(); }
+    const out = () => {
+      hattieToLine(true);
+      takeRiders(true); toGrid(); talkable(state === 'line');
+      // (the riders out for the first time since the dive began: their shaders built now, under the fade, not
+      // in a frame of the race; js/warm.js through main.js's rewarm hook, as for the clear sea at the line)
+      if (!tierWarm && hooks.rewarm) { tierWarm = true; drawDressing(0, null); hooks.rewarm(); }
+    };
+    if (faded) fadeCut(out); else out();
   }
-  let tierWarm = false;
   const qH = (line) => ({ title: C.parts.story?.PEOPLE?.hattie || 'Ma Hattie Marlow', html: `<span class="ch3-p ch3-q">"${esc(line)}"</span>` });
   // Ma Hattie's check (picked through her card): rested and ridden, the race; tired, her word; on foot, where to go
   function checkAtLine() {
@@ -1242,11 +1264,11 @@ export function createDerby(C) {
 
   // ---------- the order strip ----------
   let order = '';
+  const rows = [...riders.map((r) => ({ id: r.id, r })), { id: 'you', r: me }];   // (one list, put in order again each time)
+  const byOrder = (a, b) => (a.done && b.done ? a.place - b.place : a.done ? -1 : b.done ? 1 : b.prog - a.prog);
   function standings() {
-    const list = riders.map((r) => ({ id: r.id, done: r.done, place: r.place, prog: hp(r) }));
-    list.push({ id: 'you', done: me.done, place: me.place, prog: me.prog });
-    list.sort((a, b) => (a.done && b.done ? a.place - b.place : a.done ? -1 : b.done ? 1 : b.prog - a.prog));
-    return list;
+    for (const o of rows) { o.done = o.r.done; o.place = o.r.place; o.prog = o.r === me ? me.prog : hp(o.r); }
+    return rows.sort(byOrder);
   }
   function paintStrip(force = false) {
     const list = standings(), key = list.map((o) => o.id).join(',');
@@ -1331,6 +1353,21 @@ export function createDerby(C) {
     takeRiders(true); toGrid(); talkable(true);
     state = 'line';
   }
+  // the derby was won and the page left before Jinx had his say: you are past the arch in the saddle, everyone home, and he
+  // rides over (then the chapter's ending), never a second race
+  function resumeWin() {
+    enterDerbyDay();
+    const rd = R(), h = myH();
+    if (!rd || !h || !ch3.ranch.stallion) return;
+    rd.mount?.(null, { seated: true });
+    posAt(EASE_S, -1.5, v1); sample(EASE_S); rd.warp?.(v1.x, v1.z, Math.atan2(Q.tx, Q.tz));   // (where you came to rest after the race: past the arch, clear of its posts)
+    me.prog = RACE + EASE_S; me.s = EASE_S; me.lat = -1.5; me.home = false;
+    if (C.P?.pos) { C.P.pos.set(h.pos.x, h.pos.y + 0.5, h.pos.z); C.P.vel?.set(0, 0, 0); C.P.yaw = h.yaw; }
+    for (const r of riders) r.done = true;
+    me.done = true; me.easeT = -1;
+    state = 'after'; afterT = 3; after = { step: 'ribbon', t: 0 };
+    say('resume-win');
+  }
   function update(dt, P, time, camera) {
     now = time;
     if (!active || !ok) return;
@@ -1338,7 +1375,13 @@ export function createDerby(C) {
     t += dt;
     const st = step();
     // derby day begins (supper's over: a new day, and your stallion fresh for it)
-    if (state === 'off' && st === 'derby') { enterDerbyDay(); const rd = R(); if (rd && dt > 0) { rd.energy = 1; rd.saveEnergy?.(); } }
+    // (once the supper card is shut, behind a fade: nobody you are looking at is gone the moment it opens)
+    if (state === 'off' && st === 'derby' && !cut && !SY()?.open) fadeCut(() => {
+      if (state !== 'off') return;
+      C.parts.mend?.homeNow?.(); enterDerbyDay();
+      const rd = R(); if (rd) { rd.energy = 1; rd.saveEnergy?.(); }
+    });
+    if (cut && dt > 0) cutStep(dt);
     nightStep(dt);   // ch3 part 10: the Tidal Crown's night, in and out
     if (boardMesh) boardMesh.visible = st === 'done';   // ch3 part 10: the derby board, from the chapter's end
     if (state === 'off') { if (dressed !== (st === 'done')) dress(st === 'done'); if (dressed) drawDressing(dt, camera); showRibbon(ch3.s.derbyWon); return; }
@@ -1347,7 +1390,7 @@ export function createDerby(C) {
       lineFarT = Math.hypot(P.pos.x - (lineSpot?.x || 0), P.pos.z - (lineSpot?.z || 0)) > 90 ? lineFarT + dt : 0;
       if (lineFarT > 4) { takeRiders(false); hattieToLine(false); talkable(true); state = 'off'; lineFarT = 0; say('line-left'); }
     }
-    hattieToLine(state !== 'done' || ridersOut);
+    if (!cut) hattieToLine(state !== 'done' || ridersOut);
     // the clear sea is drawn after the ink (js/inkstyle.js isAfter), so its program is a different one: built now, once,
     // at the line, rather than in the frame the 3-2-1 starts (js/warm.js through main.js's rewarm hook)
     if (!clearWarm && dt > 0 && hooks.rewarm && hooks.topside?.setClear) { clearWarm = true; const k = hooks.topside.clear || 0; hooks.topside.setClear(1); hooks.rewarm(); hooks.topside.setClear(k); }
@@ -1453,8 +1496,8 @@ export function createDerby(C) {
       if (!ok) return;
       addBoardRow();   // ch3 part 10
       const st = step();
-      state = 'off'; after = null;
-      if (st === 'derby') enterDerbyDay();
+      state = 'off'; after = null; cut = null;
+      if (st === 'derby') { if (ch3.s.derbyWon) resumeWin(); else enterDerbyDay(); }
       else dress(st === 'done');
       showRibbon(ch3.s.derbyWon);
     },
@@ -1462,7 +1505,7 @@ export function createDerby(C) {
       active = false;
       leaveRace(); fadeEl.classList.add('hidden'); fadeEl.classList.remove('on');
       if (ridersOut) takeRiders(false);
-      state = 'off';
+      state = 'off'; cut = null;
     },
     update, pagesFor, camFor,
     // (for tests)
@@ -1487,6 +1530,7 @@ export function createDerby(C) {
   Object.defineProperties(api, {
     racing: { get: () => state === 'count' || state === 'race' || state === 'lineup' },
     stateName: { get: () => state },
+    busy: { get: () => state === 'lineup' || state === 'count' || state === 'race' || state === 'after' },   // (js/ride.js: a worn-out stallion waits for the result)
     tierNow: { get: () => tier }, raceLen: { get: () => RACE }, nightK: { get: () => nightK },   // ch3 part 10
   });
   return api;

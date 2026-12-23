@@ -321,7 +321,8 @@ export function createWatervilleWorld(scene) {
         vec3 dir = normalize(vW - cameraPosition);
         float win = smoothstep(0.42, 0.7, dir.y);
         col = mix(col, vec3(1.0, 0.95, 0.82) + c * 0.08, win * 0.55);
-        float peek = smoothstep(-1.3, -0.35, cameraPosition.y) * smoothstep(-0.05, 0.12, dir.y);
+        // (your head up at the surface, and anyone's near by, shows through it; far off only from steeper below)
+        float peek = smoothstep(-1.3, -0.35, cameraPosition.y) * max(smoothstep(-0.05, 0.12, dir.y), 1.0 - smoothstep(9.0, 22.0, length(vW - cameraPosition)));
         col *= mix(vec3(1.0), vec3(0.3, 0.4, 0.66), uNightK);   // ch3 part 10: (the night race)
         gl_FragColor = vec4(col, 1.0 - max(win * 0.5, peek * 0.72));
         #include <fog_fragment>

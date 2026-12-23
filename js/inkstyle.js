@@ -60,9 +60,6 @@ export const INK = {
                         // materials marked userData.inkKind = 0 are drawn after the ink, over it: no lines through them
 };
 
-// knobs can be tried without editing: localStorage 'inkKnobs' = '{"msaa":0}'
-try { const o = JSON.parse(localStorage.getItem('inkKnobs') || 'null'); if (o) Object.assign(INK, o); } catch (_) { /* ignore */ }
-
 const DEFAULT_ON = true;
 const readSwitch = () => {
   try { localStorage.removeItem('ink'); } catch (_) { /* no storage: nothing to clear */ }

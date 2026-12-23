@@ -1,0 +1,15 @@
+const A = require('./lib.js'); const T = process.env.SIZES || 'land';
+const SPOTS = { reef: [[0, -0.4, -40, 0], [40, -9, 40, 1.57], [-37, -34.5, 89.5, 0], [0, -75, 170, 0], [0, -96, 200, 3.14]], rime: [[0, -4, 0, 0], [0, -20, -60, 0], [30, -40, 80, 1.57]], waterville: [[-33, -0.3, -66, 0], [-47, -4, -58, 0], [-40, -2.6, -78, 3.14], [0, -0.3, 20, 0], [60, -1.6, 104, -1.2], [20, -0.3, -88, -0.5], [60, 0.2, 104, 0]] };
+module.exports = async (p0, h) => { const page = await A.at(h, T);
+  for (const map of ['reef', 'rime', 'waterville']) { await A.goto(page, h, A.seedDone({ step: 'done' }, {}), map); await A.startDive(page, 'snorkel'); if (map === 'waterville') await A.setup(page);
+    for (const [i, s] of SPOTS[map].entries()) {
+      await page.evaluate(([x, y, z, yaw]) => { const d = window.__dive, P = d.P; d.G.paused = false; d.setOutfit(y < -10 ? 'scuba' : 'snorkel', false); P.pos.set(x, y, z); d.fish.populate(x, y, z, yaw); for (let i = 0; i < 90; i++) { P.pos.set(x, y, z); P.vel.set(0, 0, 0); P.yaw = yaw; P.pitch = -0.1; P.air = 100; d.step(1 / 30); } d.G.paused = true; document.getElementById('hud').style.visibility = 'hidden'; }, s); await page.waitForTimeout(250);
+      const r = await page.evaluate(() => { const d = window.__dive, c = d.camera, gl = d.renderer.getContext(); const w = gl.drawingBufferWidth, hh = gl.drawingBufferHeight; const grab = () => { if (d.ink) d.ink.render(); else d.renderer.render(d.scene, c); const b = new Uint8Array(w * hh * 4); gl.readPixels(0, 0, w, hh, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; };
+        const p = c.position.clone(); const a = grab(), a2 = grab(); c.position.x += 0.0015; c.position.y += 0.0007; c.updateMatrixWorld(); const b = grab(); c.position.copy(p); c.updateMatrixWorld();
+        const cell = 16, cw = Math.ceil(w / cell), m = new Map(); let n = 0, base = 0; for (let i = 0; i < a.length; i += 4) { const q = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])); if (Math.max(Math.abs(a[i] - a2[i]), Math.abs(a[i + 1] - a2[i + 1])) > 20) base++; if (q > 40) { n++; const px = (i / 4) % w, py = hh - 1 - Math.floor(i / 4 / w); const k = Math.floor(px / cell) + ',' + Math.floor(py / cell); m.set(k, (m.get(k) || 0) + 1); } }
+        const top = [...m].sort((x, y) => y[1] - x[1]).slice(0, 5); return { w, hh, n, base, top }; });
+      console.log(map, i, JSON.stringify(r)); await A.shot(page, `flick-${map}-${i}`); } }
+  // the white glow by the player
+  await page.evaluate(() => { const d = window.__dive, P = d.P; d.G.paused = false; for (let i = 0; i < 60; i++) { P.pos.set(-33, 0.1, -66); P.vel.set(0, 0, 0); P.yaw = 0; P.pitch = 0; d.step(1 / 30); } d.G.paused = true; }); await page.waitForTimeout(200); await A.shot(page, 'glow-a');
+  console.log(JSON.stringify(await page.evaluate(() => { const o = []; window.__dive.scene.traverseVisible((x) => { if (x.material && (x.material.blending === 2) ) o.push([x.name, x.type, x.geometry?.type, x.count, x.parent?.name, x.material.type, x.material.opacity]); }); return o; })));
+};

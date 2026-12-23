@@ -591,7 +591,7 @@ All ten parts are built. Each part's tests passed before the next started.
 ---
 
 # As built
-What the game says and does that isn't written above. Every spoken line in the game is one from this page; what follows is narration, labels and help.
+What the game says and does that isn't written above. Every spoken line in the game is one from this page; what follows is the main narration, labels and help, not every short label and tip: those are in the chapter's files (`js/sneak.js`, `js/tame.js`, `js/ride.js`, `js/care.js`, `js/mend.js`, `js/derby.js`, `js/snails.js`, `js/satchel.js`, `js/ch3story.js`, `js/ch3end.js`).
 
 **Changes from the design**
 - **The ribbon has one place at a time**: your stallion's bridle from the win until the chapter ends, then the gate of corral #1.
@@ -600,6 +600,10 @@ What the game says and does that isn't written above. Every spoken line in the g
 - **Your stallion's name** is picked from suggestions that nobody else's animal has (Waffles, Peaches and Truffle among them).
 - **A gallop** is 16 m/s, and a horseshoe pip comes back every 3 s (6 s when tired).
 - **Beside a snail**, while you hold still, the camera leans to one side so your own penguin doesn't hide it. It never moves while a card is open, and not at all with reduced motion.
+- **From supper to derby day** the screen fades, and folk are at the line when it clears. Picking a race at the board fades the same way.
+- **A worn-out stallion** at the end of a race stays with you until the result and Jinx's words are done; then it needs its rest.
+- **A game closed between the win and Jinx's words** opens again at the arch with Jinx, not with another race.
+- **Under the pier** a ridden stallion ducks, so its head stays below the planks.
 - **Kite Skippers** go about in one group and leap now and then, so one is a nice surprise.
 - **The Tidal Crown's night** is moonlit blue, with a warm pool of light round each lantern.
 - **The font**, Fredoka, comes with the game (`vendor/`, with its licence); nothing is loaded from another site.

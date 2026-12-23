@@ -427,11 +427,13 @@ export function createSnails(C) {
     const g = tagCanvas.getContext('2d'); if (!g) return;
     g.fillStyle = '#f4e7c8'; g.fillRect(0, 0, 128, 48);
     g.strokeStyle = INK; g.lineWidth = 4; g.strokeRect(2, 2, 124, 44);
-    g.fillStyle = INK; g.font = 'bold 24px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(name || '', 64, 26);
+    g.fillStyle = INK; g.font = '700 26px Fredoka, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(tagName = name || '', 64, 26);
     tagTex.needsUpdate = true;
   }
+  let tagName = '';
   paintTag('');
+  document.fonts?.load?.('700 26px Fredoka').then(() => paintTag(tagName), () => {});   // (painted again once the game's font is in)
   const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.13), new THREE.MeshBasicMaterial({ map: tagTex }));
   tag.position.set(-0.02, 0.06, TANK.d / 2 + 0.112);   // (on the shelf's edge, under the baby)
    tag.visible = false;
@@ -605,7 +607,7 @@ export function createSnails(C) {
   }
 
   // ---------- the state (saved: ch3.snailsCarried, ranch.snailsGiven, ranch.wandererFound, ch3paid, talked) ----------
-  let active = false, time = 0, target = null, dwell = 0, leaveOK = false, leftNow = false, waveGap = 0, tipNear = false, babyWait = false, log = [];
+  let active = false, time = 0, target = null, dwell = 0, leaveOK = false, leftNow = false, waveGap = 0, tipNear = false, log = [];
   const has = (id) => ch3.s.talked.includes(id);
   const remember = (...ids) => { const add = ids.filter((id) => !has(id)); if (add.length) ch3.patch({ talked: [...ch3.s.talked, ...add] }); };
   const carried = () => ch3.s.snailsCarried;
@@ -717,7 +719,6 @@ export function createSnails(C) {
   function babyPages(q) {
     const g = given(), gum = LOOK[g[0]] || LOOK.s1;
     const pick = `<span id="ch3-baby-pick">${BABY_NAMES.map((n, i) => `<button type="button" data-i="${i}">${n}</button>`).join('')}</span>`;
-    babyWait = true;
     const pages = [
       { title: 'Pip and Tumble', html: pic(babySvg(gum, '')) },
       { title: 'One of Gumdrop\'s babies', html: pic(babySvg(gum, '')) + pick, wait: () => babyDue() },
@@ -732,7 +733,6 @@ export function createSnails(C) {
     if (!babyDue()) return false;
     i = clamp(i | 0, 0, BABY_NAMES.length - 1);
     remember('baby-' + i);
-    babyWait = false;
     fromSave();
     say('baby', { name: BABY_NAMES[i] });
     if (C.parts.story?.open) C.parts.story.next?.();
@@ -885,7 +885,7 @@ export function createSnails(C) {
     TUNE, spots, wbabies, slugSpots, TANK, KEPT_NAMES, BABY_NAMES, hollisPages,
     meshes: { shellMesh, bodyMesh, stalkMesh, slugMesh, tankGroup, charm, tag },
     begin() {
-      active = true; time = 0; target = null; dwell = 0; leaveOK = false; leftNow = false; babyWait = false;
+      active = true; time = 0; target = null; dwell = 0; leaveOK = false; leftNow = false;
       tipNear = has('tip-snail');
       if (!rowIn) { rowIn = true; C.act.add(leaveRow); }
       fromSave();

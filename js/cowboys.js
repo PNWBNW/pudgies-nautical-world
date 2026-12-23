@@ -164,7 +164,7 @@ function bake(p, U) {
     const isHat = m.isMeshLambertMaterial, isEye = m.color && m.color.getHex() === 0x10131f, isBeak = !!m.vertexColors && m.isMeshStandardMaterial;
     if (Math.abs(Math.abs(o.parent.position.x) - 0.235) < 0.2 && o.parent.position.z < -0.5) {   // a foot: the outer back of its heel, where a spur sits, and the way the spur points (back, a little out and down: clear of the belly all through a paddle, where the heel's own back goes up under it)
       const M = _m2.multiplyMatrices(N, o.matrixWorld), s = Math.sign(o.parent.position.x) || 1, at = new THREE.Vector3(0.105 * s, 0.08, -0.055).applyMatrix4(M);
-      heels.push({ at, n: new THREE.Vector3(0.455 * s, 0.93, -0.435).applyMatrix4(M).sub(at).normalize() });
+      heels.push({ at, n: new THREE.Vector3(0.455 * s, 0.7, -0.7).applyMatrix4(M).sub(at).normalize() });
       for (let i = 0; i < P.count; i++) feetV.push(R.pos.length / 3 + i);
     }
     if (isHat) hatAt = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).applyMatrix4(N);
@@ -514,8 +514,8 @@ export function createCowboys(C) {
   const SPOTS = {};
   if (pier) { const x = pier.x0 - 12, z = pier.z - 2.8; SPOTS.hattie = { x, z, yaw: Math.atan2(spawn.x - x, spawn.z - z), turn: true }; }   // in the water off the pier, south of it
   if (barn) {   // swimming about by the stalls, under the air pocket; up into the pocket to talk
-    const x = barn.x1 - 5.2, z = barn.z + 1.1;
-    SPOTS.dusty = { x, z, yaw: -Math.PI / 2, turn: true, hx: x + 0.4, hy: barn.y + 1.75, hz: z - 0.6, wander: 0.9 };
+    const x = barn.x1 - 5.6, z = barn.z + 2.6;   // (up in the pocket or down below, clear of the stall's front, where you do the jobs)
+    SPOTS.dusty = { x, z, yaw: -Math.PI / 2, turn: true, hx: x - 0.6, hy: barn.y + 1.75, hz: z + 0.4, wander: 0.8 };
   }
   if (key) {   // in the water off Saddle Key's porch (the porch faces south), where it is deep enough to tread
     // ch3 part 9: out where the water is 3.5 m deep (about 20 m off the porch, south of Rosa's loop round the key), so

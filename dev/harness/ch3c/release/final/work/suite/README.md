@@ -13,8 +13,9 @@ The originals are untouched. `mk.py` makes the copies in `mended/`:
 | part6/care-slow | Waits on the game's clock |
 | part8/full, done | The ending card pauses play, so it is closed as a player would. The ribbon is on the bridle from the win to the chapter's end, then on corral #1's gate: both halves are checked now (one was) |
 | part3b/cutscene, replay | The ?stills entry is gone; the Replay two question's new words |
+| part7/real | Folk may change places while the screen is black (after supper, and at a tier pick); Ma Hattie at the line once it clears is checked instead |
 | sea/clear | The derby fix lowered the ride's channel, so the "distances" number is the one after it (s2 passes the old number, s3 has the new one) |
 
-`new/`: checks made in this pass.
+`new/`: checks made in this pass; `win-resume`: won, and the page shut before Jinx had spoken (it uses `../fix1/ch3/lib.js`).
 
 Known, and not mended: `tame-bot` one seed of 20 takes 35.97 s against a limit of 35; `perf7` three shader programs are built late on purpose (the derby's warm-up; s4 does the same).

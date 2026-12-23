@@ -116,7 +116,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .act.off { filter: grayscale(0.8) brightness(0.75); }
 #btnA { right: calc(18px + var(--sar)); bottom: calc(28px + var(--sab)); width: 104px; height: 104px; background: radial-gradient(circle at 35% 30%, #ffc163, var(--orange)); font-size: 21px; }
 #btnA .chargering { position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); pointer-events: none; }
-#btnA span { pointer-events: none; text-shadow: 0 2px 0 rgba(120, 50, 0, 0.35); }
+#btnA span { pointer-events: none; color: var(--ink); }
 #btnB { right: calc(128px + var(--sar)); bottom: calc(22px + var(--sab)); width: 76px; height: 76px; background: radial-gradient(circle at 35% 30%, #9ff3ff, #29b6e8); font-size: 11px; align-content: center; gap: 0; }
 #btnB span, #btnB svg { pointer-events: none; }
 #btnB.cool { filter: brightness(0.7); }
@@ -132,7 +132,7 @@ h1 { margin: 4px 0 4px; font-size: clamp(40px, 12vw, 58px); line-height: 1; font
 h2 { margin: 0; font-size: 24px; font-weight: 700; }
 .lede { margin: 6px auto 14px; font-size: 16px; max-width: 30ch; opacity: 0.92; text-wrap: pretty; }
 .outfits { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.outfit-card { position: relative; background: rgba(255, 255, 255, 0.08); border: 3px solid var(--line); border-radius: 20px; padding: 10px 8px 10px; text-align: center; touch-action: manipulation; }
+.outfit-card { position: relative; background: rgba(255, 255, 255, 0.08); border: 3px solid var(--line); border-radius: 20px; padding: 10px 8px 10px; text-align: center; touch-action: manipulation; display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; }
 .outfit-card.sel { background: rgba(255, 255, 255, 0.2); border-color: #fff; box-shadow: 0 5px 0 rgba(6, 34, 74, 0.4); }
 .outfit-card.epic.sel { border-color: #d7b6ff; box-shadow: 0 5px 0 rgba(6, 34, 74, 0.4), 0 0 0 3px rgba(180, 120, 255, 0.4); }
 .outfit-card .art { height: 64px; display: grid; place-items: center; }
@@ -172,8 +172,8 @@ h2 { margin: 0; font-size: 24px; font-weight: 700; }
 body.map-rime #quest:not(.ch2) { display: none; }   /* ch2: on the Rime Coast '?' shows once chapter two's story is here (chapter2.js / ch2story add .ch2 at the dive's start) */
 body.map-rime #story-ghost { display: none; }   /* ch2: no ghost on the Rime Coast */
 body.map-waterville #quest:not(.ch3), body.map-waterville #story-ghost { display: none; }   /* ch3: on Waterville '?' shows once the story part is here (js/ch3story.js adds .ch3 at the dive's start); no ghost */
-.go { margin-top: 16px; width: 100%; min-height: 58px; border-radius: 999px; background: linear-gradient(180deg, #ffc163, var(--orange)); border: 4px solid #fff; color: #fff;
-  font-size: 24px; font-weight: 700; box-shadow: 0 6px 0 rgba(6, 34, 74, 0.45); text-shadow: 0 2px 0 rgba(120, 50, 0, 0.35); touch-action: manipulation; }
+.go { margin-top: 16px; width: 100%; min-height: 58px; border-radius: 999px; background: linear-gradient(180deg, #ffc163, var(--orange)); border: 4px solid #fff; color: var(--ink);
+  font-size: 24px; font-weight: 700; box-shadow: 0 6px 0 rgba(6, 34, 74, 0.45); touch-action: manipulation; }
 .go:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(6, 34, 74, 0.45); }
 .how { margin: 12px 0 0; font-size: 13px; opacity: 0.8; text-wrap: pretty; }
 .how.nosave { margin-top: 6px; color: var(--sun); opacity: 1; }   /* (only where the browser won't save) */
@@ -551,7 +551,7 @@ html, body { height: 100dvh; }
 }
 @media (max-height: 340px) and (orientation: landscape) {   /* replay: no height for another row: "Replay chapter ..." takes the controls line's place (a player who has a chapter to replay knows them) */
   #title .panel:has(#replays:not(.hidden)) { grid-template-areas: "k o" "h o" "l m" "r g"; }
-  #title .panel:has(#replays:not(.hidden)) .how:not(.nosave) { display: none; }
+  #title .panel:has(#replays:not(.hidden)) .how:not(.nosave), #title .panel:has(#replays:not(.hidden)):not(:has(#nosave:not([hidden]))) .hows { display: none; }   /* (an empty .hows would still take a column) */
   #title .panel:has(#replays:not(.hidden)):has(#nosave:not([hidden])) { grid-template-areas: "k o" "h o" "l m" "r g" "w w"; }
   #title #replays { margin-top: 10px; align-self: center; }
 }
@@ -611,7 +611,7 @@ html, body { height: 100dvh; }
 #brinewick .kicker { color: var(--sun); }
 #brinewick .say { margin: 8px 0 0; font-size: 15px; line-height: 1.35; text-wrap: pretty; }
 .brine-btns { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 16px; margin-top: 12px; }
-.brine-btns .go { margin: 0; width: auto; flex: 1 1 220px; padding: 0 18px; }
+.brine-btns .go { color: #fff; text-shadow: 0 2px 0 rgba(120, 50, 0, 0.35); margin: 0; width: auto; flex: 1 1 220px; padding: 0 18px; }
 .brine-btns .link { margin: 0; flex: none; }
 .brine-note { margin: 8px 0 0; font-size: 12px; opacity: 0.75; }
 @media (max-height: 520px) and (orientation: landscape) {
@@ -692,7 +692,16 @@ html, body { height: 100dvh; }
 /* the derby on a phone held upright: its panel under the air bar */
 @media (max-width: 560px) and (orientation: portrait) { body.ch3-race #ch3-race { top: calc(62px + var(--sat, 0px)); } body.ch3-race #ch3-back { top: calc(106px + var(--sat, 0px)); } }
 body.ch3-race #air { width: auto; }
-body.ch3-race .toast:not(:last-child) { display: none; }   /* (racing: only the newest, so your stallion stays in view) */
+body.ch3-race .toast:not(:last-child), body.ch3-barn .toast:not(:last-child) { display: none; }   /* (racing, and at the stall: only the newest, so your stallion stays in view) */
+body.ch3-race #toasts, body.ch3-barn #toasts, body:has(#ch3-fade:not(.hidden)) #toasts { top: calc(56px + var(--sat, 0px)); }   /* (and up under the panel, clear of the grid and of the stall) */
+@media (max-width: 560px) and (orientation: portrait) { body.ch3-race #toasts, body:has(#ch3-fade:not(.hidden)) #toasts { top: calc(108px + var(--sat, 0px)); } body.ch3-barn #toasts { top: calc(66px + var(--sat, 0px)); } }
+body:is(.ch3-race, .ch3-barn):has(#story:not(.hidden)) #toasts { top: 40%; }   /* (a card is up there: under it) */
+/* a short phone on its side: Dusty's lean card stands at the left, so the stallion you are riding is in view */
+@media (max-height: 520px) and (orientation: landscape) { #story[data-kind="tame"] { left: calc(10px + var(--sal, 0px)); top: calc(56px + var(--sat, 0px)); transform: none; animation: none; width: min(230px, 27%); } }
+@media (max-width: 480px) and (orientation: portrait) { #jmaps .jmap b { font-size: 9.5px; letter-spacing: -0.03em; } #jmaps .jmap small { font-size: 9px; letter-spacing: -0.02em; } }   /* ("Waterville" inside its tile) */
+body:has(#journal:not(.hidden)) #story { visibility: hidden; }   /* (a card left open: under the journal, and back when it shuts) */
+/* a narrow phone held upright: a long toast keeps off the screen's edges and breaks evenly */
+@media (max-width: 480px) { .toast { max-width: calc(100% - 28px); border-radius: 22px; } .toast small { text-wrap: balance; } .toast:not(:has(svg)) { display: block; text-align: center; } .toast:not(:has(svg)) small { display: inline-block; vertical-align: 1px; } }   /* (the small print beside the name if it fits, else whole under it) */
 /* riding, with a card open: the card lay over "Hop off", so the pill is its picture alone until the card shuts */
 @media (max-width: 860px) and (orientation: landscape) { body:has(#story:not(.hidden)) #ch3-mount { padding: 0 4px; } body:has(#story:not(.hidden)) #ch3-mount .w { display: none; } }
 /* a wide window that isn't very tall (a small laptop): a wider title panel, so all of it fits without scrolling */

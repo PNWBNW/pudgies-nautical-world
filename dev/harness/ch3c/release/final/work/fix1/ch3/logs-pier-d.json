@@ -1,0 +1,21 @@
+{
+ "out": [
+  "PASS no console errors  []"
+ ],
+ "texts": [],
+ "toasts": [
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 10.9,
+   "s": "Giddy-up! W: go. A/D or the arrows: steer. Space: gallop. Q: hop off."
+  }
+ ],
+ "pops": [],
+ "notes": [
+  "ride to -32,-48 not reached: 2.9 m off at -32.2,-50.9"
+ ],
+ "warnAt": []
+}

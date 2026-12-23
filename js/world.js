@@ -490,7 +490,7 @@ export function createWorld(scene) {
   const surfMat = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 } }]),
     fog: true,
-    side: THREE.DoubleSide,
+    side: THREE.DoubleSide, transparent: true,
     vertexShader: /* glsl */ `
       varying vec3 vW;
       #include <fog_pars_vertex>
@@ -510,7 +510,10 @@ export function createWorld(scene) {
         float c = causticPattern(vW.xz * 0.3, uTime * 1.2);
         float c2 = causticPattern(vW.zx * 0.11 + 9.0, uTime * 0.6);
         vec3 col = mix(vec3(0.42, 0.86, 0.96), vec3(1.0), clamp(c * 0.8 + c2 * 0.35, 0.0, 1.0));
-        gl_FragColor = vec4(col, 1.0);
+        vec3 dir = normalize(vW - cameraPosition);
+        // (your head up at the surface, and anyone's near by, shows through it; far off only from steeper below)
+        float peek = smoothstep(-1.3, -0.35, cameraPosition.y) * max(smoothstep(-0.05, 0.12, dir.y), 1.0 - smoothstep(9.0, 22.0, length(vW - cameraPosition)));
+        gl_FragColor = vec4(col, 1.0 - peek * 0.72);
         #include <fog_fragment>
       }`,
   });

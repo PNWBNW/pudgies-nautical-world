@@ -104,7 +104,7 @@ export function createMend(C) {
     GIVE_R: 4,            // metres (flat) from Sunny with the strand: she ties it on
     SEE: 95,              // metres from the camera: past this the corral's pieces and glows are not drawn
     SUPPER: 1.6,          // seconds from the last job to the supper card
-    AWAY: 34,             // metres: the folk move to (and from) the corral only where you can't see them go
+    AWAY: 34, HAZE: 75,   // metres: the folk move to (and from) the corral only where you can't see them go: behind you, or this far off in the haze
     ABE_DROPS: [9, 40],   // seconds near the corral when Little Abe drops his piece
   };
   const api = { TUNE, log: [] };
@@ -394,7 +394,7 @@ export function createMend(C) {
     say('plant', { g, mended: n });
     paintPip(true);
     // Hollis, the first time: a piece set back in place will grow again
-    C.tip?.('tip-mend', 'Hollis Quill <small>"A broken piece set back in place will grow again."</small>');
+    C.tip?.('tip-mend', 'Hollis Quill <small>A broken piece set back in place will grow again.</small>');
     checkDone();
     return true;
   }
@@ -489,12 +489,17 @@ export function createMend(C) {
   function plan(to, now = false, camera = null) {
     const cb = CB(); if (!cb) return;
     const cam = camera ? camera.position : C.P.pos;
+    if (camera) camera.getWorldDirection(v2);
+    const ahead = (p, c, d) => !camera || ((p.x - c.x) * v2.x + (p.z - c.z) * v2.z) / Math.max(d, 1e-3) > 0.35;   // (in front of the camera, with room to spare)
     for (const id of IDS) {
       if (where[id] === to) continue;
       const f = cb.folk?.[id]; if (!f) continue;
       const dest = to === 'mend' ? (STAND[id] || PARK[id]) : (cb.SPOTS?.[id] || null);
-      const far = (p) => !p || Math.hypot(p.x - cam.x, p.z - cam.z) > TUNE.AWAY;
-      if (now || ((!f.mesh.visible || far(f.pos)) && far(dest))) placeOne(id, to);
+      const off = (p) => (p ? Math.hypot(p.x - cam.x, p.z - cam.z) : Infinity), d0 = off(f.pos), d1 = off(dest);
+      const gone = !f.mesh.visible || d0 > TUNE.HAZE || (d0 > (to === 'mend' ? 24 : TUNE.AWAY) && !ahead(f.pos, cam, d0)), unseen = d1 > TUNE.HAZE || (d1 > TUNE.AWAY && !ahead(dest, cam, d1));
+      // (still not there with you nearly at the corral: the plain distance is enough)
+      const late = d1 < 48 && d1 > TUNE.AWAY && (!f.mesh.visible || d0 > TUNE.AWAY);
+      if (now || (gone && unseen) || late) placeOne(id, to);
     }
   }
   const allAt = (to) => IDS.every((id) => where[id] === to || !CB()?.folk?.[id]);
@@ -605,6 +610,7 @@ export function createMend(C) {
       paintPip(false);
     },
     end() { active = false; pip.classList.add('hidden'); on = false; ringGaps(); },
+    homeNow() { if (ch3.s.step !== 'mend' && !allAt('home')) plan('home', true); },   // (js/derby.js, under its fade: the day after supper)
     update(dt, P, t, camera) {
       if (!active) return;
       now = t; time += dt;
@@ -648,9 +654,9 @@ export function createMend(C) {
       if (!on || !q) return null;
       const told = (who, q, ...lines) => ({ title: q(who, '').title, html: lines.map((t) => `<span class="ch3-p">${t}</span>`).join('') });   // (a page of narration under their name: no quotation marks)
       switch (id) {
-        // (the design tells the swell, the pieces and the rope in its own voice; what they say in quotes is only the rule, and Hollis's planting)
+        // (the design tells the swell, the pieces and the rope in its own voice; what they say in quotes is only the rule)
         case 'hattie': return [told('hattie', q, 'A big swell has knocked loose the posts of corral #3.', 'Broken coral pieces lie in the sand near the corral.'), q('hattie', 'Everybody helps, everybody eats.')];
-        case 'hollis': return [q('hollis', 'A broken piece set back in place will grow again, the way real reef keepers replant coral.')];
+        case 'hollis': return [told('hollis', q, 'A broken piece set back in place will grow again, the way real reef keepers replant coral.')];
         case 'sunny': return roped() ? null : holdStrand ? [told('sunny', q, 'One gate needs new rope.')] : [told('sunny', q, 'One gate needs new rope.', 'Fetch a strand from the kelp by Saddle Key.')];
         default: return null;
       }

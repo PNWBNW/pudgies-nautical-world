@@ -83,7 +83,7 @@ body.map-rime #quest.ch2 { display: flex; }
 #story.ch2-paged #ch2-nav { display: flex; }
 #ch2-nav button { min-width: 48px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 2px solid rgba(255, 215, 102, 0.75); background: rgba(255, 255, 255, 0.08); color: #fff; font: 700 15px/1 inherit; font-family: inherit; touch-action: manipulation; cursor: pointer; }
 #ch2-nav button:disabled { opacity: 0.28; cursor: default; }
-#ch2-nav button.go2 { background: linear-gradient(180deg, #ffc163, var(--orange, #ff8a2b)); border-color: #fff; }
+#ch2-nav button.go2 { background: linear-gradient(180deg, #ffc163, var(--orange, #ff8a2b)); border-color: #fff; color: #06224a; }
 #ch2-nav .ch2-dots { display: flex; gap: 6px; }
 #ch2-nav .ch2-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, 0.3); }
 #ch2-nav .ch2-dots i.on { background: var(--sun); }

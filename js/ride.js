@@ -55,6 +55,7 @@ export function createRide(C) {
     TILT: 1.3, PITCH_DOWN: -0.85, PITCH_UP: 0.5, LEVEL: 0.9, RISE_PITCH: 0.3, RISE_V: 3,   // (RISE_V: m/s up, the tilt let go)
     TOP_NOSE: -0.24,    // at the top it swims head up (rad, nose up)
     TIRED_NOSE: 0.16, TIRED_SINK: 0.22,   // tired, ridden: its head hangs (nose down this much) and it rides lower
+    PIER_DUCK: 1.25,    // metres lower under the pier's deck
     SURF: -0.4,         // its middle at the surface (its head and crest, and its rider, in the air)
     FLOOR: 1.15,        // its middle at least this far over the floor
     BODY_R: 1.0, NOSE_R: 0.7, NOSE: 1.7,   // what it bumps rock with: round its middle, and round its snout
@@ -128,6 +129,14 @@ export function createRide(C) {
     ch3.patchRanch({ stallion: { ...r, energy: e } });
   }
   const eK = () => (energy < TUNE.WORN ? 0 : energy < TUNE.TIRED ? TUNE.TIRED_K : 1);
+  // the pier's deck is 0.7 m over the water: passing under it, a ridden stallion ducks (how much lower, 0 to PIER_DUCK), so
+  // its head never comes up through the planks. Not over the Wet Barn (its roof is right under you), nor in a race.
+  function underPier(x, z) {
+    const p = L.pier, b = L.wetBarn;
+    if (!p || mods.flat || (b && x > b.x0 - 2 && x < b.x1 + 2)) return 0;
+    const d = Math.hypot(Math.max(p.x1 - x, x - p.x0, 0), Math.max(Math.abs(z - p.z) - 1.3, 0)), k = clamp((7 - d) / 4.5, 0, 1);
+    return TUNE.PIER_DUCK * k * k * (3 - 2 * k);
+  }
   const tiredK = () => clamp((TUNE.TIRED - energy) / (TUNE.TIRED - TUNE.WORN), 0, 1);   // 0 fresh .. 1 worn out
 
   // ---------- getting on and off ----------
@@ -282,8 +291,8 @@ export function createRide(C) {
     const tilting = !mods.flat && (Math.abs(inp.lookY || 0) > 0 || Math.abs(inp.lookDY || 0) > 0);
     if (!mods.flat) pitch += (inp.lookY || 0) * TUNE.TILT * dt - (inp.lookDY || 0) * TUNE.LOOK_SENS;
     else pitch = 0;   // ch3 part 8: (racing: at the top, no diving)
-    const under = h.pos.y < TUNE.SURF - 0.4;
-    const tk = tiredK(), surfY = TUNE.SURF - TUNE.TIRED_SINK * tk;   // (tired: it rides lower, its head nearer the water)
+    const duck = underPier(h.pos.x, h.pos.z), under = h.pos.y < TUNE.SURF - duck - 0.4;
+    const tk = tiredK(), surfY = TUNE.SURF - Math.max(duck, TUNE.TIRED_SINK * tk);   // (tired: it rides lower, its head nearer the water)
     if (P.floatUp) pitch += (TUNE.PITCH_UP - pitch) * damp(4, dt);   // (out of air: it carries you up)
     else if (!tilting && inp.lookIdle > 0.9) { const want = under ? TUNE.RISE_PITCH : 0, stp = TUNE.LEVEL * dt; pitch = Math.abs(pitch - want) <= stp ? want : pitch + Math.sign(want - pitch) * stp; }
     pitch = clamp(pitch, TUNE.PITCH_DOWN, TUNE.PITCH_UP);
@@ -318,7 +327,7 @@ export function createRide(C) {
       if (h.pos.y + v2.y * dt <= TUNE.SURF && leapV < 0) { leapV = null; h.pos.y = TUNE.SURF; audio.splash?.(); fx.bubbles?.(h.pos, 18, 0.18, 1.4); fx.spark?.(v1.copy(h.pos).setY(0.1), 10, 0xffffff, 3); say('splash'); }
     } else if (atTop && pitch > -0.12) {
       v2.y = (surfY - h.pos.y) * 3;   // along the top
-      if (gallopT > 0 && pitch > 0.22 && speed > 10) { leapV = TUNE.LEAP_V; say('leap'); audio.splash?.(); }
+      if (gallopT > 0 && pitch > 0.22 && speed > 10 && duck < 0.01) { leapV = TUNE.LEAP_V; say('leap'); audio.splash?.(); }
     } else if (P.floatUp) v2.y = Math.max(v2.y, 2.5);
     else if (!tilting && inp.lookIdle > 0.9 && h.pos.y < surfY - 0.02) v2.y = Math.max(v2.y, Math.min(TUNE.RISE_V, (surfY - h.pos.y) * 3));   // (let go of the tilt: it brings you up)
     // move, then keep it out of rock, off the floor, under the sky, inside the map; too shallow is a shore: it stops
@@ -328,7 +337,9 @@ export function createRide(C) {
     if (mods.flat && tooShallow(h.pos.x, h.pos.z)) alongShore(h, ox, oz, dt);   // ch3 part 8: (racing: a shore turns you along it, never stops you)
     else if (fy + TUNE.FLOOR > TUNE.SURF + 0.05 || inBarn(h.pos, 1.2)) { h.pos.x = ox; h.pos.z = oz; speed *= 0.5; }   // (the barn: it walks in, to its stall, never ridden)
     else if (h.pos.y < fy + TUNE.FLOOR) h.pos.y = fy + TUNE.FLOOR;
-    if (leapV === null && h.pos.y > TUNE.SURF) h.pos.y = TUNE.SURF;
+    const low = underPier(h.pos.x, h.pos.z);
+    if (low > 0.3) leapV = null;
+    if (leapV === null && h.pos.y > TUNE.SURF - low) h.pos.y = TUNE.SURF - low;
     if (SOL?.push && !(mods.flat && overBarn(h.pos))) {   // ch3 part 8: (racing, you ride over the Wet Barn's roof, a metre and more under the course's edge)
       v1.copy(h.pos);
       SOL.push(h.pos, TUNE.BODY_R, v2);
@@ -360,7 +371,8 @@ export function createRide(C) {
     h.speed = clamp(speed / TUNE.GALLOP, 0, 1);
     h.turn = clamp(-steerK * clamp(speed / 4, 0.3, 1), -1, 1);
     // worn out: it can only walk now; off you hop, and a kind word about the Wet Barn
-    if (energy < TUNE.WORN && !wornSaid) {
+    // (never at the arch: the race's result, or Jinx's part, is read first, then this)
+    if (energy < TUNE.WORN && !wornSaid && !card && !C.parts.derby?.busy) {
       wornSaid = true;
       dismount('worn');
       C.card?.('Plumb tuckered', '<span class="ch3-p">Your stallion is all worn out and can only walk now. Lead it home to the Wet Barn: a feed, a brush and fresh bedding will set it right.</span>');

@@ -169,6 +169,11 @@ export function createStallions(C) {
       else if (h.t <= 0) { h.state = 'wander'; pickTarget(h); h.t = 3 + C.rand() * 5; }
     } else if (h.state === 'travel') {   // (rehomed: on its way to another band; a swimmer, at 6.5 m/s, keeps up)
       const left = Math.hypot(h.pos.x - h.tgt.x, h.pos.z - h.tgt.z);
+      // held against a rock on its straight way there (under a metre in 2 s): off to one side for a bit, then on; still held: the other side
+      const w = (h.way ||= { x: h.pos.x, z: h.pos.z, t: 0, go: 0, side: 1 });
+      if (w.go > 0) w.go -= dt;
+      else if (Math.hypot(h.pos.x - w.x, h.pos.z - w.z) > 1) { w.x = h.pos.x; w.z = h.pos.z; w.t = 0; }
+      else if ((w.t += dt) > 2) { w.t = 0; w.go = 2.5; w.side = -w.side; }
       want = h.rehoming && left > 25 ? TUNE.TRAVEL : 4.5;
       if (h.rehoming && d < 12) { look = P.pos; alert = 0.3; }   // (it keeps an eye on whoever follows)
       // there. Rehomed (after a slide-off): it settles to graze a good while at its new patch, so whoever followed the
@@ -188,7 +193,12 @@ export function createStallions(C) {
       if (curious(h, P, dx, dy, dz, d, pv, dt)) { look = P.pos; mood = 'curious'; want *= 0.3; }
     }
     if (h.state === 'graze' && mood !== 'curious') { look = null; }
-    steer(h, dt, want, eat ? 0.32 : 0);
+    if (h.state === 'travel' && h.way?.go > 0) {   // (round the rock: across its way, a little back)
+      const tx = h.tgt.x, tz = h.tgt.z, a = Math.atan2(tx - h.pos.x, tz - h.pos.z) + 1.8 * h.way.side;
+      h.tgt.x = h.pos.x + Math.sin(a) * 8; h.tgt.z = h.pos.z + Math.cos(a) * 8;
+      steer(h, dt, want, 0);
+      h.tgt.x = tx; h.tgt.z = tz;
+    } else steer(h, dt, want, eat ? 0.32 : 0);
     h.eating = eat && h.state === 'graze' && Math.abs(h.pos.y - h.tgt.y) < 0.6; h.spooked = spook; h.alert = alert; h.look = look; h.moodName = mood;
     return d;
   }

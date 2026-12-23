@@ -1,0 +1,141 @@
+{
+ "out": [
+  "PASS no console errors  []"
+ ],
+ "texts": [
+  {
+   "title": "The blue ribbon",
+   "text": "First across the arch! The blue ribbon is pinned on your stallion's bridle.",
+   "step": "derby"
+  },
+  {
+   "title": "Jinx Tanner",
+   "text": "Jinx Tanner rides over, squints at your hat, and goes quiet.\n\"You stopped. Middle of the derby, you stopped for Abe.\"",
+   "step": "derby"
+  },
+  {
+   "title": "Jinx Tanner",
+   "text": "A long pause.\n\"Huh. Good ride, partner.\"",
+   "step": "derby"
+  },
+  {
+   "title": "Jinx Tanner",
+   "text": "Jinx tips back that black hat.\n\"Say... where'd you get that hat?\"",
+   "step": "derby"
+  }
+ ],
+ "toasts": [
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 10.9,
+   "s": "Giddy-up! W: go. A/D or the arrows: steer. Space: gallop. Q: hop off."
+  },
+  {
+   "t": 21.7,
+   "s": "Ma Hattie Marlow Talk to her at the line to start the race."
+  },
+  {
+   "t": 22.3,
+   "s": "The Coral Derby Ma Hattie checks every stallion at the line."
+  },
+  {
+   "t": 107.2,
+   "s": "Bubble wall BUBBLE (E) uses it"
+  },
+  {
+   "t": 107.2,
+   "s": "Bubble wall BUBBLE (E) uses it"
+  },
+  {
+   "t": 107.2,
+   "s": "Clam whistle BUBBLE (E) uses it"
+  },
+  {
+   "t": 107.2,
+   "s": "Fishing line Into your satchel, for the bin at the pier"
+  },
+  {
+   "t": 107.2,
+   "s": "Clam whistle BUBBLE (E) uses it"
+  },
+  {
+   "t": 107.2,
+   "s": "A cheer for you! Home under the arch"
+  },
+  {
+   "t": 170.8,
+   "s": "Everyone's riding home Wait by the arch a moment"
+  },
+  {
+   "t": 170.8,
+   "s": "A cheer for Jinx Tanner! Home under the arch"
+  },
+  {
+   "t": 170.8,
+   "s": "A cheer for Sunny Marlow! Home under the arch"
+  },
+  {
+   "t": 171.2,
+   "s": "A cheer for Rosa Driftwood! Home under the arch"
+  },
+  {
+   "t": 171.9,
+   "s": "The derby board Harder races at the pier, with Ma Hattie"
+  }
+ ],
+ "pops": [
+  {
+   "id": "sunny",
+   "m": 2.8,
+   "from": 10,
+   "on": true,
+   "to": 12,
+   "on2": true,
+   "step": "derby",
+   "derby": "after",
+   "card": true,
+   "t": 170.9
+  },
+  {
+   "id": "sunny",
+   "m": 2.8,
+   "from": 13,
+   "on": true,
+   "to": 15,
+   "on2": true,
+   "step": "derby",
+   "derby": "after",
+   "card": true,
+   "t": 171.2
+  },
+  {
+   "id": "sunny",
+   "m": 2,
+   "from": 17,
+   "on": true,
+   "to": 19,
+   "on2": true,
+   "step": "done",
+   "derby": "done",
+   "card": false,
+   "t": 171.6
+  },
+  {
+   "id": "rosa",
+   "m": 2.7,
+   "from": 9,
+   "on": false,
+   "to": 9,
+   "on2": true,
+   "step": "done",
+   "derby": "done",
+   "card": false,
+   "t": 171.6
+  }
+ ],
+ "notes": [],
+ "warnAt": []
+}
