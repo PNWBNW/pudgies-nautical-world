@@ -43,7 +43,7 @@ Small, optional retro-touches *(proposed; text only)*:
 - Brinewick's last card adds one warm line about the pups: "They're not keeping it from you. They just want someone to play with."
 - The satchel card for each object could say who looked after it: "The pups kept it safe all this time."
 
-### Chapter 3: responsibility (this chapter)
+### Chapter 3: responsibility (built)
 Cowboys are about more than racing. A good rancher looks after the animals first, the land second, and the town third, and only then gets to show off at the derby. The full design is in `CHAPTER3.md`, **The heart of chapter 3**; in short:
 
 - **Ma Hattie's five ranch rules** on a board at the pier, each one a mechanic: critters eat before cowpokes do; gentle hands, quiet voice; take some, leave some; everybody helps, everybody eats; win fair, lose kind.

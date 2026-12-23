@@ -114,6 +114,7 @@ export function createChapter3(scene, world, fish, fx, audio, hud, hooks) {   //
     pose: () => { if (!active) return null; for (const p of order) { const r = p.pose?.(); if (r) return r; } return null; },
     noLock: (P) => { if (!active) return false; for (const p of order) if (p.noLock?.(P)) return true; return false; },   // no fish lock this frame (by a grazing stallion)
     busy: () => active && (!!C.parts.story?.open || !!C.parts.talk?.any),   // somebody is in talking range, or a card is open: the idle camera stays behind you
+    peek: () => (active ? C.parts.snails?.peek?.() || null : null),   // a snail you hold still beside: the camera leans to one side of you
     say, C, parts: C.parts,
     update(dt, P, camera) {
       if (cardT > 0) { cardT -= dt; if (cardT <= 0) el.card.classList.add('hidden'); }

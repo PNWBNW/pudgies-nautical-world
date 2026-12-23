@@ -267,7 +267,7 @@ export function createWatervilleWorld(scene) {
           float w = sin(rp.x * 1.7 + sin(rp.y * 0.35) * 2.2 + rp.y * 0.4);
           float fade = 1.0 - smoothstep(0.3, 1.1, fwidth(rp.x * 1.7) + fwidth(rp.y * 0.4));
           diffuseColor.rgb *= 1.0 + w * 0.05 * fade * smoothstep(-12.0, -2.0, vCausticPos.y);
-          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.4, 0.5, 0.84), uNightK);   // ch3 part 10: (the night race: the sand darker and cooler; 1 by day)
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.36, 0.5, 1.05), uNightK);   // ch3 part 10: (the night race: the sand a moonlit blue; 1 by day)
         }`);
     };
     mat.customProgramCacheKey = () => 'wv-floor';
@@ -604,14 +604,20 @@ export function createWatervilleWorld(scene) {
       if (d < 1.6 || d > 14 || !inside(x, z, 8) || blocked(x, -d + 0.4, z) || keepOut(x, z) || onCourse(x, z, 6)) continue;
       reef.coral(pick(r, KINDS), x, -d + sunk(x, z), z, r, 0.8 + r() * 0.6, up(x, z, 0.6)); n++;
     }
-    // sea stars, urchins and cucumbers
+    // sea stars, urchins and cucumbers (on the sand as it is drawn: between its corners it can lie a few centimetres
+    // over the true depth, enough to swallow a star)
+    const lift = (x, z) => {
+      const gx = (x + SIZE / 2) / (SIZE / SEG), gz = (z + SIZE / 2) / (SIZE / SEG), i = Math.floor(gx), j = Math.floor(gz), u = gx - i, w = gz - j, Y = (a, b) => fp.getY(b * (SEG + 1) + a);
+      const y = u + w <= 1 ? Y(i, j) + u * (Y(i + 1, j) - Y(i, j)) + w * (Y(i, j + 1) - Y(i, j)) : Y(i + 1, j + 1) + (1 - u) * (Y(i, j + 1) - Y(i + 1, j + 1)) + (1 - w) * (Y(i + 1, j) - Y(i + 1, j + 1));
+      return clamp(y + floorDepth(x, z) - sunk(x, z), 0, 0.25);
+    };
     for (let i = 0, n = 0; n < 220 && i < 9000; i++) {
       const { x, z } = sample(r), d = floorDepth(x, z);
       if (d < 1 || !inside(x, z, 6) || blocked(x, -d + 0.3, z) || keepOut(x, z)) continue;
       const s = (0.6 + r() * 0.8) * 0.5, k = r();
-      if (k < 0.5) put('star', x, -d + 0.02, z, r() * 6.283, s, s, s, pick(r, ['#ff7a5c', '#ffb44a', '#e8607a', '#ff9e6e', '#c77adf']), up(x, z));
-      else if (k < 0.8) put('urchin', x, -d, z, 0, 0.42, 0.42, 0.42, pick(r, ['#5a3a6a', '#3e2e58', '#7a3a5a']));
-      else put('cucumber', x, -d, z, r() * 6.283, s * 1.4, s * 1.4, s * 1.4, pick(r, ['#c9885a', '#e0a06a', '#9a6a4a']), up(x, z));
+      if (k < 0.5) put('star', x, -d + 0.02 + lift(x, z), z, r() * 6.283, s, s, s, pick(r, ['#ff7a5c', '#ffb44a', '#e8607a', '#ff9e6e', '#c77adf']), up(x, z));
+      else if (k < 0.8) put('urchin', x, -d + lift(x, z), z, 0, 0.42, 0.42, 0.42, pick(r, ['#5a3a6a', '#3e2e58', '#7a3a5a']));
+      else put('cucumber', x, -d + lift(x, z), z, r() * 6.283, s * 1.4, s * 1.4, s * 1.4, pick(r, ['#c9885a', '#e0a06a', '#9a6a4a']), up(x, z));
       n++;
     }
   }
@@ -742,7 +748,7 @@ export function createWatervilleWorld(scene) {
   let shade01 = 0, edge01 = 0, weed01 = 0;
   // ch3 part 10: the Tidal Crown's night race (js/derby.js setNight): the water a deep blue, the light low and cool
   let night01 = 0; let nightWas = false;
-  const hemiDay = hemi.color.clone();
+  const hemiDay = hemi.color.clone(), sunDay = sun.color.clone(), moonUp = new THREE.Color('#7d9cff'), moon = new THREE.Color('#a9bcff');   // (moonlight: blue, so nothing turns olive or grey)
   const nightCol = new THREE.Color('#123a6e'), nightUp = new THREE.Color('#1d4f8a');
   const DENSITY = [[0, 0.016], [6, 0.018], [15, 0.023], [24, 0.028]];
   const HEMI = [[0, 1.3], [4, 1.3], [12, 1.12], [24, 0.9]];
@@ -800,9 +806,9 @@ export function createWatervilleWorld(scene) {
     scene.fog.color.copy(fogCol);
     scene.background.copy(fogCol);
     scene.fog.density = ramp(depth, DENSITY) * (1 + weed01 * 0.35) * (1 + edge01 * 1.1);
-    const dim = (1 - shade01) * (1 - night01 * 0.6);   // ch3 part 10: (and the night race's dark)
+    const dim = (1 - shade01) * (1 - night01 * 0.48);   // ch3 part 10: (and the night race's dark)
     hemi.intensity = ramp(depth, HEMI) * dim;
-    if (night01 > 0 || nightWas) { nightWas = night01 > 0; hemi.color.copy(hemiDay).lerp(nightUp, night01 * 0.6); }   // ch3 part 10: (a cool night light)
+    if (night01 > 0 || nightWas) { nightWas = night01 > 0; hemi.color.copy(hemiDay).lerp(moonUp, night01 * 0.85); sun.color.copy(sunDay).lerp(moon, night01 * 0.9); }   // ch3 part 10: (a cool night light)
     sun.intensity = ramp(depth, SUN) * dim * dim;
     dome.position.copy(cp);
     domeMat.uniforms.uMid.value.copy(fogCol);

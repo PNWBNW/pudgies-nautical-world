@@ -16,7 +16,7 @@ const CH3 = MAP_ID === 'waterville' ? await import('./chapter3.js') : null;
 const ch3Subtitle = (s) => (s && s.completed && typeof s.completed === 'object' && s.completed.ch3 ? 'Chapter three complete' : 'Chapter three');   // ch3: (as chapter3.js's)
 import { createAirStops } from './airstops.js';
 import { createTopside } from './surface.js';
-import { createInk, INK_ON } from './inkstyle.js';   // ink: the hand-inked style (js/inkstyle.js; localStorage 'ink'='0' turns it off)
+import { createInk, INK_ON } from './inkstyle.js';   // ink: the hand-inked style (js/inkstyle.js; ?ink=0 shows the game without it)
 import { warmShaders } from './warm.js';   // hfix: every shader built ahead (js/warm.js)
 import { createSatchel, setSatchelSave, hasHat, wearsHat } from './satchel.js';   // ch3: the satchel on every map, and the hat
 
@@ -898,6 +898,33 @@ function topCamera(dt, portrait, out, look) {
   const ahead = 2.2 * (1 - Math.abs(G.orbit) / 2.5);
   look.set(P.pos.x + Math.sin(P.yaw) * ahead, (P.leap ? P.pos.y + 0.3 : G.camHold ? G.camHold.lookY : wy + 0.5) + (portrait ? 0.6 : 0), P.pos.z + Math.cos(P.yaw) * ahead);   // ch3: (held: not riding the waves)
 }
+// ch3: held still beside a snail (story.peek: where it is), the camera eases round to whichever side shows it best past
+// your own penguin, and back again after; only under the water, only where there is room, and never while a card is open
+const peekAt = new THREE.Vector3(), vPeek = new THREE.Vector3(), PEEK_TURN = 1.2;
+let peekK = 0, peekSide = 0;
+function peekSpot(turn, k, dist, portrait, out) {
+  const yaw = P.yaw + turn, cp = Math.cos(P.pitch), d = dist * (1 - 0.3 * k);
+  out.set(P.pos.x - Math.sin(yaw) * cp * d, Math.min(P.pos.y - Math.sin(P.pitch) * d + (portrait ? 2.3 : 1.9) - 0.5 * k, -0.3), P.pos.z - Math.cos(yaw) * cp * d);
+  out.y = Math.max(out.y, groundY(out.x, out.z, 0.7) + 0.7);
+  return out;
+}
+function peekCamera(dt, dist, portrait) {
+  const see = G.topK === 0 ? story.peek?.() : null, held = see === 'hold', at = held ? null : see;
+  if (held && !peekK) return;
+  if (at) peekAt.copy(at);
+  if (at && !peekSide) {
+    let best = 0.12;   // (radians between you and the snail, seen from there: any less is no better than behind you)
+    for (const s of [1, -1]) {
+      if (viewClear(P.pos, peekSpot(s * PEEK_TURN, 1, dist, portrait, vPeek), 0.42) < 1 || viewClear(P.pos, peekSpot(s * PEEK_TURN * 0.5, 0.5, dist, portrait, vCam), 0.42) < 1) continue;
+      const a = vHead.subVectors(P.pos, vPeek).angleTo(vCam.subVectors(peekAt, vPeek));
+      if (a > best) { best = a; peekSide = s; }
+    }
+  }
+  if (!held) peekK += ((at && peekSide ? 1 : 0) - peekK) * damp(at ? 1.7 : 3, dt);
+  if (peekK < 0.004) { peekK = 0; if (!at) peekSide = 0; return; }   // (back behind you)
+  if (viewClear(P.pos, peekSpot(peekSide * PEEK_TURN * peekK, peekK, dist, portrait, vPeek), 0.42) < 1) return;
+  v1.lerp(vPeek, Math.min(1, peekK * 4)); v2.lerp(peekAt, 0.55 * peekK);
+}
 function updateCamera(dt) {
   const portrait = camera.aspect < 1;
   const dist = portrait ? 6.2 : 5.0;
@@ -921,6 +948,7 @@ function updateCamera(dt) {
   // at the surface, or in the air on a leap, the camera comes up out of the water
   const top = P.surfaced || P.leap ? 1 : 0;
   G.topK = lerp(G.topK, top, damp(P.leap ? 9 : top ? 4 : 6, dt)); if (Math.abs(G.topK - top) < 0.003 || (!top && P.pos.y < -4)) G.topK = top;   // (well under: no more of the view from the top)
+  if (G.camPick === 0 && t >= 1) peekCamera(dt, dist, portrait); else { peekK = 0; peekSide = 0; }   // ch3
   if (G.topK > 0) { topCamera(dt, portrait, vTop, vLook); v1.lerp(vTop, G.topK); v2.lerp(vLook, G.topK); }
   if (!(G.camHold && G.topK >= 1)) camPos.lerp(v1, damp(t < 1 || P.leap ? 14 : 9, dt));   // ch3: (held: the camera stays put)
   const pivot = G.topK > 0 ? vHead : P.pos;   // (coming up, the camera is kept out of ice and rock from over the diver's head)
@@ -1358,7 +1386,7 @@ const touch = matchMedia('(pointer: coarse)').matches;
 document.getElementById('how').textContent = touch
   ? 'Left thumb swims forward and back. Right thumb steers: side to side, up and down. Tap DASH, or hold it to charge.'
   : 'W swims, A and D turn, drag the mouse (or arrow keys) to look. Space dashes: tap, or hold to charge. Shift or E is the BUBBLE button: rings, talking, feeding and more.';
-try { localStorage.setItem('pnw-try', '1'); localStorage.removeItem('pnw-try'); } catch (_) { document.getElementById('how').textContent = 'This browser is not saving: your dive is only kept until you close or reload the page.'; }
+try { localStorage.setItem('pnw-try', '1'); localStorage.removeItem('pnw-try'); } catch (_) { document.getElementById('nosave').hidden = false; }   // (under the controls help: "This browser is not saving ...")
 
 story = (MAP_ID === 'rime' ? createChapter2 : MAP_ID === 'waterville' ? CH3.createChapter3 : createStory)(scene, world, fish, fx, audio, hud, {   // ch3: (+ waterville)
   addScore(n) { G.score += n; }, save, player: P, shells: () => G.shells,

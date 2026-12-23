@@ -1,0 +1,254 @@
+{
+ "hasNew": true,
+ "part1": {
+  "rocks": 101,
+  "withCollider": 101,
+  "boulders": 101,
+  "surface": {
+   "n": 51379,
+   "min": -0.03,
+   "p05": -0.01,
+   "p50": 0,
+   "p95": 0.03,
+   "max": 0.14,
+   "meanAbs": 0.01
+  },
+  "rocksSinkOver03": 0,
+  "rocksWallOver03": 0,
+  "worstSink": 0.14,
+  "worstWall": 0.03,
+  "offSurface": {
+   "n": 1339,
+   "min": -0.21,
+   "p05": -0.03,
+   "p50": 0,
+   "p95": 0.03,
+   "max": 0.1,
+   "meanAbs": 0.01
+  }
+ },
+ "part2": [
+  {
+   "rock": 0,
+   "at": [
+    32.38,
+    -30.28,
+    -2.47
+   ],
+   "fromClam": 21.24,
+   "depthTop": 27.35,
+   "runs": [
+    {
+     "dir": 0,
+     "deepestBodyIn": 0.01,
+     "centreInside": 0,
+     "endTrue": 1000000000
+    },
+    {
+     "dir": 1,
+     "deepestBodyIn": 0.03,
+     "centreInside": 0,
+     "endTrue": 1000000000
+    },
+    {
+     "dir": 2,
+     "deepestBodyIn": 0.05,
+     "centreInside": 0,
+     "endTrue": 1000000000
+    },
+    {
+     "dir": 3,
+     "deepestBodyIn": 0.03,
+     "centreInside": 0,
+     "endTrue": 1000000000
+    },
+    {
+     "dir": 4,
+     "deepestBodyIn": 0.04,
+     "centreInside": 0,
+     "endTrue": 1000000000
+    },
+    {
+     "dir": 5,
+     "deepestBodyIn": 0.01,
+     "centreInside": 0,
+     "endTrue": 1000000000
+    },
+    {
+     "dir": 6,
+     "deepestBodyIn": 0,
+     "centreInside": 0,
+     "endTrue": 1000000000
+    },
+    {
+     "dir": 7,
+     "deepestBodyIn": 0,
+     "centreInside": 0,
+     "endTrue": 1000000000
+    }
+   ],
+   "worstBodyIn": 0.05,
+   "worstCentreIn": 0
+  },
+  {
+   "rock": 79,
+   "at": [
+    68.86,
+    -12.28,
+    -4.16
+   ],
+   "fromClam": 21.4,
+   "depthTop": 9.13,
+   "runs": [
+    {
+     "dir": 0,
+     "deepestBodyIn": 0,
+     "centreInside": 0,
+     "endTrue": 1000000000
+    },
+    {
+     "dir": 1,
+     "deepestBodyIn": 0.01,
+     "centreInside": 0,
+     "endTrue": 1000000000
+    },
+    {
+     "dir": 2,
+     "deepestBodyIn": 0.03,
+     "centreInside": 0,
+     "endTrue": 1000000000
+    },
+    {
+     "dir": 3,
+     "deepestBodyIn": 0.02,
+     "centreInside": 0,
+     "endTrue": 1000000000
+    },
+    {
+     "dir": 4,
+     "deepestBodyIn": 0.01,
+     "centreInside": 0,
+     "endTrue": 1000000000
+    },
+    {
+     "dir": 5,
+     "deepestBodyIn": 0.01,
+     "centreInside": 0,
+     "endTrue": 1000000000
+    },
+    {
+     "dir": 6,
+     "deepestBodyIn": 0.01,
+     "centreInside": 0,
+     "endTrue": 1000000000
+    },
+    {
+     "dir": 7,
+     "deepestBodyIn": 0.01,
+     "centreInside": 0,
+     "endTrue": 1000000000
+    }
+   ],
+   "worstBodyIn": 0.03,
+   "worstCentreIn": 0
+  }
+ ],
+ "part3": {
+  "frames": 3600,
+  "pupFrames": 25200,
+  "pupCentreInside": 0,
+  "worstPupInside": 0,
+  "pupBodyOver015": 0,
+  "treasureCentreInside": 0,
+  "worstTreasureInside": 0,
+  "pupFramesWithin3mOfRock": 0,
+  "framesTouching": {},
+  "events": [],
+  "ms": 7859,
+  "wins": 0
+ },
+ "placesChecked": 27,
+ "places": [
+  {
+   "name": "pups home",
+   "true": 99,
+   "solid": -5.6
+  }
+ ],
+ "worstPlace": 99,
+ "perRockWorst": [
+  {
+   "k": 11,
+   "x": 81.94,
+   "y": -16.46,
+   "z": 15,
+   "n": 481,
+   "sinkIn": 0.14,
+   "wall": 0.03
+  },
+  {
+   "k": 7,
+   "x": -138.18,
+   "y": -19.24,
+   "z": 120.25,
+   "n": 523,
+   "sinkIn": 0.13,
+   "wall": 0.03
+  },
+  {
+   "k": 79,
+   "x": 68.86,
+   "y": -12.28,
+   "z": -4.16,
+   "n": 525,
+   "sinkIn": 0.13,
+   "wall": 0.03
+  },
+  {
+   "k": 28,
+   "x": 76.14,
+   "y": -10.54,
+   "z": -28.99,
+   "n": 557,
+   "sinkIn": 0.12,
+   "wall": 0.02
+  },
+  {
+   "k": 34,
+   "x": 39.12,
+   "y": -19.5,
+   "z": 90.27,
+   "n": 512,
+   "sinkIn": 0.12,
+   "wall": 0.03
+  },
+  {
+   "k": 47,
+   "x": 191.18,
+   "y": -22.87,
+   "z": 176.09,
+   "n": 608,
+   "sinkIn": 0.12,
+   "wall": 0.03
+  },
+  {
+   "k": 49,
+   "x": -69.77,
+   "y": -19.13,
+   "z": 64.3,
+   "n": 532,
+   "sinkIn": 0.12,
+   "wall": 0.03
+  },
+  {
+   "k": 52,
+   "x": -75.78,
+   "y": -19,
+   "z": 92.46,
+   "n": 505,
+   "sinkIn": 0.12,
+   "wall": 0.03
+  }
+ ],
+ "errors": []
+}

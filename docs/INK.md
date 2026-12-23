@@ -1,7 +1,7 @@
 # Ink style (coloring book): how to replay it onto another copy of the game
 
 Everything lives in one new file, `js/inkstyle.js`. The rest is 21 one-line hooks in 8 files, each marked
-`// ink:` so `grep -n "// ink:" js/*.js` lists them. With the ink off (localStorage `ink` = `0`, or `?ink=0`)
+`// ink:` so `grep -n "// ink:" js/*.js` lists them. With the ink off (`?ink=0`, for that page load only; it isn't saved, and an old saved setting is cleared)
 every hook is a no-op and the game draws exactly as before. Line numbers below are from
 `/home/user/pudgies-nautical-world`; match the anchor text, not the number.
 
@@ -13,7 +13,7 @@ every hook is a no-op and the game draws exactly as before. Line numbers below a
 
 ### js/main.js (4)
 - After `import { createTopside } from './surface.js';` (line 15) add:
-  `import { createInk, INK_ON } from './inkstyle.js';   // ink: the hand-inked style (js/inkstyle.js; localStorage 'ink'='0' turns it off)`
+  `import { createInk, INK_ON } from './inkstyle.js';   // ink: the hand-inked style (js/inkstyle.js; ?ink=0 turns it off for one page load)`
 - Line 61: in `new THREE.WebGLRenderer({ canvas, antialias: true, ... })` change `antialias: true` to
   `antialias: !INK_ON` and end the line with `// ink: its own target does the antialiasing`.
 - After `scene.add(penguin.root);` (line 80) add two lines:

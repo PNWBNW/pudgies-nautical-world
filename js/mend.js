@@ -646,10 +646,12 @@ export function createMend(C) {
     // ---------- the words (js/ch3story.js asks here first; null = their usual lines). Every line is the design's ----------
     pagesFor(id, q) {
       if (!on || !q) return null;
+      const told = (who, q, ...lines) => ({ title: q(who, '').title, html: lines.map((t) => `<span class="ch3-p">${t}</span>`).join('') });   // (a page of narration under their name: no quotation marks)
       switch (id) {
-        case 'hattie': return [q('hattie', 'A big swell has knocked loose the posts of corral #3.'), q('hattie', 'Broken coral pieces lie in the sand near the corral.'), q('hattie', 'Everybody helps, everybody eats.')];
+        // (the design tells the swell, the pieces and the rope in its own voice; what they say in quotes is only the rule, and Hollis's planting)
+        case 'hattie': return [told('hattie', q, 'A big swell has knocked loose the posts of corral #3.', 'Broken coral pieces lie in the sand near the corral.'), q('hattie', 'Everybody helps, everybody eats.')];
         case 'hollis': return [q('hollis', 'A broken piece set back in place will grow again, the way real reef keepers replant coral.')];
-        case 'sunny': return roped() ? null : holdStrand ? [q('sunny', 'One gate needs new rope.')] : [q('sunny', 'One gate needs new rope.'), q('sunny', 'Fetch a strand from the kelp by Saddle Key.')];
+        case 'sunny': return roped() ? null : holdStrand ? [told('sunny', q, 'One gate needs new rope.')] : [told('sunny', q, 'One gate needs new rope.', 'Fetch a strand from the kelp by Saddle Key.')];
         default: return null;
       }
     },

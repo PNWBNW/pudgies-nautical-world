@@ -613,7 +613,7 @@ export function createCowboys(C) {
   const floorUnder = (x, z) => { let fy = fyAt(x, z); for (let a = 0; a < 6; a++) fy = Math.max(fy, fyAt(x + Math.cos(a * 1.047) * 1.1, z + Math.sin(a * 1.047) * 1.1)); return fy; };
   const seatTop = (f, x, z) => Math.max(topSeat(f), floorUnder(x, z) + MOUNT_CLEAR);
   // a rider is talked to only at the surface: their middle within this of the waterline (the exit criterion's 0.6, less a margin)
-  const TALK_BAND = 0.55;
+  const TALK_BAND = 0.48;
   // where a rider whose card is open may rein in: water deep enough for the stallion under them at the surface seat, and
   // nothing solid (an island, a cave's rock, a boulder) within a metre of rider or stallion
   const _q = new THREE.Vector3();

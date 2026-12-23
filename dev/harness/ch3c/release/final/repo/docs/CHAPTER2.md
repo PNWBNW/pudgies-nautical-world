@@ -96,7 +96,7 @@ While the tray is open, the penguin holds still in a gentle hover, so you don't 
 ### 4. The key (card, end of chapter 2)
 > The key is cold, heavy and old, with the Shardbearer's mark on the bow. It doesn't belong to anything under the sea. Somewhere back on shore, a door has been waiting for it.
 
-Where the door is and what's behind it is not decided; that's chapter 3.
+The door is chapter 3's (`CHAPTER3.md`, built 2026-12-23). The ending card now also says: "That's chapter three, and it is unlocked: pick Waterville on the title screen any time." It has a **Main menu** button. Replay chapter two says "(your treasures stay)".
 
 ## The Rime Coast map
 - **Feel:** cold and arctic, not tropical. Blue-white and grey-green water, kelp the colour of rust, ice floes and big icebergs with underwater faces you can swim along, ice caves, a seabed of gravel and pale sand, a deep trench under the crowned berg. Light shafts through the ice.
@@ -116,5 +116,5 @@ Chapter 2 step, which clues were found, which objects you hold, wrong tries at t
 5. The chapter 1 to chapter 2 handover (Brinewick's card, the map unlock), and the journal and relic saves.
 
 ## Still open
-- What the key opens (chapter 3).
+- Nothing: what the key opens is told in chapter 3 (`CHAPTER3.md`).
 - How many cold-water creatures, and which.

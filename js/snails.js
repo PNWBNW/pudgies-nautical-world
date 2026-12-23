@@ -261,11 +261,12 @@ export function createSnails(C) {
     SIZE: 0.21,          // metres: a snail, tail to head
     BIG: 2.7,            // Old Wanderer is this many times bigger; her babies BABY times
     BABY: 0.42,
-    TANK_BIG: 1.45, TANK_BABY: 0.8,   // the kept ones in the tank (and the baby) are drawn bigger, to read from the water
-    TANK_BRIGHT: 0.18,   // ... and a little brighter (their colours lerped this far to white) behind the glass
+    TANK_S: 1.6,         // the tank itself, against its plan below: big enough to see who is in it from the water
+    TANK_BIG: 1.6, TANK_BABY: 0.95,   // the kept ones in the tank (and the baby) are drawn bigger still
+    TANK_BRIGHT: 1.75,   // ... and their colours this much brighter behind the glass (its front is the side away from the sun)
     TIP_R: 3,            // metres: the hold-still tip, the first time you are near one
     PAY: 5,              // pearl shells per snail (and for finding Old Wanderer)
-    SLUG: 0.42, SLUG_OUT: 0.62, SLUG_UP: 0.55,   // a sea slug's length, and where on its post (out from the trunk, up off the sand)
+    SLUG: 0.52, SLUG_UP: 0.55,   // a sea slug's length, and how high on its post (up off the sand)
     FRONT: 0.6,          // metres: your flippers, out in front of your middle (reach is measured from the nearer)
   };
   if (!document.getElementById('ch3-snail-css')) { const st = document.createElement('style'); st.id = 'ch3-snail-css'; st.textContent = CSS; document.head.appendChild(st); }
@@ -400,25 +401,26 @@ export function createSnails(C) {
     const bx = (x, y, z, sx, sy, sz, color) => parts.push({ geo: new THREE.BoxGeometry(sx, sy, sz), pos: [x, y, z], color });
     // the rail it stands on: two posts and a plank shelf
     bx(0, P0 / 2, 0, w + 0.3, P0, d + 0.2, wood);
-    for (const s of [-1, 1]) bx(s * (w / 2 + 0.05), -0.25, 0, 0.12, 0.5, d * 0.6, woodD);
+    for (const s of [-1, 1]) bx(s * (w / 2 + 0.05), -0.4, 0, 0.12, 0.8, d * 0.6, woodD);
     // the frame: four corner posts, a rim round the top, the base
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(sx * (w / 2 - 0.03), P0 + h / 2, sz * (d / 2 - 0.03), 0.06, h, 0.06, woodD);
     for (const sz of [-1, 1]) bx(0, P0 + h, sz * (d / 2 - 0.03), w, 0.05, 0.06, woodD);
     for (const sx of [-1, 1]) bx(sx * (w / 2 - 0.03), P0 + h, 0, 0.06, 0.05, d, woodD);
-    // inside: sand, a flat rock, a sprig of sea lettuce
+    // inside: sand, a flat rock, a plank step, a sprig of sea lettuce
     parts.push({ geo: new THREE.BoxGeometry(w - 0.08, 0.1, d - 0.08), pos: [0, P0 + 0.05, 0], color: '#f2d79a' });
-    parts.push({ geo: new THREE.CylinderGeometry(0.26, 0.3, 0.08, 7), pos: [0.38, P0 + 0.13, 0.08], scale: [1, 1, 0.75], color: '#9aa1ab' });
+    parts.push({ geo: new THREE.CylinderGeometry(0.26, 0.3, 0.08, 7), pos: [0.55, P0 + 0.13, 0.1], scale: [1, 1, 0.75], color: '#9aa1ab' });
+    bx(0.3, P0 + 0.42, -0.29, 0.92, 0.05, 0.3, wood); for (const s of [-1, 1]) bx(0.3 + s * 0.42, P0 + 0.25, -0.3, 0.06, 0.32, 0.22, woodD);   // a plank step at the back
     for (let k = 0; k < 5; k++) parts.push({ geo: new THREE.SphereGeometry(0.11, 6, 4), pos: [-0.5 + (k % 2) * 0.1, P0 + 0.2 + k * 0.07, -0.22 + (k % 3) * 0.05], scale: [1, 1.5, 0.3], rot: [0, k * 0.9, (k - 2) * 0.25], color: k % 2 ? '#7fd06a' : '#9ae07a' });
     const frame = new THREE.Mesh(mergeColored(parts), woodMat);
     frame.userData.inkHero = false;
     tankGroup.add(frame);
     // the glass (see-through: after the ink) and the water in it
-    const glassMat = new THREE.MeshLambertMaterial({ color: 0xbff0ff, transparent: true, opacity: 0.15, depthWrite: false });
+    const glassMat = new THREE.MeshLambertMaterial({ color: 0xbff0ff, transparent: true, opacity: 0.1, depthWrite: false });
     const glass = new THREE.Mesh(new THREE.BoxGeometry(w - 0.04, h - 0.02, d - 0.04), glassMat);
     glass.position.set(0, P0 + h / 2, 0); glass.renderOrder = 7;
     tankGroup.add(glass);
   }
-  // the baby's name tag: a little plank on the front glass, its name painted on (a canvas: drawn once it is picked)
+  // the baby's name tag: a little plank on the front of its shelf, its name painted on (a canvas: drawn once it is picked)
   const tagCanvas = document.createElement('canvas'); tagCanvas.width = 128; tagCanvas.height = 48;
   const tagTex = new THREE.CanvasTexture(tagCanvas); tagTex.colorSpace = THREE.SRGBColorSpace;
   function paintTag(name) {
@@ -431,24 +433,26 @@ export function createSnails(C) {
   }
   paintTag('');
   const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.13), new THREE.MeshBasicMaterial({ map: tagTex }));
-  tag.position.set(0.42, 0.12 + 0.16, TANK.d / 2 + 0.012); tag.visible = false;
+  tag.position.set(-0.02, 0.06, TANK.d / 2 + 0.112);   // (on the shelf's edge, under the baby)
+   tag.visible = false;
   tankGroup.add(tag);
-  tankGroup.position.set(TANK.x, TANK.y, TANK.z);
+  tankGroup.position.set(TANK.x, TANK.y, TANK.z); tankGroup.scale.setScalar(TUNE.TANK_S);
   tankGroup.rotation.y = Math.PI;   // ch3 part 9 fix: its front (+z here) to the water you swim past, south
   tankGroup.updateMatrixWorld(true);
   scene.add(tankGroup);
   // where the kept snails sit in the tank (its own space): on the sand, on the glass, on the rock, on the lettuce
-  const TS = TANK.d / 2 - 0.05, TW = TANK.w / 2 - 0.05, TB = 0.12 + 0.1;
+  const TB = 0.12 + 0.1;
   const TANK_SLOTS = [
-    { p: [-0.15, TB, 0.18], up: [0, 1, 0], dir: [1, 0, 0] },
-    { p: [0.36, TB + 0.08, 0.06], up: [0, 1, 0], dir: [-0.6, 0, 1] },
-    { p: [0.1, TB + 0.36, -TS], up: [0, 0, 1], dir: [1, 0.3, 0] },        // on the back glass, grazing the green
-    { p: [-TW, TB + 0.3, 0.05], up: [1, 0, 0], dir: [0, 0.4, 1] },        // on the end glass
-    { p: [0.6, TB, -0.25], up: [0, 1, 0], dir: [-1, 0, 0.3] },
-    { p: [-0.42, TB + 0.06, 0.28], up: [0, 1, 0], dir: [0.3, 0, -1] },
-    { p: [0.58, TB + 0.42, TS], up: [0, 0, -1], dir: [-1, 0.2, 0] },     // on the front glass (you see its foot)
+    // (side on to the water, on the sand, the rock and a plank step at the back: from out there you know each by its shell)
+    { p: [-0.2, TB, 0.12], up: [0, 1, 0], dir: [1, 0, 0.12] },
+    { p: [0.55, TB + 0.08, 0.1], up: [0, 1, 0], dir: [-1, 0, 0.15] },     // on the rock
+    { p: [0.02, TB + 0.36, -0.28], up: [0, 1, 0], dir: [1, 0, 0.1] },     // on the step ...
+    { p: [-0.6, TB, 0.16], up: [0, 1, 0], dir: [1, 0, -0.1] },
+    { p: [0.58, TB + 0.36, -0.28], up: [0, 1, 0], dir: [-1, 0, 0.1] },
+    { p: [0.17, TB, 0.06], up: [0, 1, 0], dir: [1, 0, 0.1] },
+    { p: [0.3, TB + 0.36, -0.28], up: [0, 1, 0], dir: [1, 0, -0.1] },
   ];
-  const BABY_SLOT = { p: [0.3, TB, 0.3], up: [0, 1, 0], dir: [0, 0, 1] };   // by its name tag, looking out at you
+  const BABY_SLOT = { p: [-0.02, TB, 0.37], up: [0, 1, 0], dir: [0.6, 0, 1] };   // over its name tag, looking out at you
 
   // ---------- the snails: one instanced mesh each for the shells, the bodies and the eyestalks ----------
   // instances: the 8 out in the lagoon, then the 7 in the tank, the baby, Old Wanderer's little ones
@@ -471,14 +475,14 @@ export function createSnails(C) {
     const o = { i, pos: new THREE.Vector3(), q: new THREE.Quaternion(), size: TUNE.SIZE, curl: 0, curlT: 0, wave: 0, waveT: -1, show: false, crawl: 0, ph: i * 1.37, slot: null };
     if (i < N_WILD) { const s = spots[i]; o.pos.set(s.x, s.y, s.z); frameQ(s.up, s.dir, o.q); o.size = s.size; o.look = s.look; }
     else if (i >= I_WB) { const b = wbabies[i - I_WB]; o.pos.set(b.x, b.y, b.z); frameQ(b.up, b.dir, o.q); o.size = TUNE.SIZE * TUNE.BABY; o.look = { shell: b.tint, body: '#fff0e4' }; }
-    else { o.look = LOOK.s1; o.size = TUNE.SIZE * (i === I_BABY ? TUNE.TANK_BABY : TUNE.TANK_BIG); o.slot = i === I_BABY ? BABY_SLOT : TANK_SLOTS[i - I_TANK]; }
+    else { o.look = LOOK.s1; o.size = TUNE.SIZE * TUNE.TANK_S * (i === I_BABY ? TUNE.TANK_BABY : TUNE.TANK_BIG); o.slot = i === I_BABY ? BABY_SLOT : TANK_SLOTS[i - I_TANK]; }
     inst.push(o);
     shellMesh.setColorAt(i, col.set(o.look.shell)); bodyMesh.setColorAt(i, col.set(o.look.body));
     stalkMesh.setColorAt(i * 2, col.set(o.look.body)); stalkMesh.setColorAt(i * 2 + 1, col);
   }
   // the tank's slots in the world (the tank never moves)
   const tankQ = tankGroup.quaternion.clone();
-  const tankM = new THREE.Matrix4().compose(new THREE.Vector3(TANK.x, TANK.y, TANK.z), tankQ, new THREE.Vector3(1, 1, 1));
+  const tankM = new THREE.Matrix4().compose(new THREE.Vector3(TANK.x, TANK.y, TANK.z), tankQ, new THREE.Vector3(TUNE.TANK_S, TUNE.TANK_S, TUNE.TANK_S));
   function slotTo(o, k) {
     const s = o.slot; if (!s) return;
     o.pos.set(...s.p).applyMatrix4(tankM);
@@ -513,6 +517,22 @@ export function createSnails(C) {
   const slugSpots = [];
   {
     const T = world.reef?.T || {};
+    // the first coral face straight in from outside the ring at a height (its own triangles, only as the map is made):
+    // how far out from the post's middle it is, or null
+    const ta = new THREE.Vector3(), tb = new THREE.Vector3(), tc = new THREE.Vector3(), ro = new THREE.Vector3(), rd = new THREE.Vector3(), hit = new THREE.Vector3(), ray = new THREE.Ray(), tm = new THREE.Matrix4();
+    function faceOut(near, c, out, y, side) {
+      ro.set(c.x + out.x * 3 - out.z * side, y, c.z + out.z * 3 + out.x * side); ray.set(ro, rd.copy(out).negate());
+      let best = null;
+      for (const n of near) {
+        const G = n.t.mesh?.geometry || n.t.near, P = G?.attributes.position, I = G?.index, M = n.t.matA || n.t.mats; if (!P || !M) continue;
+        tm.fromArray(M, n.k * 16);
+        for (let i = 0, m = I ? I.count : P.count; i < m; i += 3) {
+          ta.fromBufferAttribute(P, I ? I.getX(i) : i).applyMatrix4(tm); tb.fromBufferAttribute(P, I ? I.getX(i + 1) : i + 1).applyMatrix4(tm); tc.fromBufferAttribute(P, I ? I.getX(i + 2) : i + 2).applyMatrix4(tm);
+          if (ray.intersectTriangle(ta, tb, tc, false, hit)) { const d = 3 - hit.distanceTo(ro); if (best === null || d > best) best = d; }
+        }
+      }
+      return best;
+    }
     for (const cr of L.corrals || []) {
       const found = [];
       for (const nm of ['staghorn', 'pillar', 'tubes']) {
@@ -520,22 +540,31 @@ export function createSnails(C) {
         for (let k = 0; k < t.n; k++) {
           const x = tp[k * 4], y = tp[k * 4 + 1], z = tp[k * 4 + 2], b = tp[k * 4 + 3];
           const d = Math.hypot(x - cr.x, z - cr.z);
-          if (Math.abs(d - cr.r) < 0.7) found.push({ x, y, z, b, a: Math.atan2(z - cr.z, x - cr.x) });
+          if (Math.abs(d - cr.r) < 0.7) found.push({ x, y, z, b, t, k, a: Math.atan2(z - cr.z, x - cr.x) });
         }
       }
       found.sort((p, q) => p.a - q.a);
       const want = 4, step = Math.max(1, Math.floor(found.length / want));
       for (let k = 0; k < want && k * step < found.length; k++) {
-        const c = found[k * step + Math.floor(step / 2)] || found[k * step];
-        const out = new THREE.Vector3(c.x - cr.x, 0, c.z - cr.z).normalize();
-        // (low on the post, on its outer side: where its trunk meets the sand, the side you swim past)
-        slugSpots.push({ x: c.x + out.x * TUNE.SLUG_OUT, y: fy(c.x, c.z) + TUNE.SLUG_UP, z: c.z + out.z * TUNE.SLUG_OUT, out, side: new THREE.Vector3(-out.z, 0, out.x), tint: SLUG_TINTS[slugSpots.length % SLUG_TINTS.length], ph: slugSpots.length * 1.9, cr });
+        // (low on a post, on its outer side, the side you swim past, its whole foot lying on the coral: of this part of the
+        // ring's posts, the one with the flattest face; never one a swell knocks loose on mending day)
+        let c = null, out = null, at = 0, bs = Infinity;
+        for (let j = k * step; j < Math.min(found.length, (k + 1) * step); j++) {
+          const f = found[j], o = new THREE.Vector3(f.x - cr.x, 0, f.z - cr.z).normalize(), y = fy(f.x, f.z) + TUNE.SLUG_UP;
+          if ((cr.gaps || []).some((g) => Math.hypot(g.x - f.x, g.z - f.z) < 1.9)) continue;
+          const near = found.filter((n) => (n.x - f.x) ** 2 + (n.z - f.z) ** 2 < 9), D = [0, 0.13, -0.13].map((dy) => faceOut(near, f, o, y + dy, 0)), S = [0.06, -0.06].map((s) => faceOut(near, f, o, y, s));
+          if ([...D, ...S].includes(null)) continue;
+          const all = [...D, ...S], hi = Math.max(...all), spread = hi - Math.min(...all);
+          if (spread < bs) { bs = spread; c = f; out = o; at = hi; }
+        }
+        if (!c) continue;
+        slugSpots.push({ x: c.x + out.x * at, y: fy(c.x, c.z) + TUNE.SLUG_UP, z: c.z + out.z * at, out, spread: +bs.toFixed(3), side: new THREE.Vector3(-out.z, 0, out.x), tint: SLUG_TINTS[slugSpots.length % SLUG_TINTS.length], ph: slugSpots.length * 1.9, cr });
       }
     }
   }
   const slugMesh = new THREE.InstancedMesh(slugGeometry(), mat, Math.max(1, slugSpots.length));
   slugMesh.userData.inkHero = true; slugMesh.frustumCulled = false; slugMesh.name = 'ch3-slugs'; slugMesh.count = slugSpots.length;
-  slugSpots.forEach((s, k) => slugMesh.setColorAt(k, col.set(s.tint)));
+  slugSpots.forEach((s, k) => slugMesh.setColorAt(k, col.set(s.tint).multiplyScalar(1.35)));
   scene.add(slugMesh);
   const slugQ = new THREE.Quaternion();
   function drawSlugs(time, calm, cam, all) {
@@ -586,7 +615,7 @@ export function createSnails(C) {
   const babyName = () => { for (let k = 0; k < BABY_NAMES.length; k++) if (has('baby-' + k)) return BABY_NAMES[k]; return null; };
   const allFound = () => found() >= SNAILS.length;
   const babyDue = () => allFound() && !babyName();
-  const charmed = () => ch3.paid.snails.length >= SNAILS.length - 1 && ch3.paid.wanderer;
+  const charmed = () => allFound();   // (all eight found this time through: a Replay starts without it)
   const nameOf = (k) => KEPT_NAMES[k] || ('Snail ' + (k + 1));
   const say = (what, o = {}) => { log.push({ t: +time.toFixed(2), what, ...o }); if (log.length > 200) log.shift(); };
   const busy = () => !!(C.parts.ride?.mounted || C.parts.tame?.busy || C.parts.sneak?.riding || C.parts.derby?.racing);
@@ -599,8 +628,7 @@ export function createSnails(C) {
     return TUNE.PAY;
   }
   // what the save says, shown: the wild ones not carried or given, the tank's kept ones in the order given, the baby
-  const WHITE = new THREE.Color('#ffffff');
-  const lit = (c) => col.set(c).lerp(WHITE, TUNE.TANK_BRIGHT);   // a kept one's colour, a touch brighter behind the glass
+  const lit = (c) => col.set(c).multiplyScalar(TUNE.TANK_BRIGHT);   // a kept one's colour, brighter behind the glass
   function fromSave() {
     for (let i = 0; i < N_WILD; i++) { const o = inst[i]; o.show = spots[i].wanderer || !taken(spots[i].id); }
     const g = given();
@@ -775,6 +803,11 @@ export function createSnails(C) {
   let rowIn = false;
 
   // ---------- each frame ----------
+  // where the snail you are holding still beside is, for js/main.js's camera (it leans a little to one side, so your own
+  // penguin isn't in front of it), or null: nobody is talked to then, and with reduced motion the view stays as it is
+  const peekV = new THREE.Vector3();
+  // (a card open: 'hold', the view stays as it is; talking never moves the camera)
+  const peek = () => (!active || C.calm() ? null : C.parts.story?.open ? 'hold' : target && dwell > 0.15 ? centreOf(target, peekV) : null);
   const cam = new THREE.Vector3(), sc = new THREE.Vector3();
   const centreOf = (s, out) => out.set(s.x, s.y, s.z).addScaledVector(s.up, s.size * 0.4);
   // how near you are: from you or your flippers out in front (the rock keeps your middle half a metre off it, and a
@@ -862,7 +895,7 @@ export function createSnails(C) {
       drawSlugs(0, true, cam, true);
     },
     end() { active = false; pip.classList.add('hidden'); charm.visible = false; },
-    update, pagesFor, goalHtml,
+    update, pagesFor, goalHtml, peek,
     // for tests
     state() {
       return { carried: carried().slice(), given: given().slice(), wanderer: ch3.ranch.wandererFound, paid: { snails: ch3.paid.snails.slice(), wanderer: ch3.paid.wanderer }, found: found(),

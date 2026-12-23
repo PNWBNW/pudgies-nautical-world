@@ -276,6 +276,12 @@ export function createHud() {
     [[28, 40, 0.8], [84, 10, 0.9], [94, 98, 0.7], [20, 8, 1], [82, 40, 0.8], [12, 66, 0.7], [40, 94, 0.9]],
   ]];
   let inkTurn = Math.floor(Math.random() * 4), inkSpot = null, inkWas = 0, inkStill = false;
+  // where this hit's blobs sit, for the way the phone is held; laid out again if it is turned while they are up
+  function layInk() {
+    inkSpot = INK_SPOTS[window.innerHeight > window.innerWidth ? 1 : 0][inkTurn % 4];
+    blobEls.forEach((e, i) => { const [x, y] = inkSpot[i]; e.style.left = x + '%'; e.style.top = y + '%'; });
+  }
+  window.addEventListener('resize', () => { if (inkWas) layInk(); });
   let shellTimer = 0;
   let zoneAnim = null;
   let last = {};
@@ -500,8 +506,7 @@ export function createHud() {
         inkEl.dataset.k = (v / 400).toFixed(2);
         if (v > inkWas) {
           inkStill = calm();   // (reduced motion: no pop and no slide, only a fade)
-          inkSpot = INK_SPOTS[window.innerHeight > window.innerWidth ? 1 : 0][inkTurn++ % 4];
-          blobEls.forEach((e, i) => { const [x, y] = inkSpot[i]; e.style.left = x + '%'; e.style.top = y + '%'; });
+          inkTurn++; layInk();
         }
         inkWas = v;
         if (!v) return;
