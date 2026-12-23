@@ -19,8 +19,6 @@ import { OBJECTS, OBJECT_INFO } from './ch2state.js';
 import { treasureInline } from './treasures.js';
 import { compassTraded, keptExtras, keptItem, keyLine } from './satchel.js';   // ch3: the satchel shared by every map (the trade, chapter three's keepsakes)
 
-export const SUNSET = new THREE.Vector3(-1, 0, 0);   // where the sun goes down on the Rime Coast: the west
-
 export const CLUES = [
   { id: 'floe', short: 'The sunken floe', where: 'A carving on a sunken floe', line: 'The crown never sits where the sun goes down.' },
   { id: 'wall', short: 'The frozen lantern', where: 'A lantern frozen in the ice wall', line: 'It drifts over the deepest black.' },
@@ -477,7 +475,7 @@ export function createCh2Story(scene, world, fx, audio, hud, ch2, opts = {}) {
         crownSeen = true;
         if (['intro', 'clues'].includes(s.step)) {
           ch2.setStep('pups');
-          if (mode !== 'met') card('The crowned ice', '<span class="ch2-p">Overhead, the berg\'s keel hangs down in three long points, like a crown turned upside down. This is the place. Somewhere below, something chirps.</span>', 9, 'crown');
+          if (mode !== 'met') card('The crowned ice', '<span class="ch2-p">Overhead, the bottom of the berg hangs down in three long points, like a crown turned upside down. This is the place. Somewhere below, something chirps.</span>', 9, 'crown');
         }
       }
       // the pups: chirps carry about 45 m; the first time you come within 15 m, they say hello

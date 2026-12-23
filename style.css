@@ -1,3 +1,4 @@
+@font-face { font-family: "Fredoka"; font-weight: 300 700; font-display: swap; src: url(vendor/fredoka-latin-wght-normal.woff2) format("woff2"); }
 :root {
   --ink: #06224a;
   --panel: rgba(6, 30, 72, 0.58);
@@ -91,13 +92,14 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 
 #toasts { position: absolute; left: 0; right: 0; top: 40%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .toast { background: rgba(255, 255, 255, 0.95); color: var(--ink); border-radius: 999px; padding: 5px 16px; font-weight: 700; font-size: 18px;
-  animation: toast 1.5s ease-out forwards; display: flex; gap: 8px; align-items: center; box-shadow: 0 4px 0 rgba(6, 34, 74, 0.25); }
+  animation: toast 0.3s ease-out, toast-out 0.4s ease-in var(--t, 1.1s) forwards; display: flex; gap: 8px; align-items: center; box-shadow: 0 4px 0 rgba(6, 34, 74, 0.25); }
 .toast small { font-weight: 600; font-size: 14px; opacity: 0.75; }
 .toast.new { background: var(--sun); }
 .toast.warn { background: #ffe1e1; }
 .toast.air { background: #b8f7ff; }
 .toast.big { font-size: 24px; background: linear-gradient(90deg, #ffd23f, #ff9a2e); }
-@keyframes toast { 0% { transform: translateY(14px) scale(0.7); opacity: 0; } 12% { transform: translateY(0) scale(1.08); opacity: 1; } 20% { transform: scale(1); } 75% { opacity: 1; } 100% { transform: translateY(-26px); opacity: 0; } }
+@keyframes toast { 0% { transform: translateY(14px) scale(0.7); opacity: 0; } 60% { transform: translateY(0) scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes toast-out { to { transform: translateY(-26px); opacity: 0; } }
 
 #hint { position: absolute; left: 50%; bottom: calc(270px + var(--sab)); transform: translateX(-50%); background: var(--panel); border: 2px solid var(--line);
   border-radius: 999px; padding: 8px 18px; font-size: 16px; white-space: nowrap; transition: opacity 0.6s; max-width: calc(100% - 24px); }
@@ -124,6 +126,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
   background: radial-gradient(ellipse at 50% 30%, rgba(6, 34, 74, 0.15), rgba(4, 19, 58, 0.72)); overflow: auto; touch-action: pan-y; }
 .panel { width: min(440px, 100%); background: rgba(6, 30, 72, 0.72); border: 2px solid var(--line); border-radius: 28px; padding: 22px 20px 18px;
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); text-align: center; box-shadow: 0 14px 40px rgba(0, 10, 40, 0.45); }
+.kicker .fan { display: block; margin-top: 1px; font-size: 10.5px; letter-spacing: 0; text-transform: none; font-weight: 500; opacity: 0.85; }
 .kicker { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--aqua); font-weight: 600; }
 h1 { margin: 4px 0 4px; font-size: clamp(40px, 12vw, 58px); line-height: 1; font-weight: 700; text-wrap: balance; text-shadow: 0 4px 0 rgba(6, 34, 74, 0.5); }
 h2 { margin: 0; font-size: 24px; font-weight: 700; }
@@ -271,9 +274,9 @@ html, body { height: 100dvh; }
 #end-stats b { color: var(--sun); }
 .end-btns { display: flex; gap: 10px; align-items: flex-end; }
 .end-btns .go { flex: 1 1 auto; width: auto; }
-#ending-home { flex: none; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 2px solid rgba(255, 255, 255, 0.34); background: rgba(255, 255, 255, 0.08);
+#ending-home, .ck-home { flex: none; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 2px solid rgba(255, 255, 255, 0.34); background: rgba(255, 255, 255, 0.08);
   color: #fff; font: 700 15px/1.1 inherit; font-family: inherit; white-space: nowrap; cursor: pointer; touch-action: manipulation; }
-#ending-home:active { transform: translateY(2px); background: rgba(255, 255, 255, 0.16); }
+#ending-home:active, .ck-home:active { transform: translateY(2px); background: rgba(255, 255, 255, 0.16); }
 @media (prefers-reduced-motion: reduce) { #ending .shard-art canvas { animation: none; } }
 @media (max-height: 520px) and (orientation: landscape) {
   #ending .panel { width: min(740px, 100%); grid-template-columns: auto 1fr; column-gap: 18px; align-items: center; text-align: left; padding: 10px 18px 10px 14px; }
@@ -520,9 +523,9 @@ html, body { height: 100dvh; }
   /* no height to spare: "Main menu" (its icon over its words) and the way back share the last row */
   .jside { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "title title" "tools tools" "home close"; gap: 4px 6px; padding-bottom: 8px; }
   .jtitle { grid-area: title; } #jtools { grid-area: tools; }
-  #jhome { grid-area: home; align-self: end; flex-direction: column; gap: 1px; min-height: 42px; margin: 0; padding: 2px 9px; border-radius: 16px; font-size: 12px; }
+  #jhome { grid-area: home; align-self: end; flex-direction: column; gap: 1px; min-height: 42px; margin: 0; padding: 2px 5px; border-radius: 16px; font-size: 12px; }
   #jhome svg { width: 18px; height: 18px; }
-  .jside .go { grid-area: close; align-self: end; margin: 0; min-height: 42px; padding: 0 8px; font-size: 15px; line-height: 1.1; white-space: normal; }
+  .jside .go { grid-area: close; align-self: end; margin: 0; min-height: 42px; padding: 2px; font-size: 12.5px; line-height: 1.1; border-radius: 16px; white-space: normal; }
   #jmaps { margin-top: 4px; } .jmap { min-height: 35px; }
   #jmaps .jmap { min-height: 30px; padding: 2px 1px; } #jmaps .jmap .mi { display: none; }   /* ch3: three maps and no height to spare: the names and counts only */
   #jreplay { display: none !important; } #jreplay2:not(.hidden) { display: inline-flex; }   /* replay: by "Start the journal over" instead */
@@ -680,3 +683,13 @@ html, body { height: 100dvh; }
   .maps .map-card { padding: 7px 2px 4px 6px; } .maps .map-card .mico { display: none; } .maps .map-card .mname { grid-column: 1 / -1; font-size: 12.5px; }
   .map-card .mlock, .map-card .mdone { top: -10px; left: -9px; }
 }
+/* a phone on its side: "Replay three" (the whole of it ran out of its button), and the sound button clear of the Waterville tab */
+@media (max-height: 520px) and (orientation: landscape) { #jreplay .rch { display: none; } #jtools #sound { top: 4px; right: 6px; width: 34px; height: 34px; } }
+@media (max-height: 340px) and (orientation: landscape) { #jtools #sound { width: 30px; height: 30px; } }
+@media (min-height: 521px) { #jreplay.armed { border-radius: 18px; } }
+/* the derby on a phone held upright: its panel under the air bar */
+@media (max-width: 560px) and (orientation: portrait) { body.ch3-race #ch3-race { top: calc(62px + var(--sat, 0px)); } body.ch3-race #ch3-back { top: calc(106px + var(--sat, 0px)); } }
+body.ch3-race #air { width: auto; }
+body.ch3-race .toast:not(:last-child) { display: none; }   /* (racing: only the newest, so your stallion stays in view) */
+/* riding, with a card open: the card lay over "Hop off", so the pill is its picture alone until the card shuts */
+@media (max-width: 860px) and (orientation: landscape) { body:has(#story:not(.hidden)) #ch3-mount { padding: 0 4px; } body:has(#story:not(.hidden)) #ch3-mount .w { display: none; } }

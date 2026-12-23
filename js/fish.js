@@ -1,7 +1,10 @@
-// Fish and squid: made-up creatures (fifteen on the reef, eight on the Rime Coast), how they look, how they behave, where they live.
+// Fish and squid: made-up creatures (fifteen on the reef, eight on the Rime Coast, eleven in Waterville), how they look, how they behave, where they live.
 import * as THREE from '../vendor/three.module.min.js';
 import { clamp, lerp, damp } from './util.js';
-import { floorDepth, waterColor, WORLD, FLOOR_SHEET, MAP_ID } from './world.js';
+import { floorDepth as floorDepth0, waterColor, WORLD, FLOOR_SHEET, MAP_ID } from './world.js';
+// sea: Waterville's own tricks (the two new kinds, where fish may not swim, the little shoals): fetched on that map only
+const WVF = MAP_ID === 'waterville' ? await import('./wvfish.js').catch((e) => { console.warn('Waterville fish', e); return null; }) : null;
+let floorDepth = floorDepth0;   // sea: (on Waterville, js/wvfish.js's remembered floor once createFish runs)
 
 const TIER = {
   S: { aware: 6.5, sprintT: 1.3, tiredT: 2.4, stareT: 1.6, cruise: 1.7, catchR: 1.0 },
@@ -11,7 +14,6 @@ const TIER = {
 export const TAGS_NEEDED = 3;
 const TAG_RESET = 14;
 const BOLT_SPEED = 12, BOLT_TIME = 1;
-const REGROUP = 4;
 const RESIDENT_ROOM = { lantern: 28, ribbon: 5 };   // room for the fish that live inside the caverns
 const NEAR_ABOVE_BELOW = 40;   // schools are only kept within this many metres of the diver's depth
 
@@ -24,7 +26,7 @@ const REEF_SPECIES = [
   { id: 'pipkin', name: 'Pipkin', tier: 'S', band: [1, 6], size: 0.46, sprint: 7, tired: 4, pts: 10, rarity: 'Common', group: 10, groups: 2, quirk: 'split', main: '#9fd3ff', accent: '#ffd84d', wMin: 8, wMax: 30,
     blurb: 'Tiny and quick. A school splits in two when startled.', habitat: 'Sunlit shallows', tip: 'Dash into the thick of the school before it splits.' },
   { id: 'dabble', name: 'Sunny Dabble', tier: 'S', band: [2, 9], size: 0.52, sprint: 6.5, tired: 4, pts: 10, rarity: 'Common', group: 7, groups: 2, quirk: 'arc', main: '#ffb52e', accent: '#fff3c4', wMin: 40, wMax: 180,
-    blurb: 'Flees in a big curve, right back to where it started.', habitat: 'Coral bommies', tip: 'Wait where the chase began: it curves right back to you.' },
+    blurb: 'Flees in a big curve, right back to where it started.', habitat: 'Big coral heads', tip: 'Wait where the chase began: it curves right back to you.' },
   { id: 'zebra', name: 'Zebra Flit', tier: 'S', band: [5, 12], size: 0.58, sprint: 7.5, tired: 4, pts: 15, rarity: 'Common', group: 6, groups: 2, quirk: 'zigzag', main: '#f6f6f6', accent: '#20242e', wMin: 60, wMax: 240,
     blurb: 'Zigzags when chased. Wait for the turn.', habitat: 'Reef tops', tip: 'Dash just as it turns.' },
   { id: 'flapjack', name: 'Sand Flapjack', tier: 'M', band: [4, 14], size: 0.8, sprint: 9.5, tired: 3, pts: 35, rarity: 'Uncommon', group: 1, groups: 3, quirk: 'bury', main: '#ead8a4', accent: '#b08f58', wMin: 120, wMax: 950,
@@ -39,7 +41,7 @@ const REEF_SPECIES = [
     blurb: 'Hides in kelp. Blow a bubble ring to coax it out.', habitat: 'Kelp forests', tip: 'A bubble ring coaxes it out of the kelp.' },
   { id: 'squib', name: 'Mimic Squib', tier: 'M', band: [14, 34], size: 1.15, sprint: 13, tired: 8.5, pts: 120, rarity: 'Rare', group: 1, groups: 2, quirk: 'squid', main: '#ff8a5c', accent: '#fff0b8', wMin: 300, wMax: 1800,
     bait: true, inks: 2, inkSize: 2.3, hug: [1.4, 4], aware: 8, cruise: 1.1, stareT: 2.2, rest: 20,
-    blurb: 'A squid that paints itself to match whatever is behind it. Squirts ink and jets off backwards. Squid is the best bait there is for rod fishing.',
+    blurb: 'A squid that paints itself to match whatever is behind it. Squirts ink and jets off backwards.',
     habitat: 'Twilight reef, kelp and sand', tip: 'Look for a shimmer with eyes. The headlamp or a bubble ring breaks its disguise. Dash while it glides between jets, or once its two squirts of ink are spent.' },
   { id: 'puff', name: 'Bubblegum Puff', tier: 'M', band: [18, 38], size: 0.9, sprint: 8.5, tired: 2.5, pts: 40, rarity: 'Uncommon', group: 3, groups: 2, quirk: 'puff', main: '#ff8fc4', accent: '#ffd6ea', wMin: 250, wMax: 1400,
     blurb: 'Puffs up to twice its size when it runs out of breath.', habitat: 'Twilight slope', tip: 'Chase it until it puffs up, out of breath.' },
@@ -47,7 +49,7 @@ const REEF_SPECIES = [
     place: 'sand', hug: [1.7, 1.7], aware: 6.5, cruise: 1.6, flap: 0.13, wiggle: 0.03, rest: 40,
     blurb: 'Big and gentle. Glides low over the sand in wide, slow circles.', habitat: 'Sandy slope', tip: 'Three good dashes. It always runs round the same circle: cut across and meet it.' },
   { id: 'ribbon', name: 'Glass Ribbon', tier: 'M', band: [30, 55], size: 1.5, sprint: 9, tired: 4.5, pts: 80, rarity: 'Rare', group: 1, groups: 2, quirk: 'glass', main: '#c9f6ff', accent: '#ffffff', glow: 0.5, wMin: 700, wMax: 3200,
-    blurb: 'Nearly invisible, until a headlamp finds it.', habitat: 'The wall and cave pools', tip: 'Sweep the headlamp across open water to find it.' },
+    blurb: 'Nearly invisible, until a headlamp finds it.', habitat: 'The wall and cave pools', tip: 'Wear the Scuba Suit: sweep its headlamp across open water to find it.' },
   { id: 'grouper', name: 'Moon Grouper', tier: 'L', band: [50, 75], size: 2.0, sprint: 10, tired: 5, pts: 250, rarity: 'Epic', group: 1, groups: 2, quirk: 'home', main: '#f4ecc8', accent: '#bfb486', glow: 0.5, wMin: 9000, wMax: 28000,
     blurb: 'Big, slow to trust. Takes three good dashes.', habitat: 'The dark terrace', tip: 'Three good dashes. It loops back to its rock.' },
   { id: 'dozer', name: 'Vent Dozer', tier: 'M', band: [48, 99], size: 0.95, sprint: 9.5, tired: 3.5, pts: 90, rarity: 'Rare', group: 2, groups: 2, quirk: 'blind', main: '#f6cdbf', accent: '#f0806c', glow: 0.14, wMin: 350, wMax: 2400,
@@ -55,8 +57,8 @@ const REEF_SPECIES = [
     blurb: 'Blind, and dozing in the warm bubbles of a vent. It feels fast water, not you.', habitat: 'Deep air vents', tip: 'Drift in slowly, then dash from close. Swim fast nearby and it is gone.' },
   { id: 'jetter', name: 'Midnight Jetter', tier: 'M', band: [55, 94], size: 1.9, sprint: 14, tired: 9, pts: 300, rarity: 'Epic', group: 1, groups: 1, quirk: 'squid', main: '#5a2bc4', accent: '#6ff7ff', glow: 0.55, wMin: 2500, wMax: 9500,
     bait: true, inks: 3, inkSize: 3.3, hug: [2, 6], aware: 9, cruise: 1.2, stareT: 2.2, catchR: 1.3, rest: 40,
-    blurb: 'A big squid of the deep, black as the water until it flashes. Three squirts of ink. Squid is the best bait there is for rod fishing.',
-    habitat: 'The dark wall and the abyssal plain', tip: 'A sudden flash of light in the dark is your squid. Go round its ink, and dash while it glides between jets or once all three squirts are spent.' },
+    blurb: 'A big squid of the deep, black as the water until it flashes. Three squirts of ink.',
+    habitat: 'The dark wall and the deep, flat sea floor', tip: 'A sudden flash of light in the dark is your squid. Go round its ink, and dash while it glides between jets or once all three squirts are spent.' },
   { id: 'comet', name: 'Trench Comet', tier: 'L', band: [78, 98], size: 2.5, sprint: 11, tired: 5, pts: 400, rarity: 'Legendary', group: 1, groups: 1, quirk: 'comet', main: '#3a3fa0', accent: '#ffb347', glow: 0.85, wMin: 18000, wMax: 62000, rest: 45,
     blurb: 'One at a time, down in the trench. Leaves a trail of sparks.', habitat: 'The trench', tip: 'Three good dashes, and it dives as it runs. Mind your air.' },
 ];
@@ -80,29 +82,29 @@ const RIME_SPECIES = [
     blurb: 'Round as a plum and just as friendly. It holds on to its rock with a sucker on its tummy and simply will not let go.', habitat: 'Boulders and trench ledges', tip: 'One dash knocks it off its rock. It bumbles straight back, slowly: catch it before it sticks on again.' },
   { id: 'icefish', name: 'Frostglass', tier: 'M', band: [10, 40], size: 1.05, sprint: 7.5, tired: 4.5, pts: 85, rarity: 'Rare', group: 2, groups: 1, quirk: 'shy', main: '#dff3ff', accent: '#ffffff', clear: 0.5, glow: 0.18, wMin: 150, wMax: 1100,
     place: 'ice', aware: 12, stareT: 3.4, cruise: 1.1, rest: 12, sec: 'ice',
-    blurb: 'A see-through fish with white blood and a long duck-bill nose, at home in water too cold for anything else. Shy: it keeps its distance and watches you.', habitat: 'Iceberg keels and under the sea ice', tip: 'Chasing only pushes it away. Blow a bubble ring and it drifts in close to look: then dash.' },
+    blurb: 'A see-through fish with white blood and a long duck-bill nose, at home in water too cold for anything else. Shy: it keeps its distance and watches you.', habitat: 'Under icebergs and the sea ice', tip: 'Chasing only pushes it away. Blow a bubble ring and it drifts in close to look: then dash.' },
   { id: 'shiver', name: 'Shiver Squid', tier: 'M', band: [18, 60], size: 1.2, sprint: 13, tired: 8.5, pts: 140, rarity: 'Rare', group: 1, groups: 2, quirk: 'squid', main: '#a9dcf2', accent: '#ff7fb0', wMin: 350, wMax: 2200,
     bait: true, inks: 2, inkSize: 2.4, hug: [1.4, 4], aware: 8, cruise: 1.1, stareT: 2.2, rest: 20, place: 'wall', sec: 'walls',
-    blurb: 'A frosty squid that turns as white as ice or as grey as rock to match whatever is behind it. Squirts ink and jets off backwards. Squid is the best bait there is for rod fishing.',
+    blurb: 'A frosty squid that turns as white as ice or as grey as rock to match whatever is behind it. Squirts ink and jets off backwards.',
     habitat: 'Trench walls and ice', tip: 'Look for eyes on the ice. The headlamp or a bubble ring breaks its disguise; dash while it glides between jets, or once its two squirts of ink are spent.' },
   { id: 'eel', name: 'Peekaboo Eel', tier: 'M', band: [40, 100], size: 1.7, sprint: 6.5, tired: 3, pts: 160, rarity: 'Epic', group: 1, groups: 2, quirk: 'peek', main: '#283a78', accent: '#7dffd6', glow: 0.42, wMin: 900, wMax: 5200,
     place: 'burrow', wiggle: 0.24, aware: 24, rest: 20, catchR: 1.2, sec: 'deep',
-    blurb: 'A long, glowing eel that lives in a hole by the warm vents. It loves to watch you, but only while you are not looking.', habitat: 'Deep vents and the sinkhole floor', tip: 'Look away and it creeps out to peek at you. Turn and dash at once: when your light finds it, it ducks back into its hole.' },
+    blurb: 'A long, glowing eel that lives in a hole by the warm vents. It loves to watch you, but only while you are not looking.', habitat: 'Deep vents and the sinkhole floor', tip: 'Look away and it creeps out to peek at you. Turn and dash at once: when the Scuba Suit\'s light finds it, it ducks back into its hole.' },
   { id: 'wolf', name: 'Grumbletooth', tier: 'L', band: [36, 82], size: 2.5, sprint: 9, tired: 4.5, pts: 380, rarity: 'Legendary', group: 1, groups: 1, quirk: 'grump', main: '#6f8090', accent: '#f4ead0', wMin: 8000, wMax: 26000,
     place: 'den', hug: [1.6, 2.4], aware: 11, cruise: 1, rest: 45, sec: 'deep',
     blurb: 'An old grump with a face full of crooked teeth and a patch of trench floor it thinks it owns. It does not run from you: it charges.', habitat: 'The deep trench floor', tip: 'Let it lunge, slip aside, then dash it as it turns back home. Three good dashes.' },
 ];
-// ch3: Waterville's nine: warm-water creatures of the lagoon (eight to catch, and the Old Shellback, a sea turtle you
-// tag and let swim on: tagOnly). sec: the journal's section (hud.js). place 'skim': just under the surface.
+// ch3: Waterville's eleven: warm-water creatures of the lagoon (ten to catch, and the Old Shellback, a sea turtle you
+// tag and let swim on: tagOnly). sea: the last two came later; new ones go at the end, so the others' places stay. sec: the journal's section (hud.js). place 'skim': just under the surface.
 const WV_SPECIES = [
-  { id: 'sergeant', name: 'Sergeant Stripe', tier: 'S', band: [0.5, 5], size: 0.48, sprint: 7, tired: 4, pts: 10, rarity: 'Common', group: 9, groups: 2, quirk: 'split', main: '#ffe16a', accent: '#2a3350', wMin: 10, wMax: 40,
+  { id: 'sergeant', name: 'Sergeant Stripe', tier: 'S', band: [0.5, 5], size: 0.48, sprint: 7, tired: 4, pts: 10, rarity: 'Common', group: 11, groups: 3, quirk: 'split', main: '#ffe16a', accent: '#2a3350', wMin: 10, wMax: 40,
     sec: 'shallows', blurb: 'A little yellow fish in black stripes, always in a crowd. Startle the crowd and it splits in two.', habitat: 'Sunny shallows', tip: 'Dash into the thick of the crowd before it splits.' },
-  { id: 'boxfish', name: 'Box Bumble', tier: 'S', band: [1, 6], size: 0.5, sprint: 6, tired: 3.5, pts: 15, rarity: 'Common', group: 3, groups: 2, quirk: 'jink', main: '#ffd23f', accent: '#3a6ad0', wMin: 40, wMax: 260,
+  { id: 'boxfish', name: 'Box Bumble', tier: 'S', band: [1, 6], size: 0.5, sprint: 6, tired: 3.5, pts: 15, rarity: 'Common', group: 3, groups: 3, quirk: 'jink', main: '#ffd23f', accent: '#3a6ad0', wMin: 40, wMax: 260,
     sec: 'shallows', blurb: 'Shaped like a little yellow box with blue spots, and it paddles like one too. Chased, it jinks this way and that.', habitat: 'Sunny shallows and coral heads', tip: 'Keep after it until it tires of jinking, then dash.' },
-  { id: 'needle', name: 'Glint Needle', tier: 'M', band: [0.3, 3], size: 0.9, sprint: 12, tired: 5, pts: 45, rarity: 'Uncommon', group: 3, groups: 1, quirk: 'zip', main: '#d8f4ff', accent: '#2fb0c8', wMin: 60, wMax: 420,
+  { id: 'needle', name: 'Glint Needle', tier: 'M', band: [0.3, 3], size: 0.9, sprint: 12, tired: 5, pts: 45, rarity: 'Uncommon', group: 4, groups: 1, quirk: 'zip', main: '#d8f4ff', accent: '#2fb0c8', wMin: 60, wMax: 420,
     place: 'skim', aware: 8.5, cruise: 4.5, wiggle: 0.05, rest: 10, sec: 'shallows',
     blurb: 'Long and thin as a reed, it skims along right under the surface and glints in the sun.', habitat: 'Just under the surface', tip: 'Swim near the top and watch for the glint. It races in straight lines: meet it where it hovers to turn.' },
-  { id: 'parrot', name: 'Crunch Parrot', tier: 'M', band: [2, 7], size: 0.85, sprint: 8, tired: 4, pts: 35, rarity: 'Uncommon', group: 2, groups: 2, quirk: 'arc', main: '#4fd6a8', accent: '#ff8ac8', wMin: 300, wMax: 1800,
+  { id: 'parrot', name: 'Crunch Parrot', tier: 'M', band: [2, 7], size: 0.85, sprint: 8, tired: 4, pts: 35, rarity: 'Uncommon', group: 3, groups: 2, quirk: 'arc', main: '#4fd6a8', accent: '#ff8ac8', wMin: 300, wMax: 1800,
     sec: 'ranch', blurb: 'A green-and-pink fish with a beak like a parrot, nibbling coral with a crunch you can hear. It runs in a big curve and comes right back.', habitat: 'Ranch reef and the coral corrals', tip: 'Wait where the chase began: it curves right back to you.' },
   { id: 'prickle', name: 'Prickle Puff', tier: 'M', band: [2, 8], size: 0.8, sprint: 8, tired: 2.5, pts: 40, rarity: 'Uncommon', group: 1, groups: 2, quirk: 'puff', main: '#e8c27a', accent: '#7a5a3a', wMin: 200, wMax: 1200,
     sec: 'ranch', blurb: 'A sandy porcupine fish with big kind eyes. Out of breath, it blows up round and prickly.', habitat: 'Ranch reef', tip: 'Chase it until it puffs up, out of breath.' },
@@ -117,8 +119,17 @@ const WV_SPECIES = [
     blurb: 'A pale yellow shark, gentle as a summer afternoon. It cruises low over the sand in long slow loops.', habitat: 'Out by the blue edge', tip: 'Three good dashes. It runs round the same loop every time: cut across and meet it.' },
   { id: 'wvsquid', name: 'Sunset Squid', tier: 'M', band: [3, 20], size: 1.1, sprint: 13, tired: 8.5, pts: 110, rarity: 'Rare', group: 1, groups: 2, quirk: 'squid', main: '#ff9a5c', accent: '#ffe08a', wMin: 300, wMax: 1600,
     bait: true, inks: 2, inkSize: 2.2, hug: [1, 3], aware: 8, cruise: 1.1, stareT: 2.2, rest: 20, sec: 'blue',
-    blurb: 'A squid the colours of a sunset that can paint itself to match the sand. Squirts ink and jets off backwards. Squid is the best bait there is for rod fishing.',
+    blurb: 'A squid the colours of a sunset that can paint itself to match the sand. Squirts ink and jets off backwards.',
     habitat: 'Sand and coral near the blue', tip: 'Look for a shimmer with eyes. A bubble ring breaks its disguise. Dash while it glides between jets, or once both squirts of ink are spent.' },
+  // sea: two more. late: added after saves were first written with the others (see saveFish)
+  { id: 'skipper', name: 'Kite Skipper', tier: 'M', band: [0.3, 1.8], size: 0.66, sprint: 7.5, tired: 3, pts: 60, rarity: 'Rare', group: 6, groups: 1, quirk: 'flier', main: '#4a63d8', accent: '#ffb347', wMin: 110, wMax: 640,
+    place: 'skim', aware: 7.5, cruise: 1.9, sprintT: 1.4, tiredT: 2.2, wiggle: 0.09, catchR: 1.15, rest: 8, glow: 0.2, late: true, sec: 'shallows',
+    blurb: 'A little blue fish with sunset fins as wide as kites. Startled, or just for the fun of it, the whole gang bursts out of the water and sails away over the waves.', habitat: 'Just under the surface, over open sand',
+    tip: 'Do not chase it through the air. Follow along underneath, and dash as it splashes down: it needs a moment to catch its breath. Or leap out and meet it in the sky!' },
+  { id: 'flutter', name: 'Sweetheart Flutter', tier: 'S', band: [1.2, 8], size: 0.56, sprint: 6.5, tired: 3.2, pts: 25, rarity: 'Uncommon', group: 2, groups: 4, quirk: 'pair', main: '#b9a2ff', accent: '#ff5f86', wMin: 45, wMax: 210,
+    aware: 4.6, cruise: 1.1, wiggle: 0.07, glow: 0.14, late: true, sec: 'ranch',
+    blurb: 'A lilac fish with a pink heart on its side. Two by two they go about the coral heads, and they never stay apart for long.', habitat: 'Coral heads, always in pairs',
+    tip: 'Startled, the pair part and swim round to meet again on the far side. Be there when they touch noses, and one dash finds them both. Catch only one, and its sweetheart comes looking for it.' },
 ];
 REEF_SPECIES.forEach((s) => { s.map = 'reef'; });
 RIME_SPECIES.forEach((s) => { s.map = 'rime'; });
@@ -128,6 +139,14 @@ export const ALL_SPECIES = [...REEF_SPECIES, ...RIME_SPECIES, ...WV_SPECIES];   
 ALL_SPECIES.forEach((s, i) => { Object.assign(s, { ...TIER[s.tier], ...s }, { index: i }); });
 export const SPECIES = ALL_SPECIES.filter((s) => s.map === MAP_ID);
 export const MAP_NAME = { reef: 'the Reef', rime: 'the Rime Coast', waterville: 'Waterville' };   // ch3: (+ waterville)
+// sea: what a save keeps of one of the journal's lists (counts, records ...): off Waterville, a creature that came `late`
+// is written only once it has been met, so the other maps' saves stay as they always were.
+export function saveFish(o) {
+  if (MAP_ID === 'waterville' || !ALL_SPECIES.some((s) => s.late && s.id in o && !o[s.id])) return o;
+  const out = { ...o };
+  for (const s of ALL_SPECIES) if (s.late && !out[s.id]) delete out[s.id];
+  return out;
+}
 // 12400 -> "12,400 g"
 export const fmtGrams = (g) => Math.round(g).toLocaleString('en-US') + ' g';
 
@@ -138,10 +157,13 @@ const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const C = (c) => new THREE.Color(c);
 const tint = (c, to, k) => C(c).lerp(C(to), k);
 const sstep = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const S = (w = 10, h = 7) => new THREE.SphereGeometry(0.5, w, h);
+let rough = false;   // sea: (while true, everything below comes out with about half the sides each way: the far-off models)
+const half = (n, least) => (rough ? Math.max(least, Math.round(n * 0.5)) : n);
+const S = (w = 10, h = 7) => new THREE.SphereGeometry(0.5, half(w, 5), half(h, 3));
 
 // A smooth closed skin through n rings of m points. ring(t) gives { c: centre, a, b: half-axes, low?: gain below the centre }.
 function skin(n, m, ring, color, { t0 = 0, t1 = 1, open = false, ease = 'both' } = {}) {
+  n = half(n, 4); m = half(m, 5);   // sea:
   const pos = [], col = [], idx = [];
   // rings crowd toward the ends they round off: both, only the far one ('tip'), or neither
   const T = (i) => { const u = i / n; return t0 + (t1 - t0) * (ease === 'both' ? 0.5 - 0.5 * Math.cos(Math.PI * u) : ease === 'tip' ? Math.sin(Math.PI * 0.5 * u) : u); };
@@ -266,17 +288,17 @@ function stud(p, B, t, ang, geo, color, scale, lift = 1) {
   }
 }
 // Eyes on the skin: white, a dark pupil looking a little forward, and a glint.
-function eyes(p, B, t, ang, r, { white = '#ffffff', pupil = '#141820', look = 0.5, fine = false, lid = null } = {}) {
+function eyes(p, B, t, ang, r, { white = '#ffffff', pupil = '#141820', look = 0.5, fine = false, lid = null, lite = false } = {}) {   // (sea: + lite: half the triangles)
   for (const s of [-1, 1]) {
     const th = B.side(t, ang, s), n = B.normal(t, th);
     const c = B.at(t, th).addScaledVector(n, -r * 0.35);
     const d = n.clone().add(new THREE.Vector3(0, 0.04, look)).normalize();
     const qd = new THREE.Quaternion().setFromUnitVectors(Z_AXIS, d);
-    p.push({ geo: fine ? S(18, 12) : S(12, 8), color: white, pos: c.toArray(), scale: r * 2 });
+    p.push({ geo: fine ? S(18, 12) : lite ? S(9, 6) : S(12, 8), color: white, pos: c.toArray(), scale: r * 2 });
     // the pupil is a lens that sits proud of the eyeball, so its edge is its own clean circle
-    p.push({ geo: fine ? S(18, 7) : S(12, 5), color: pupil, pos: c.clone().addScaledVector(d, r * 0.9).toArray(), quat: qd, scale: [r * 1.12, r * 1.12, r * 0.44] });
+    p.push({ geo: fine ? S(18, 7) : lite ? S(10, 4) : S(12, 5), color: pupil, pos: c.clone().addScaledVector(d, r * 0.9).toArray(), quat: qd, scale: [r * 1.12, r * 1.12, r * 0.44] });
     const g = d.clone().add(new THREE.Vector3(0, 0.42, 0.1)).normalize();
-    p.push({ geo: S(6, 4), color: '#ffffff', pos: c.clone().addScaledVector(g, r * 1.07).toArray(), scale: r * 0.34 });
+    p.push({ geo: lite ? S(5, 3) : S(6, 4), color: '#ffffff', pos: c.clone().addScaledVector(g, r * 1.07).toArray(), scale: r * 0.34 });
     if (lid) p.push({ geo: new THREE.SphereGeometry(0.5, 22, 6, 0, Math.PI * 2, 0, Math.PI * 0.36), color: lid, pos: c.toArray(), quat: new THREE.Quaternion().setFromUnitVectors(Y_AXIS, new THREE.Vector3(n.x * 0.45, 1, -0.25).normalize()), scale: r * 2.5 });
   }
 }
@@ -557,7 +579,7 @@ const SHAPES = {
     eyes(p, B, 0.83, 0.5, 0.055, { fine: true, lid: '#4a5866', look: 0.6 });
     for (const s of [-1, 1]) p.push({ geo: S(8, 5), color: '#3b4856', pos: [s * 0.07, 0.12, 0.34], rot: [0.2, 0, s * -0.45], scale: [0.085, 0.024, 0.05] });
   },
-  // ---- ch3: Waterville's nine ----
+  // ---- ch3: Waterville's ----
   sergeant(p, sp) {
     const B = body({ z0: -0.33, z1: 0.45, w: 0.12, h: 0.26, peak: 0.58, full: 0.58, n: 14, m: 14, color: tone(sp.main, '#fff8d6', '#ffcf3a') });
     p.push({ geo: B.geo });
@@ -645,6 +667,46 @@ const SHAPES = {
     eyes(p, B, 0.82, 0.25, 0.036, { fine: true });
   },
   wvsquid(p, sp) { squidShape(p, sp, { fins: 0.3, tent: 0.5, dots: false }); },
+  // sea: a slim blue fish with two great fins like kites, sunset-striped; the fins are hinged (keep: 1, see the shader)
+  skipper(p, sp) {
+    const B = body({ z0: -0.36, z1: 0.46, w: 0.075, h: 0.088, peak: 0.62, full: 0.62, n: 12, m: 10, color: (t, ny) => (ny < -0.12 ? C('#fff6e2') : ny < 0.22 ? tint(sp.main, '#9fd8ff', 0.7) : tint(sp.main, '#26308c', sstep(0.25, 1, ny) * 0.75)) });
+    p.push({ geo: B.geo });
+    const bands = ['#ffd45e', '#ffd45e', '#ff9a4c', '#ff6f6f', '#ff6f6f', '#d85aa8', '#7a5ae0'].map(C);
+    for (const s of [-1, 1]) {
+      const wing = skin(12, 6, (t) => {
+        const u = t, L = 0.105 + 0.05 * Math.sin(Math.PI * u) - 0.1 * u * u, T = -0.13 - 0.12 * Math.sin(Math.PI * Math.min(1, u * 0.8)) + 0.12 * u ** 3, k = Math.sqrt(Math.max(0, 1 - u ** 7));
+        return { c: [s * (0.045 + 0.62 * u), 0.02 + 0.15 * u ** 1.4, 0.15 + (L + T) / 2], a: [0, 0, ((L - T) / 2) * k], b: [0, 0.011 * (1.15 - u), 0] };
+      }, (t) => { const k = clamp(t, 0, 0.999) * 6, i = k | 0; return bands[i].clone().lerp(bands[i + 1], sstep(0.35, 0.65, k - i)); }, { ease: 'none' });
+      p.push({ geo: wing, keep: 1 });
+      p.push({ geo: fin({ y0: 0, y1: 0.15, n: 4, m: 6, thick: 0.008, color: '#ff9a4c', edge: '#ffd45e', lead: (u) => 0.05 - u * 0.03, trail: (u) => -0.05 - u * 0.06 }), pos: [s * 0.035, -0.03, -0.12], rot: [0, 0, -s * 1.25] });
+    }
+    // the tail: its lower lobe is the long one (it sculls with it to take off)
+    p.push({ geo: fin({ y0: 0, y1: 0.13, n: 5, m: 6, thick: 0.013, color: sp.main, edge: '#ffb347', lead: (u) => -0.28 - u * 0.17, trail: (u) => -0.38 - u * 0.13 }) });
+    p.push({ geo: fin({ y0: 0, y1: -0.2, n: 6, m: 6, thick: 0.013, color: sp.main, edge: '#ffb347', lead: (u) => -0.28 - u * 0.24, trail: (u) => -0.38 - u * 0.2 }) });
+    p.push({ geo: fin({ y0: 0.05, y1: 0.16, n: 4, m: 6, thick: 0.009, color: '#ff9a4c', edge: '#ffd45e', lead: (u) => -0.06 - u * 0.09, trail: (u) => -0.22 - u * 0.03 }) });
+    eyes(p, B, 0.84, 0.3, 0.05, { lite: true });
+  },
+  // sea: a tall lilac disc with a little pout, a plum mask, gold-edged fins, a streamer, and a heart on each side
+  flutter(p, sp) {
+    const plum = '#5b3a86', cream = '#fff4dc', gold = '#ffd45e';
+    const B = body({ z0: -0.3, z1: 0.37, w: 0.092, h: 0.32, peak: 0.52, full: 0.52, n: 12, m: 12, color: (t, ny) => (t > 0.76 ? C(cream) : ny < -0.45 ? tint(sp.main, cream, sstep(-0.45, -0.9, ny) * 0.8) : tint(sp.main, '#8a6ae0', sstep(0.1, 1, ny) * 0.55)) });
+    p.push({ geo: B.geo });
+    p.push({ geo: body({ z0: 0.24, z1: 0.5, w: 0.045, h: 0.062, peak: 0.45, full: 0.5, nose: 0.55, n: 6, m: 8, color: () => C(cream) }).geo, pos: [0, -0.02, 0] });
+    p.push({ geo: S(8, 5), color: '#ff8fa8', pos: [0, -0.024, 0.492], scale: [0.045, 0.036, 0.03] });   // a little pout
+    p.push({ geo: band(B, 0.7, 0.8, plum, 3) });
+    p.push({ geo: band(B, 0.1, 0.18, gold, 2) });
+    p.push({ geo: fin({ y0: 0.2, y1: 0.46, n: 6, m: 6, color: '#8a6ae0', edge: gold, lead: (u) => 0.12 - u * 0.24, trail: (u) => -0.26 - u * 0.06 }) });
+    p.push({ geo: fin({ y0: -0.2, y1: -0.45, n: 6, m: 6, color: '#8a6ae0', edge: gold, lead: (u) => 0.06 - u * 0.2, trail: (u) => -0.26 - u * 0.05 }) });
+    p.push({ geo: fin({ y0: 0.36, y1: 0.62, n: 6, m: 6, thick: 0.02, color: cream, lead: (u) => -0.07 - u * 0.29, trail: (u) => -0.19 - u * 0.24 }) });   // the streamer
+    p.push({ geo: tail(gold, cream, -0.25, 0.14, 0.17, { fork: 0.08, sweep: 0.15, n: 7, m: 6 }) });
+    pectorals(p, B, 0.56, -0.3, 0.17, '#8a6ae0', '#d9c8ff', { n: 4, m: 6, roll: 0.35, down: 0.15, chord: 0.75 });
+    const heart = () => {
+      const h = new THREE.Shape(); h.moveTo(0, -0.5); h.bezierCurveTo(-0.75, 0.05, -0.5, 0.55, 0, 0.22); h.bezierCurveTo(0.5, 0.55, 0.75, 0.05, 0, -0.5);
+      return new THREE.ShapeGeometry(h, 7);
+    };
+    stud(p, B, 0.4, 0.12, heart, sp.accent, [0.25, 0.25, 1], 1.07);
+    eyes(p, B, 0.75, 0.24, 0.068, { lite: true });
+  },
   shiver(p, sp) { squidShape(p, sp, { fins: 0.36, tent: 0.52, dots: false, frost: true }); },
   squib(p, sp) { squidShape(p, sp, { fins: 0.2, tent: 0.46, dots: false }); },
   jetter(p, sp) { squidShape(p, sp, { fins: 0.3, tent: 0.6, dots: true }); },
@@ -805,6 +867,26 @@ export function createFish(scene, world, fx) {
           .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (uGlow + 0.08 + vRim * 0.3);');
       };
       mat.customProgramCacheKey = () => 'fish' + (glass ? 'g' : '');
+      if (sp.quirk === 'flier') {
+        // sea: a Kite Skipper's great fins (aKeep) are hinged at the shoulder: aFx.y is how far they are spread (0 folded back
+        // along the body .. 1 out like kites, as its portrait has them); in the air they flutter a little
+        const plain = mat.onBeforeCompile;
+        mat.onBeforeCompile = (shader) => {
+          plain(shader);
+          shader.vertexShader = shader.vertexShader.replace('attribute vec2 aFx;', 'attribute vec2 aFx;\nattribute float aKeep;')
+            .replace('vAlpha = aFx.y;', `vAlpha = 1.0;
+            if (aKeep > 0.5) {
+              float sd = sign(position.x), shut = 1.0 - aFx.y, an = shut * 1.32, qx = abs(position.x) - 0.045, qz = (position.z - 0.15) * mix(1.0, 0.5, shut);
+              transformed.x = sd * (0.045 + shut * 0.03 + qx * cos(an) + qz * sin(an));
+              transformed.z = 0.15 - qx * sin(an) + qz * cos(an);
+              transformed.y = mix(position.y, 0.02, shut) + sin(aFx.x * 1.7) * qx * qx * 0.18 * aFx.y;
+            }`)
+            .replace('#include <common>', '#include <common>\nvarying float vWing;').replace('vAlpha = 1.0;', 'vAlpha = 1.0; vWing = aKeep * (0.3 + 0.7 * aFx.y);');
+          shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWing;')
+            .replace('(uGlow + 0.08', '(uGlow + 0.08 + vWing * 0.3');
+        };
+        mat.customProgramCacheKey = () => 'fishw';   // (their fins glow with the sun behind them)
+      }
     }
     const mesh = new THREE.InstancedMesh(geo, mat, cap);
     mesh.userData.inkHero = true;   // ink: bold outline
@@ -815,11 +897,18 @@ export function createFish(scene, world, fx) {
     const live = sp.map === MAP_ID;
     if (live) scene.add(mesh);
     meshes.push({ mesh, fxAttr, camAttr, sqAttr, cap, triangles: geo.index.count / 3, live });
+    if (WVF && live && WVF.FAR.kinds.includes(sp.id)) {   // sea: the big schools, a good way off, are drawn with a simpler model (the same skin on a quarter of the triangles)
+      rough = true; const fp = []; SHAPES[sp.id](fp, sp); const fg = merge(fp); rough = false;
+      const fa = new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2); fa.setUsage(THREE.DynamicDrawUsage); fg.setAttribute('aFx', fa);
+      const fm = new THREE.InstancedMesh(fg, mat, cap);
+      fm.userData.inkHero = true; fm.count = 0; fm.frustumCulled = false; fm.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(fm);
+      meshes[meshes.length - 1].far = { mesh: fm, fxAttr: fa, n: 0, cap, triangles: fg.index.count / 3 };
+    }
   }
 
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
   const eul = new THREE.Euler(0, 0, 0, 'YXZ');
-  const solids = world.solids || null;
+  const solids = (WVF ? world.solids?.withRocks : null) || world.solids || null;   // sea: (on Waterville the big boulders are solid to fish too)
   const camFwd = new THREE.Vector3();
   let camCos = 0;
   const q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m4 = new THREE.Matrix4(), scl = new THREE.Vector3();
@@ -827,7 +916,9 @@ export function createFish(scene, world, fx) {
   const emit = (type, f) => { if (api.onEvent) api.onEvent(type, f); };
   const vE = new THREE.Vector3(), tA = new THREE.Vector3(), tB = new THREE.Vector3();
 
-  function countOf(sp) { let n = 0; for (const f of fish) if (f.sp === sp) n++; return n; }
+  // sea: Waterville's own (null on the other maps, and nothing below is any different there)
+  const W = WVF ? WVF.createWvFish({ scene, world, fx, groups, rng: () => rng(), emit, settle: (f) => settle(f) }) : null;
+  if (W) floorDepth = W.floor;
 
   function makeGroup(sp, x, depth, z, n) {
     const g = { sp, anchor: new THREE.Vector3(x, -depth, z), home: new THREE.Vector3(x, -depth, z), dir: rng() * 6.28, members: [], scattered: false, turn: (rng() - 0.5) * 0.6 };
@@ -852,6 +943,7 @@ export function createFish(scene, world, fx) {
     }
     if (sp.hug) g.hug = lerp(sp.hug[0], sp.hug[1], rng());
     if (sp.quirk === 'zip') { g.legT = ZIP_LEG * (0.5 + rng() * 0.5); g.pauseT = 0; }
+    if (W && sp.quirk === 'pair') g.roam = 3;   // sea: (a pair keeps by its coral head)
     if (sp.quirk === 'glide') g.spot = g.anchor.clone();   // a ray keeps to its own patch of sand
     groups.push(g);
     return g;
@@ -1102,6 +1194,9 @@ export function createFish(scene, world, fx) {
     if (free + sp.group > cap) return null;
     if (sp.map === 'rime') return rimeSpawn(sp, px, pz, heading, minD, maxD, arc, nearDepth);
     if (sp.place === 'vent') return spawnAtVent(sp, px, -(nearDepth ?? 60), pz);
+    const later = W && minD === 30;
+    if (later) { minD = W.ROOM.next[0]; maxD = W.ROOM.next[1]; }   // sea: (a clear, shallow lagoon: schools keep nearer)
+    const byCoral = W && sp.quirk === 'pair' ? W.coral(sp, px, pz, minD, maxD) : null;   // sea:
     for (let k = 0; k < 6; k++) {
       const a = heading + (rng() - 0.5) * 2 * arc, d = lerp(minD, maxD, rng());
       let x = px + Math.sin(a) * d, z = pz + Math.cos(a) * d;
@@ -1111,6 +1206,8 @@ export function createFish(scene, world, fx) {
         for (const hb of world.habitats) { const q = (hb.x - x) ** 2 + (hb.z - z) ** 2; if (q < bd && -hb.y + 2 > sp.band[0]) { bd = q; best = hb; } }
         if (best) { const a2 = rng() * 6.283, r2 = best.r * (0.5 + rng() * 0.6); x = best.x + Math.cos(a2) * r2; z = best.z + Math.sin(a2) * r2; if (Math.hypot(x - px, z - pz) < minD * 0.8) continue; }
       }
+      if (byCoral) { x = byCoral.x; z = byCoral.z; }   // sea:
+      if (later && (x - px) ** 2 + (z - pz) ** 2 < W.ROOM.unseen ** 2 && (x - px) * camFwd.x + (z - pz) * camFwd.z > -4) continue;   // sea: (near by, only behind the camera: nobody sees a school turn up)
       if (world.edge ? world.edge(x, z) < 8 : Math.hypot(x, z) > WORLD.radius - 12) continue;   // ch3: (a map with walls: inside them)
       const fd = floorDepth(x, z);
       let depth;
@@ -1139,6 +1236,7 @@ export function createFish(scene, world, fx) {
         }
       }
       if (world.solids && world.solids.dist(x, -depth, z) < 2.5 + sp.size) continue;   // never inside rock or ice
+      if (W && !W.clear(x, -depth, z, 1 + sp.size)) continue;   // sea: nor in a corral or the barn, or on top of anybody
       const n = sp.group > 2 ? Math.max(3, Math.round(sp.group * (0.75 + rng() * 0.35))) : sp.group;
       const g = makeGroup(sp, x, depth, z, Math.min(n, sp.group));
       if (sp.hug) { g.hug = fd - depth; if (sp.place === 'sand') for (const f of g.members) { f.pos.set(x, -depth, z); f.band = [sp.band[0] - 3, WORLD.maxDepth]; } }
@@ -1276,6 +1374,8 @@ export function createFish(scene, world, fx) {
     species: SPECIES, fish, groups, meshes,
     onEvent: null,          // (type, fish): 'ink' a squid squirted, 'jet' it shot off, 'burst' a flatfish broke out of the sand
     setRandom(fn) { rng = fn; },
+    // sea: (Waterville) the folk out in the water, whom fish swim round: [{ on, pos, rider }]; and the little shoals
+    setFolk(list) { W?.setFolk(list); }, shoals: W ? W.shoals : null, wv: W,
 
     reset() {
       fish.length = 0; groups.length = 0;
@@ -1285,10 +1385,12 @@ export function createFish(scene, world, fx) {
 
     // Fill the water around the diver before the first frame.
     populate(px, pz, heading) {
+      if (W) W.shoals.ready(px, pz);   // sea:
       for (let pass = 0; pass < 4; pass++) {
         for (const sp of SPECIES) {
+          if (sp.quirk === 'flier') { rest[sp.id] ||= 40 + rng() * 40; continue; }   // (a rare one: never there as you dive in, met a minute or so on)
           const near = groups.filter((g) => g.sp === sp).length;
-          if (near < sp.groups) trySpawn(sp, px, pz, heading, 14, 60, Math.PI);
+          if (near < sp.groups) trySpawn(sp, px, pz, heading, W ? W.ROOM.first[0] : 14, W ? W.ROOM.first[1] : 60, Math.PI);
         }
       }
       stockCaves(null);
@@ -1331,7 +1433,7 @@ export function createFish(scene, world, fx) {
       return false;
     },
     dizzy(f, seconds) {
-      if (f.dead || f.state === 'hide') return;
+      if (f.dead || f.state === 'hide' || f.state === 'fly') return;   // sea: (nor one in the air)
       if (f.sp.quirk === 'squid' && (f.state === 'jet' || f.state === 'alarm')) return;   // already gone
       f.state = 'dizzy'; f.t = seconds; f.spin = 0;
     },
@@ -1351,6 +1453,7 @@ export function createFish(scene, world, fx) {
     // What the aim ring says over one of the Rime Coast's creatures doing its trick (null: its name, as usual).
     label(f) {
       const q = f.sp.quirk, s = f.state;
+      if (W && (q === 'flier' || q === 'pair')) return W.label(f);   // sea:
       if (q === 'cling') return s === 'cling' ? 'Stuck fast: dash it loose' : s === 'tumble' || s === 'home' ? 'Loose: now!' : null;
       if (q === 'shy') return s === 'curious' ? 'Curious: now!' : s === 'shy' ? 'Shy: try a bubble' : null;
       if (q === 'peek') return s === 'out' ? 'Peeking: now!' : s === 'duck' ? 'Ducking!' : null;
@@ -1366,7 +1469,7 @@ export function createFish(scene, world, fx) {
         if (f.dead || f.state === 'stare') continue;
         if (f.pos.distanceToSquared(point) > radius * radius) continue;
         if (f.sp.quirk === 'squid') { if (f.state === 'jet') continue; f.reveal = 1; f.quietT = 0; }   // it forgets to hide
-        if (f.state === 'dart' || f.state === 'burrow') continue;
+        if (f.state === 'dart' || f.state === 'burrow' || f.state === 'fly') continue;   // sea: (+ fly)
         f.state = 'stare'; f.t = f.sp.stareT; f.hideSpot = null; f.noHide = 6; f.alarmT = 0; n++;
       }
       return n;
@@ -1378,6 +1481,7 @@ export function createFish(scene, world, fx) {
       let best = null, bestScore = Infinity, curScore = Infinity;
       for (const f of fish) {
         if (f.dead || f.alpha < 0.3 || f.grow < 0.5) continue;
+        if (f.state === 'fly') continue;   // sea: (a fish in the air is not the dash's to aim at: rising, DASH is a leap)
         if (f.camo > 0.5) continue;        // a squid that matches what is behind it is not pointed out
         v1.subVectors(f.pos, origin);
         const d = v1.length();
@@ -1423,11 +1527,12 @@ export function createFish(scene, world, fx) {
         const g = groups[i], sp = g.sp;
         if (!g.members.length) { groups.splice(i, 1); continue; }
         const hx = g.home.x - player.pos.x, hz = g.home.z - player.pos.z;
-        if (!g.keep && (hx * hx + hz * hz > 95 * 95 || Math.abs(g.home.y - player.pos.y) > NEAR_ABOVE_BELOW + 20)) {
+        if (!g.keep && (g.gone || hx * hx + hz * hz > (W ? W.ROOM.tidy * W.ROOM.tidy : 95 * 95) || Math.abs(g.home.y - player.pos.y) > NEAR_ABOVE_BELOW + 20)) {
           for (const m of g.members) m.dead = true;
           g.members.length = 0; groups.splice(i, 1); continue;
         }
         if (sp.quirk === 'bury') continue;                 // it lies where it lies
+        if (W) { W.home(g); if (sp.quirk === 'flier' || sp.quirk === 'pair') W.school(g, dt, player); }   // sea:
         if (sp.quirk === 'hop' || sp.quirk === 'cling' || sp.quirk === 'peek' || sp.quirk === 'grump') continue;   // (each keeps to its own spot)
         if (g.ball) {
           // a krill swarm balled up: the ball itself runs, jinking every second or so, and slows as it tires
@@ -1503,7 +1608,7 @@ export function createFish(scene, world, fx) {
       }
 
       // ---- each fish ----
-      for (const m of meshes) m.n = 0;
+      for (const m of meshes) { m.n = 0; if (m.far) m.far.n = 0; }   // sea: (+ far)
       for (let i = fish.length - 1; i >= 0; i--) {
         const f = fish[i];
         if (f.dead) { fish[i] = fish[fish.length - 1]; fish.pop(); continue; }
@@ -1519,8 +1624,10 @@ export function createFish(scene, world, fx) {
         const want = v2.set(0, 0, 0);
         let face = null;
         const squid = quirk === 'squid';
+        const own = W && (quirk === 'flier' || quirk === 'pair') ? W.think(f, g, dt, time, player, dist, want) : null;   // sea: the two new kinds
 
-        if (squid && f.state !== 'stare' && f.state !== 'dizzy') {
+        if (own) { speed = own.speed; rate = own.rate; face = own.face; }
+        else if (squid && f.state !== 'stare' && f.state !== 'dizzy') {
           // ---- a squid: hover, square up, jet, glide ----
           f.quietT += dt;
           if (f.state === 'calm') {
@@ -1841,9 +1948,13 @@ export function createFish(scene, world, fx) {
         if (r > WORLD.radius - 6 && speed > 0) { want.x -= (f.pos.x / r) * 1.5; want.z -= (f.pos.z / r) * 1.5; want.normalize(); }
         if (world.edge && speed > 0 && world.edge(f.pos.x, f.pos.z, vE) < 6) { want.x += vE.x * 1.5; want.z += vE.z * 1.5; want.normalize(); }   // (a map with walls)
         if (quirk === 'glide' && speed > 0) want.y = clamp((-floorDepth(f.pos.x, f.pos.z) + g.hug - f.pos.y) * 0.5, -0.6, 0.6);   // a ray follows the bottom
+        if (f.state === 'fly') W.fly(f, dt);   // sea: over the waves
+        else {
         f.vel.lerp(want.multiplyScalar(speed), damp(rate, dt));
         f.pos.addScaledVector(f.vel, dt);
-        if (quirk === 'bury') {
+        }
+        if (f.state === 'fly') { /* sea: the air has no floor, and its glide was checked before it left */ }
+        else if (quirk === 'bury') {
           // on the sand when it lies still, skimming just over it when it runs
           const lying = f.state === 'calm' || f.state === 'stare' || f.state === 'dizzy';
           f.pos.y = lerp(f.pos.y, drawnFloorY(f.pos.x, f.pos.z) + (lying ? 0.035 : 0.5), damp(lying ? 5 : 9, dt));
@@ -1866,6 +1977,7 @@ export function createFish(scene, world, fx) {
             if (f.pos.y < floorTop - 0.3) f.pos.y = floorTop - 0.3;   // (and a rock must not shove one down through the sand)
           }
         }
+        if (W && f.state !== 'fly') W.push(f, 0.25 + sp.size * 0.35);   // sea: out of the corrals and the barn, and round the folk
 
         // look where it's going
         const sp1 = f.vel.length();
@@ -1910,15 +2022,16 @@ export function createFish(scene, world, fx) {
         }
 
         // draw
-        const md = meshes[sp.index];
+        let md = meshes[sp.index];
         let inView = true;
         if (camera) {
           v3.subVectors(f.pos, camera.position);
           const dc = v3.length();
           inView = dc < 8 + sp.size * 3 || (dc < 120 && v3.dot(camFwd) > dc * camCos);
+          if (md.far) { f.farOff = dc > (f.farOff ? WVF.FAR.near : WVF.FAR.off); if (f.farOff) md = md.far; }   // sea:
         }
         if (inView && md.n < md.cap) {
-          q.setFromEuler(eul.set(-Math.asin(clamp(f.heading.y, -1, 1)), Math.atan2(f.heading.x, f.heading.z), 0));
+          q.setFromEuler(eul.set(-Math.asin(clamp(f.heading.y, -1, 1)), Math.atan2(f.heading.x, f.heading.z), f.roll || 0));   // sea: (roll: a flier's sway)
           if ((quirk === 'bury' || (quirk === 'hop' && f.state !== 'hop')) && f.vel.lengthSq() < 4) {   // lying on the sand, it lies the way the sand slopes
             const x = f.pos.x, z = f.pos.z;
             v3.set((drawnFloorY(x - 0.4, z) - drawnFloorY(x + 0.4, z)) / 0.8, 1, (drawnFloorY(x, z - 0.4) - drawnFloorY(x, z + 0.4)) / 0.8).normalize();
@@ -1928,16 +2041,18 @@ export function createFish(scene, world, fx) {
           const s = sp.size * f.scl * f.puff * (0.2 + 0.8 * f.grow) * (f.state === 'hide' ? 0.8 : 1);
           m4.compose(f.pos, q, scl.set(s, s, s));
           md.mesh.setMatrixAt(md.n, m4);
-          md.fxAttr.setXY(md.n, f.wig, f.alpha * Math.min(1, f.grow * 1.5));
+          md.fxAttr.setXY(md.n, f.wig, quirk === 'flier' ? f.wing || 0 : f.alpha * Math.min(1, f.grow * 1.5));   // sea: (a flier: how far its fins are spread)
           if (squid) { md.camAttr.setXYZW(md.n, f.camCol.r, f.camCol.g, f.camCol.b, f.camo); md.sqAttr.setXY(md.n, f.flash, f.pulse); }
           md.n++;
         }
       }
+      if (W) W.update(dt, player, time, camera);   // sea: the little shoals
       for (const md of meshes) {
         md.mesh.count = md.n;
         md.mesh.instanceMatrix.needsUpdate = true;
         md.fxAttr.needsUpdate = true;
         if (md.camAttr) { md.camAttr.needsUpdate = true; md.sqAttr.needsUpdate = true; }
+        if (md.far) { md.far.mesh.count = md.far.n; md.far.mesh.instanceMatrix.needsUpdate = true; md.far.fxAttr.needsUpdate = true; }   // sea:
       }
     },
   };

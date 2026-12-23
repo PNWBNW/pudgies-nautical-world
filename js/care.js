@@ -13,12 +13,10 @@
 // Saved (js/ch3state.js API only): talked 'fed' / 'brushed' / 'bedded' the first time (so a reload mid-way resumes),
 // 'saddled' and the step at the end; the energy by ride.saveEnergy() after a job. Nothing here every frame.
 import * as THREE from '../vendor/three.module.min.js';
-import { mergeColored } from './util.js';
+import { mergeColored, clamp, damp } from './util.js';
 import { EXTRA_SVG } from './satchel.js';
 import { camDirector } from './ch3cam.js';
 
-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-const damp = (r, dt) => 1 - Math.exp(-r * dt);
 const CSS = `
 #ch3-ticks { display: inline-flex; align-items: center; gap: 2px; margin-left: 8px; }
 #ch3-ticks.hidden { display: none; }
@@ -147,7 +145,7 @@ export function createCare(C) {
       firstEvening = false;
       C.card?.('Saddle and bridle', `<span class="ch3-pics">${EXTRA_SVG.saddle || ''}${EXTRA_SVG.bridle || ''}</span>`
         + '<span class="ch3-p">Fed, brushed and bedded down. Ma Hattie walks your stallion out to corral #1 for a good rest.</span>'
-        + '<span class="ch3-p">"Tom\'s saddle and bridle? Let\'s see how they sit." They fit like they were made for it.</span>');
+        + '<span class="ch3-p">Tom\'s saddle and bridle fit like they were made for it.</span>');
       r?.toCorral();
     } else {
       hud.toast('All done! <small>Your stallion is rested and ready to ride.</small>');

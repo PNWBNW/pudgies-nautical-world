@@ -968,7 +968,6 @@ export function createReef({ group, time, floorDepth, solids, colliders, vents, 
   // ---------- the near pool and the far copies ----------
   const cells = new Map(), built = [];
   const ckey = (i, k) => (i + 64) * 128 + (k + 64);
-  let nearMeshes = 0;
   function build() {
     for (let ti = 0; ti < types.length; ti++) {
       const t = types[ti];
@@ -999,7 +998,7 @@ export function createReef({ group, time, floorDepth, solids, colliders, vents, 
       mesh.setColorAt(0, _c.set(0xffffff));
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
       mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; t.cap = mesh.instanceMatrix.count;
-      group.add(mesh); nearMeshes++;
+      group.add(mesh);
     }
     // far copies: one mesh per 80 m square for leafy things and one for the rest
     const buckets = new Map(), fk = (v) => Math.floor(v / FAR_CELL + 8);

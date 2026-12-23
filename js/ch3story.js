@@ -56,6 +56,10 @@ export const GOALS = {
   done: 'The blue ribbon hangs on the gate of corral #1.',
 };
 
+// how to lean while it bucks, and with what (the taming card, and '?' meanwhile)
+const LEAN = 'Lean against each buck. Watch its head and tail.';
+const leanWith = () => (matchMedia('(pointer: coarse)').matches ? 'Your right thumb leans: left, right, up and down.' : 'A, D, W and S lean, or the arrow keys.');
+
 const CSS = `
 body.map-waterville #quest.ch3 { display: flex; }
 #story .ch3-p { display: block; margin: 0 0 5px; }
@@ -153,6 +157,9 @@ export function createCh3Story(C) {
     const sn = C.parts.snails?.pagesFor?.(id, q); if (sn) return sn;   // ch3 part 9: the snails given (or Old Wanderer's line, the baby)
     const own = C.parts.mend?.pagesFor?.(id, q); if (own) return own;   // ch3 part 7: mending day's words (js/mend.js)
     const race = C.parts.derby?.pagesFor?.(id, q); if (race !== undefined) return race;   // ch3 part 8: the derby's (null: no card, it has started the race)
+    // (with a stallion of your own, "you'll have to catch your own" and how to catch one are behind you: one of the rules)
+    if (id === 'hattie' && (step === 'rideback' || step === 'care' || step === 'done')) return [q('hattie', RULES[step === 'done' ? 4 : 0])];
+    if (id === 'dusty' && ch3.ranch?.stallion) return [q('dusty', RULES[1])];
     switch (id) {
       case 'hattie': return step === 'derby' ? [q('hattie', LINES.supper)] : HELLO.map((t) => q('hattie', t));
       case 'dusty': return [...(step === 'catch' || step === 'tame' ? [q('dusty', LINES.tame)] : []), ...GRAPES.map((t) => q('dusty', t))];
@@ -185,6 +192,13 @@ export function createCh3Story(C) {
     audio.stare?.();
     remember('hello', 'hattie');
   }
+  // the first ride on a wild one: Dusty's word and how to lean (js/tame.js holds the bucks back while this is up)
+  function tameCard() {
+    if (has('tip-tame')) return false;
+    remember('tip-tame');
+    paged([{ title: PEOPLE.dusty, html: `<span class="ch3-p ch3-q">"${esc(LINES.tame)}"</span><span class="ch3-p">${LEAN} <b>${leanWith()}</b></span>` }], 'tame');
+    return true;
+  }
   function readBoard() {
     if (!active) return false;
     if (up && up.kind === 'board') { hide(); return true; }
@@ -197,6 +211,7 @@ export function createCh3Story(C) {
   // ---------- '?' : the goal ----------
   function goalText() { return GOALS[ch3.s.step] || GOALS.arrive; }
   function goalHtml() {
+    if (ch3.s.step === 'tame') return `<span class="ch3-p">${esc(goalText())}</span><span class="ch3-p">${LEAN} ${leanWith()}</span>`;
     const step = ch3.s.step;
     if (step === 'mend' && C.parts.mend?.goalHtml) return `<span class="ch3-p">${esc(goalText())}</span>` + C.parts.mend.goalHtml(esc) + (C.parts.snails?.goalHtml?.(esc) || '');   // ch3 part 7: the jobs left (ch3 part 9 fix: and the snails found)
     let h = '';
@@ -264,7 +279,7 @@ export function createCh3Story(C) {
         if (w && (p.pos.x - w.x) ** 2 + (p.pos.z - w.z) ** 2 < TUNE.HELLO_R * TUNE.HELLO_R) hello();
       }
     },
-    say, card, paged, hide, next, tip, talkTo, readBoard, goalText, goalHtml, pagesFor, inOpenAir,
+    say, card, paged, hide, next, tip, talkTo, tameCard, readBoard, goalText, goalHtml, pagesFor, inOpenAir,
     // BUBBLE (or E) while somebody's card or the rules are up: read on, then shut (true = used; js/chapter3.js act())
     press() { if (!active || !up || (up.kind !== 'talk' && up.kind !== 'hello' && up.kind !== 'board')) return false; next(); return true; },
     get open() { return !!up; },

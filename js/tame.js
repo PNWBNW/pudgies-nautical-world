@@ -19,12 +19,12 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { RIDE_SEAT } from './penguin.js';
 import { floorY } from './world.js';
+import { clamp } from './util.js';
 import { camDirector } from './ch3cam.js';
 
-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 // names to choose from (the design's "Sunpatch", "Pickle", "Marble" and similar; nothing typed, so nothing typed is kept)
-export const NAMES = ['Sunpatch', 'Pickle', 'Marble', 'Biscuit', 'Pebble', 'Clover', 'Dumpling', 'Sprout', 'Puddle', 'Noodle', 'Button', 'Jellybean', 'Maple', 'Barnacle', 'Breezy', 'Scallop', 'Taffy', 'Bubbles'];
+export const NAMES = ['Sunpatch', 'Pickle', 'Marble', 'Waffles', 'Peaches', 'Clover', 'Dumpling', 'Sprout', 'Truffle', 'Noodle', 'Button', 'Jellybean', 'Maple', 'Barnacle', 'Breezy', 'Scallop', 'Taffy', 'Bubbles'];
 // which way to lean against each buck (x: right +, y: forward +)
 const LEAN = { left: [1, 0], right: [-1, 0], breach: [0, 1], dive: [0, -1] };
 
@@ -37,6 +37,7 @@ const CSS = `
 #ch3-name-pick { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 2px; pointer-events: auto; }
 #ch3-name-pick button { min-width: 92px; min-height: 46px; padding: 0 14px; border-radius: 999px; border: 2px solid #fff; background: linear-gradient(180deg, #ffe9a6, #f0a43a); color: #10283c; font: 700 17px/1 inherit; font-family: inherit; cursor: pointer; touch-action: manipulation; }
 #ch3-name-pick button:focus-visible { outline: 3px solid var(--sun, #ffd766); outline-offset: 2px; }
+@media (max-width: 600px) and (orientation: landscape) { #ch3-name-pick { gap: 6px; } #ch3-name-pick button { min-width: 0; min-height: 44px; padding: 0 12px; font-size: 14px; } }
 `;
 // the calm arc (a needle over a thin arc, green in the middle) inside the trust ring (fills a third a burst); our own art
 const ARC_SVG = `<svg viewBox="0 0 112 84" aria-hidden="true">
@@ -54,6 +55,7 @@ export function createTame(C) {
   const { hooks, hud, audio, fx, ch3 } = C;
   const TUNE = {
     RISE: 1.4,          // seconds to come up to the surface before the first buck
+    READ: 25,           // ... and at most this long more, the first time, while Dusty's card is up
     TELL: 0.6,          // the tell, drawn on its body (the design's 0.6 s window: a gentle first stallion)
     STRIKE: 0.6,        // the buck itself
     GAP: 0.3,           // between bucks
@@ -147,7 +149,8 @@ export function createTame(C) {
     camAt.set(base.x - Math.sin(yaw) * TUNE.CAM_BACK - Math.cos(yaw) * TUNE.CAM_SIDE, T.ySurf + 1 + TUNE.CAM_UP, base.z - Math.cos(yaw) * TUNE.CAM_BACK + Math.sin(yaw) * TUNE.CAM_SIDE);
     camLook.set(base.x + Math.sin(yaw) * 1.8, base.y + 0.7, base.z + Math.cos(yaw) * 1.8);
     // Dusty's word, before the first try (once ever)
-    C.tip?.('tip-tame', '"It ain\'t mad at you, it\'s scared of you. Ride it out soft, and give it a grape when it settles." <small>Lean against each buck. Watch its head and tail.</small>');
+    // (on a card, and it only bobs there until the card is shut: a toast was gone before it could be read)
+    if (C.parts.story?.tameCard?.()) T.reading = TUNE.READ;
     arcEl.classList.remove('hidden', 'edge');
     say('start', { trust: +tr.toFixed(3), offBalance: !!opts.offBalance });
     whinny();
@@ -180,7 +183,7 @@ export function createTame(C) {
     if (!T) return null;
     readLean(inp, dt);
     // BUBBLE: the context word (FEED in a breather); main.js doesn't read it while the story steers
-    if (inp.b.pressed) C.act.press?.(P, inp);
+    if (inp.b.pressed) { if (C.parts.story?.kind === 'tame') C.parts.story.hide(); else C.act.press?.(P, inp); }
     step(dt, P);
     if (!T) return null;   // (slid off this frame: you swim again)
     // the rider sits the seat: where it will be, from its last pose (the stallion part draws it after this)
@@ -205,6 +208,12 @@ export function createTame(C) {
         T.yaw0 = T.yawS + angDiff(T.pyaw, T.yawS) * s;   // (wheeling round to your heading)
         yawOff = 0;
         spd = 0.3;
+        if (T.reading > 0) {
+          const up = C.parts.story?.kind === 'tame';
+          T.reading = up ? T.reading - dt : Math.min(T.reading - dt, 0.6);   // (shut: a moment more, then the first buck)
+          if (up && T.reading <= 0.6) C.parts.story.hide();
+          T.t = Math.min(T.t, TUNE.RISE - 0.001);
+        }
         if (T.t >= TUNE.RISE) { T.yaw0 = T.pyaw; newBurst(); }
         break;
       }

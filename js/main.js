@@ -1,9 +1,9 @@
-// Deep Breath: the game loop. Rules and tuning numbers live in the block below.
+// Pudgies Nautical World: the game loop. Rules and tuning numbers live in the block below.
 import * as THREE from '../vendor/three.module.min.js';
 import { clamp, lerp, damp, smoothstep } from './util.js';
 import { createWorld, floorY, WORLD, ZONES, zoneAt, MAP_ID, MAP_KEY, MAPS, SAVE_KEY, chapterOneDone, chapterOneOpen, chapterTwoOpen } from './world.js';   // replay: chapterOneOpen; ch3: chapterTwoOpen
 import { createPenguin } from './penguin.js';
-import { createFish, SPECIES, ALL_SPECIES, fmtGrams } from './fish.js';
+import { createFish, SPECIES, ALL_SPECIES, fmtGrams, saveFish } from './fish.js';   // sea: (+ saveFish)
 import { createFx } from './fx.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
@@ -41,7 +41,7 @@ export const TUNE = {
   NUDGE_R: 0,                           // swimming right into a small fish also catches it
   MISS_R: 2.5, DIZZY: 0.6,
   STUN_TIME: 5, STUN_GRACE: 2, BUBBLE_AIR: 3, BUBBLE_COOLDOWN: 1.5, BUBBLE_R: 3,
-  INK_BLIND: 3.6, INK_THICK: 0.3, SQUIRT_R: 3.4,   // seconds of ink in the eyes once clear of the cloud; how thick the ink must be to blind; a squirt this close hits at once
+  INK_BLIND: 3.6, INK_LOSE: 1, INK_THICK: 0.3, SQUIRT_R: 3.4,   // seconds the ink stays on the mask; for how many of them nothing can be aimed at; how thick a cloud must be to splat; a squirt this close hits at once
   FLOAT_SPEED: 8,
   LAMP_DEPTH: 15,                       // the headlamp comes on where the twilight begins
   BODY_R: 0.55,                         // how close the diver gets to rock and ice
@@ -63,7 +63,6 @@ const SHELL_FIELD = SHELL_FIELDS[MAP_ID];
 // ---------- renderer ----------
 const canvas = document.getElementById('game');
 let renderer;
-const COARSE = window.matchMedia?.('(pointer: coarse)').matches;
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: !INK_ON, powerPreference: 'high-performance' });   // ink: its own target does the antialiasing
 } catch (err) {
@@ -80,7 +79,7 @@ scene.add(camera);
 const world = createWorld(scene);
 const SOL = world.solids.withRocks || world.solids;   // rock and ice, the big boulders too: for the diver and the camera
 const SPAWN = world.landmarks.spawn;   // where a dive starts: on the reef (0, -0.6, 16) facing +z, as ever
-const fx = createFx(scene);
+const fx = createFx(scene, camera);
 const fish = createFish(scene, world, fx);
 const airStops = createAirStops(scene, world, floorY, MAP_ID);   // bubble springs along the story's routes: breath for the snorkel
 const topside = createTopside(scene, world, MAP_ID);   // the sky, the sea from above and the bergs on the horizon, for a diver at the surface
@@ -145,7 +144,7 @@ function load() {
   for (const sp of ALL_SPECIES) { G.counts[sp.id] = G.counts[sp.id] || 0; G.records[sp.id] = G.records[sp.id] || 0; }
 }
 function snapshot() {   // replay: the save as save() writes it (save() and Replay chapter build on it)
-  const s = { ...saved, score: G.score, shells: G.shells, counts: G.counts, records: G.records, firstDepth: G.firstDepth, seen: G.seen, bait: G.bait, outfit: P.outfit, muted: audio.muted, story: story.saveState() };
+  const s = { ...saved, score: G.score, shells: G.shells, counts: saveFish(G.counts), records: saveFish(G.records), firstDepth: saveFish(G.firstDepth), seen: saveFish(G.seen), bait: G.bait, outfit: P.outfit, muted: audio.muted, story: story.saveState() };
   s[SHELL_FIELD] = world.shellSystem.takenIds();
   story.writeSave?.(s);   // ch2: chapter two writes saved.ch2, saved.relics, saved.ch2clam; on the reef they pass through in ...saved
   markCompleted(s);   // replay
@@ -322,6 +321,7 @@ function checkCatches() {
     if (f.dead || f.state === 'hide' || f.grow < 0.5) continue;
     if (!fish.catchable(f)) continue;   // (a squid that is jetting off is not there to be caught)
     const sp = f.sp, d = f.pos.distanceTo(beak);
+    if (P.leap && f.state === 'fly' && d < sp.catchR + 0.5) { catchIt(f, false); continue; }   // sea: met in the air, on a leap
     if (P.dashing) {
       if (f === P.dashTarget) P.dashMin = Math.min(P.dashMin, d);
       if (d < sp.catchR + sp.size * 0.2 * f.puff) {
@@ -384,6 +384,7 @@ function wayOut() {
 }
 function updatePlayer(dt) {
   const inp = input.state;
+  P.inkT = Math.max(0, P.inkT - dt);
   if (P.leap) { leapStep(dt, inp); return; }
   const caveWas = P.cave;
   P.cave = world.inCave(P.pos, 0.7);
@@ -408,7 +409,7 @@ function updatePlayer(dt) {
   setFwd();
 
   // what a dash would go for
-  G.lock = (canAct() || dashing) && P.inkT < TUNE.INK_BLIND * 0.5 && !story.noLock?.(P) ? fish.findLock(P.pos, P.fwd, G.lock, TUNE.LOCK_RANGE, TUNE.LOCK_CONE) : null;   // (nothing to aim at with ink in your eyes) ch3: (nor a fish by a grazing stallion: its ring is the only one)
+  G.lock = (canAct() || dashing) && P.inkT <= TUNE.INK_BLIND - TUNE.INK_LOSE && !story.noLock?.(P) ? fish.findLock(P.pos, P.fwd, G.lock, TUNE.LOCK_RANGE, TUNE.LOCK_CONE) : null;   // (nothing to aim at for a moment after a splat of ink) ch3: (nor a fish by a grazing stallion: its ring is the only one)
 
   // the view leans toward the locked fish while you swim at it; otherwise it levels out when you let go
   if (TUNE.CAM_ASSIST > 0 && G.lock && !dashing && inp.lookIdle > 0.7 && Math.abs(inp.moveX) < 0.35 && inp.moveY > 0.15) {
@@ -627,8 +628,8 @@ function updatePlayer(dt) {
   }
   }
 
-  // a squid's ink: in the cloud the diver is blind, and stays so for a few seconds after swimming clear
-  if (fx.inkAt(P.pos) > TUNE.INK_THICK) inked(); else P.inkT = Math.max(0, P.inkT - dt);
+  // a squid's ink: the cloud splats the diver's mask, and does it again each time the mask clears, for as long as the diver stays in it
+  if (P.inkT <= 0 && fx.inkAt(P.pos) > TUNE.INK_THICK) inked();
 
   P.turnRate = dt > 0 ? angDiff(P.yaw, yaw0) / dt : 0;
   G.deepest = Math.max(G.deepest, -P.pos.y);
@@ -656,13 +657,11 @@ function updatePlayer(dt) {
   } else if (!atSurface) { G.bankStep = 0; }
 }
 
-// Ink in the eyes. The controls still work: the way out is to keep swimming.
+// Ink on the mask: a few blobs over part of the view (js/hud.js setInk), a dull moment for the ears, and the target is lost.
 function inked() {
-  if (P.inkT <= 0.3) {
-    audio.blinded(); vibrate(50);
-    P.dashTarget = null;   // a dash carries on straight, but it has lost what it was after
-    if (G.time - (G.inkToast || -99) > 5) { G.inkToast = G.time; hud.toast('Inked! <small>Swim clear of the cloud</small>', 'warn'); }
-  }
+  audio.blinded(); vibrate(50);
+  P.dashTarget = null;   // a dash carries on straight, but it has lost what it was after
+  if (G.time - (G.inkToast || -99) > 5) { G.inkToast = G.time; hud.toast('Inked! <small>Swim clear of the cloud</small>', 'warn'); }
   P.inkT = TUNE.INK_BLIND;
 }
 // What the fish module reports: a squid squirting and jetting, a flatfish breaking out of the sand.
@@ -681,6 +680,7 @@ fish.onEvent = (type, f) => {
   if (type === 'ink') audio.inkPuff(near);
   else if (type === 'jet') audio.squidJet(near);
   else if (type === 'burst') audio.sandPuff(near);
+  else if (type === 'splash') { audio.sandPuff(near * 0.9); if (!fish.wv?.calm) topside.splash(f.pos, 0.05, f.vel); }   // sea: a Kite Skipper leaves the water, or comes back
   else if (type === 'bump' || type === 'knock') audio.tag();
   else if (type === 'growl' || type === 'duck') audio.miss();
 };
@@ -1108,7 +1108,7 @@ function setupMaps() {
     c.addEventListener('click', () => {
       const id = c.dataset.map;
       if ((id === 'rime' && !G.chapterOne) || (id === 'waterville' && !G.chapterTwo)) { /* ch3: (+ waterville) */ c.classList.remove('nope'); void c.offsetWidth; c.classList.add('nope'); audio.start(); audio.miss?.(); return; }
-      if (id !== MAP_ID) switchMap(id);
+      if (id !== MAP_ID) { if (G.chosen !== (saved.outfit || 'snorkel')) saveFromTitle(); switchMap(id); }   // (the outfit just picked comes along)
     });
   }
   if (MAP_ID === 'rime') document.querySelector('#title .lede').innerHTML = '<b>The Rime Coast.</b> A cold shore, a deep trench, and some pups who should know better.';
@@ -1175,7 +1175,7 @@ hatBtn?.addEventListener('click', (e) => {
 // (it has been seen through the trade before). The game stands still behind it (frame() returns early).
 const ch3s = () => (MAP_ID === 'waterville' ? story.ch3 : null);
 let stills = null;
-// ch3: a picture story is on screen (the opening: G.mode; the dev entry plays over the title: its overlay is in the page).
+// ch3: a picture story is on screen (the opening: G.mode, or its overlay is in the page).
 // While one is, nothing draws with WebGL: frame() stands still, and so do the title's warm-up drawing and the portraits.
 const stillsUp = () => G.mode === 'cutscene' || !!document.querySelector('#stills:not([hidden]):not(.st-gone)');
 const loadStills = () => Promise.all([import('./stills.js'), import('./blubberbay.js')]);
@@ -1261,7 +1261,7 @@ document.getElementById('ending-home')?.addEventListener('click', goHome);   // 
 // written at once and the page loads afresh on the title screen of that chapter's map, so everything is rebuilt.
 const CHAPTERS = {
   1: { map: 'reef', key: 'ch1', label: 'Replay chapter one', confirm: 'Tap again to replay chapter one: its story and the reef\'s fish start over' },
-  2: { map: 'rime', key: 'ch2', label: 'Replay chapter two', confirm: 'Tap again to replay chapter two: its story and the Rime Coast\'s fish start over (relics stay, as keepsakes)' },
+  2: { map: 'rime', key: 'ch2', label: 'Replay chapter two', confirm: 'Tap again to replay chapter two: its story and the Rime Coast\'s fish start over (your treasures stay)' },
   3: { map: 'waterville', key: 'ch3', label: 'Replay chapter three', confirm: 'Tap again to replay chapter three: its story, your stallion and Waterville\'s fish start over (the hat, saddle, bridle and ribbon stay)' },   // ch3:
 };
 const CHAPTER_HERE = { reef: '1', rime: '2', waterville: '3' };   // ch3: each map's chapter (the journal's replay button)
@@ -1294,6 +1294,7 @@ function refreshReplays() {
 function replayChapter(n) {
   if (G.leaving || G.replayed) return;
   const ch = CHAPTERS[n];
+  if (G.mode === 'title') P.outfit = G.chosen;   // (nobody has dived yet: the outfit to keep is the one picked)
   if (n === 2) story.ch2?.reset?.();   // the contract's reset: the pups get their objects back, the clam shuts, the story reads its state again
   const s = snapshot();
   s.counts = { ...G.counts }; s.records = { ...G.records }; s.firstDepth = { ...G.firstDepth }; s.seen = { ...G.seen };
@@ -1304,6 +1305,7 @@ function replayChapter(n) {
   // back in the satchel for Tom), the stallion and the ranch's records go; the hat, saddle, bridle, ribbon (relics), the
   // look, the snails already paid (ch3paid) and Waterville's shells stay, as do shells, bait, points and other maps' fish
   else { delete s.ch3; delete s.ranch; }
+  if (n !== 3) for (const k of ['counts', 'records', 'firstDepth', 'seen']) s[k] = saveFish(s[k]);   // sea:
   G.replayed = true; saved = s;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (_) { /* storage unavailable: nothing to replay from */ }
   audio.swap?.();
@@ -1355,7 +1357,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { inp
 const touch = matchMedia('(pointer: coarse)').matches;
 document.getElementById('how').textContent = touch
   ? 'Left thumb swims forward and back. Right thumb steers: side to side, up and down. Tap DASH, or hold it to charge.'
-  : 'W swims, A and D turn, drag the mouse (or arrow keys) to look. Space dashes: tap, or hold to charge. Shift blows a bubble ring.';
+  : 'W swims, A and D turn, drag the mouse (or arrow keys) to look. Space dashes: tap, or hold to charge. Shift or E is the BUBBLE button: rings, talking, feeding and more.';
+try { localStorage.setItem('pnw-try', '1'); localStorage.removeItem('pnw-try'); } catch (_) { document.getElementById('how').textContent = 'This browser is not saving: your dive is only kept until you close or reload the page.'; }
 
 story = (MAP_ID === 'rime' ? createChapter2 : MAP_ID === 'waterville' ? CH3.createChapter3 : createStory)(scene, world, fish, fx, audio, hud, {   // ch3: (+ waterville)
   addScore(n) { G.score += n; }, save, player: P, shells: () => G.shells,
@@ -1368,8 +1371,9 @@ story = (MAP_ID === 'rime' ? createChapter2 : MAP_ID === 'waterville' ? CH3.crea
     hud.toast(`Stung! <small>Stunned for ${TUNE.STUN_TIME} seconds</small>`, 'warn');
   },
   pause(on) { G.paused = on; input.state.enabled = !on; if (on) { input.reset(); P.charging = false; } },
+  home: goHome,   // (chapter two's ending offers Main menu, as chapter one's does)
   slowMo(t) { G.slowT = Math.max(G.slowT, t); },   // ch2: pups (an intercepted pass: a moment of slow motion)
-  topside: MAP_ID === 'waterville' ? topside : undefined,   // ch3: the derby spike clears the sea (topside.setClear)
+  topside: MAP_ID === 'waterville' ? topside : undefined,   // ch3: the derby clears the sea, seen from above (topside.setClear)
   input: input.state, time: () => G.time, playing: () => G.mode === 'play' && !G.paused && !rotateUp(),   // ch3: for the story's parts (talking: the marks hide when the game stands still)
   penguin, renderer, rewarm: () => warmShaders(renderer, scene, camera, inkStyle, penguin.root),   // ch3: (part 5: the rider's seat; a mesh made mid-dive is built at once)
 });
@@ -1408,10 +1412,3 @@ setTimeout(() => warmShaders(renderer, scene, camera, inkStyle, penguin.root, ()
 // For tests and tuning from the console.
 window.__dive = { penguin, applyHat, replayChapter, armReplay, stills: () => stills, ink: inkStyle, story, P, G, TUNE, fish, fx, hud, portraits, audio, input, world, camera, renderer, scene, step, startDive, setOutfit, SPECIES, ALL_SPECIES, fmtGrams, save, mapId: MAP_ID, showBrinewick, BERG, airStops,
   topside, surface: { at: surfaceNow, onStill: onSurfaceStill }, tryLeap, leapClear };
-
-// ch3: a dev entry for the still-picture cutscenes, before the map exists: ?stills=blubber plays the Blubber Bay opening
-// over the title (&skip=1 allows Skip). It stores nothing; nothing of it loads without the parameter.
-{
-  const q = new URLSearchParams(location.search);
-  if (q.get('stills')) import('./stills.js').then((m) => m.devPlay(q.get('stills'), { skippable: q.get('skip') === '1' }));
-}

@@ -28,9 +28,9 @@ const DIR = 'assets/stills/blubber/';
 const f = (v) => +(+v).toFixed(1);
 const pct = (v) => f(v * 100) + '%';
 const VIEW = {
-  '01': [1.18, 688, 398], '02': [1.18, 688, 386], '03': [1.18, 688, 392], '04': [1.18, 688, 406], '05': [1.18, 688, 384],
+  '01': [1.18, 688, 356], '02': [1.18, 688, 355], '03': [1.18, 688, 392], '04': [1.18, 688, 406], '05': [1.18, 688, 384],
   '06': [1.18, 688, 400], '07': [1.18, 688, 400], '08': [1.18, 688, 400], '09': [1.18, 688, 394], '10': [1.18, 688, 372],
-  '11': [1.17, 688, 385], '12': [1.17, 688, 409], '13': [1.25, 688, 384], '14': [1.17, 688, 382], '15': [1.18, 688, 372],
+  '11': [1.17, 688, 392], '12': [1.17, 688, 409], '13': [1.25, 688, 384], '14': [1.17, 688, 389], '15': [1.18, 688, 372],
   '16': [1.18, 688, 400],
 };
 function fit(n) { const [s, cx, cy] = VIEW[n]; return { s, ox: BW / 2 - cx * s, oy: BH / 2 - cy * s }; }
@@ -75,14 +75,15 @@ const KEY3 = (() => { const [, , w, h] = CUTS.key || [0, 0, 467, 285], k = 0.62,
 
 // ---------- the panels ----------
 export const BLUBBER_BAY = [
-  // 1 the Berg at dusk: the harbour and its lamp behind (the lamp is part of the back plate), you near; the lamp's glow comes up, snow drifts
-  { label: 'Blubber Bay at dusk.', par: [-30, 0], cam: { from: [18, 0, 1.03], to: [-30, -4, 1.07], ms: 10000 }, wipe: 'fade',
+  // 1 the Berg at dusk: the harbour and its lamp behind (the lamp is part of the back plate), you near; the lamp's glow comes up, snow drifts;
+  // the camera tilts up from your feet to the very top of the lamp (a phone on its side can't show both)
+  { label: 'Blubber Bay at dusk.', par: [-30, 0], cam: { from: [18, -34, 1.03], to: [-30, 0, 1.02], ms: 6000 }, wipe: 'fade',
     layers: [pic('p01', { p: 0.25 }),
       { p: 0.25, svg: glowSvg(st('01', 405, 150), 130), idle: 'pulse', fx: { k: [{ opacity: 0 }, { opacity: 1 }], o: { duration: 1800, delay: 900, easing: 'ease-in' } } },
       pic('p01-you', { p: 0.6, ...breathe('01', 900, 680) }), snow(20)],
     words: [{ cap: 'Back at the Berg, the Shardbearer\'s key is heavy in your satchel.' }] },
-  // 2 Brinewick on his porch, pointing his pipe at the harbour lamp; push in, the lamp's glow pulses
-  { label: 'Old Brinewick on his porch.', par: [-24, 0], cam: { from: [0, 0, 1.02], to: [20, 4, 1.07], ms: 9000 }, wipe: 'brush',
+  // 2 Brinewick on his porch, pointing his pipe at the harbour lamp; the camera tilts up to the lamp (as in 1), its glow pulses
+  { label: 'Old Brinewick on his porch.', par: [-24, 0], cam: { from: [0, -34, 1.03], to: [-14, 0, 1.02], ms: 6000 }, wipe: 'brush',
     layers: [pic('p02', { p: 0.3 }), { p: 0.3, svg: glowSvg(st('02', 1228, 150), 120), idle: 'pulse' },
       pic('p02-brine', { p: 0.48, ...breathe('02', 480, 690) }), snow(18)],
     words: [B('Brinewick', 'Glass that holds a sun...', st('02', 600, 106), 'r', { max: 620 }), B('Brinewick', 'You followed his story this far. Follow its light.', st('02', 600, 106), 'r', { max: 620 })] },
@@ -129,13 +130,13 @@ export const BLUBBER_BAY = [
       pic('p10-boots', { p: 0.7, idle: 'tap', origin: cutO('p10-boots', 874, 452) }),
       { p: 0.7, ...breathe('10', 1050, 600), idle: 'glint', svg: svg(star(st('10', 1043, 319), 13)) }, snow(18)],
     words: [B('Tom', 'Well, I\'ll be. That\'s X\'s hat.', st('10', 968, 146), 'l', { max: 640 }), B('Tom', 'And that, if my one good eye don\'t lie, is my compass.', st('10', 968, 146), 'l', { max: 640 })] },
-  // 11 Tom turning the compass over (a glint on it); you hold the hat. The words hang in one wide column along the
-  // bottom (over the snow and the feet), so the compass, the hat and both faces stay clear on a phone; the camera holds
-  // still, so the column sits as low as the screen allows
+  // 11 Tom turning the compass over (a glint on it); you hold the hat. The words stand side by side in one low strip along
+  // the bottom (over the snow and the feet), so the compass, the hat and both bodies stay clear on a phone; the camera
+  // holds still, so the strip sits as low as the screen allows
   { label: 'Tom turns the compass over.', par: [-14, 0], cam: { from: [0, 0, 1.0], to: [0, 0, 1.0], ms: 9000 }, wipe: 'fade',
     layers: [pic('p11', { p: 0.3 }), pic('p11-you', { p: 0.8, ...breathe('11', 900, 685) }), pic('p11-tom', { p: 0.85, ...breathe('11', 470, 680) }),
       { p: 0.85, ...breathe('11', 470, 680), idle: 'glint', svg: svg(star(st('11', 548, 398), 15)) }, snow(16)],
-    words: [B('Tom', 'He promised me this a long, long time back. Always said he\'d bring it round.', st('11', 430, 540), 'r', { max: 1400, tail: 'up', tailAt: 378 }), B('Tom', 'Looks like you finished his chore for him.', st('11', 430, 540), 'r', { max: 1400, tail: 'up', tailAt: 378 })] },
+    words: [B('Tom', 'He promised me this a long, long time back. Always said he\'d bring it round.', st('11', 430, 600), 'r', { max: 850, row: 1500, tail: 'up', tailAt: 378 }), B('Tom', 'Looks like you finished his chore for him.', st('11', 430, 600), 'r', { max: 460, row: 1500, tail: 'up', tailAt: 378 })] },
   // 12 Tom hauls the seahorse saddle and bridle off the peg; they swing, a shell on the saddle sparkles
   { label: 'Tom takes a seahorse saddle and bridle down off the wall.', par: [8, 0], cam: { from: [0, 0, 1.0], to: [0, 0, 1.0], ms: 9000 }, wipe: 'page',   // (held still, like 11: Tom is whole, hat to boots, on a phone)
     layers: [pic('p12', { p: 0.3 }),
@@ -154,7 +155,7 @@ export const BLUBBER_BAY = [
     layers: [pic('p14', { p: 0.3 }),
       { p: 0.3, idle: 'shimmer', svg: wavesSvg([[st('14', 70, 432), 90], [st('14', 150, 476), 110], [st('14', 1140, 436), 120], [st('14', 1250, 500), 100], [st('14', 652, 424), 60], [st('14', 1190, 548), 90]]) },
       pic('p14-you', { p: 0.8, ...breathe('14', 900, 685) }), pic('p14-tom', { p: 0.85, ...breathe('14', 470, 680) }), snow(14)],
-    words: [B('Tom', 'Head for warm water. There\'s a place called Waterville, where folks ride the rolling shores on seahorses.', st('14', 440, 398), 'r', { max: 680, tail: 'up', tailAt: 440 }), B('Tom', 'Tell \'em Tom sent you.', st('14', 440, 398), 'r', { max: 680, tail: 'up', tailAt: 440 })] },
+    words: [B('Tom', 'Head for warm water. There\'s a place called Waterville, where folks ride the rolling shores on seahorses.', st('14', 440, 600), 'r', { max: 1080, row: 1560, tail: 'up', tailAt: 440 }), B('Tom', 'Tell \'em Tom sent you.', st('14', 440, 600), 'r', { max: 1080, row: 1560, tail: 'up', tailAt: 440 })] },
   // 15 you put the hat on: pop-zoom, a bounce, a glint
   { label: 'You put the hat on.', par: [0, -10], cam: { from: [0, 34, 1.0], to: [0, 60, 1.05], ms: 1400 }, wipe: 'fade',   // (the camera sinks as it pushes in: the hat's crown stays whole on a phone)
     layers: [pic('p15', { p: 0.3 }),

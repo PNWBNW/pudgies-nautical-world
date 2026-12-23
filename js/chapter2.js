@@ -5,8 +5,7 @@
 //   js/ch2story.js createCh2Story(scene, world, fx, audio, hud, ch2, opts)  Brinewick's card, '?', clues, the satchel
 //   js/clam.js     createClam(scene, world, fx, audio, ch2, opts)            the clam, its tray, the key, the ending
 // Each is imported here only if it is really there (a file that doesn't export its create function is a placeholder),
-// so a part that fails to load leaves the rest playable: no pups -> js/pups_stub.js stand-ins if that file is there
-// (it was deleted at the merge: then nobody is in the water); no story -> no card; no clam -> nothing at the ledge.
+// so a part that fails to load leaves the rest playable: no pups -> nobody is in the water; no story -> no card; no clam -> nothing at the ledge.
 // Saves: chapter two's progress in saved.ch2 and the relics in saved.relics (js/ch2state.js), the clam's own in
 // saved.ch2clam; main.js load() calls loadSave(whole save), save() calls writeSave(save). The reef's saved story
 // passes through untouched, so going back to the reef finds it where it was.
@@ -29,15 +28,7 @@ function probe(ids) {
 }
 // On the Rime Coast the parts are loaded before main.js runs (top-level await: main.js waits for this module), so
 // createChapter2 below is synchronous, as main.js expects. The reef never loads them (see ch2Subtitle).
-// js/pups_stub.js stands in for the pups only when the story or the clam is here and the real pups are not (the stub was
-// deleted at the merge, once the real pups came: a missing stub means no pups, never a failed page).
-let stubCreate = null;
-if (MAP_ID === 'rime') {
-  await probe(Object.keys(PART_FILES));
-  if (!parts.pups && (parts.story || parts.clam)) {
-    try { const m = await import('./pups_stub.js'); stubCreate = typeof m.createPups === 'function' ? m.createPups : null; } catch (_) { stubCreate = null; }
-  }
-}
+if (MAP_ID === 'rime') await probe(Object.keys(PART_FILES));
 
 // The Rime card's subtitle on the title screen (main.js refreshMaps). (merge: chapter two is here, so no "early look";
 // `changed` is no longer needed and the reef loads none of the parts.)
@@ -58,14 +49,13 @@ export function createChapter2(scene, world, fish, fx, audio, hud, hooks) {
   const live = !!(parts.pups || parts.story || parts.clam);   // anything of chapter two at all
   let story2 = null;
   const say = (title, text, seconds = 0) => (story2 ? story2.say(title, text, seconds) : ownSay(title, text, seconds));
-  const pupsOpts = { slowMo: (t) => hooks.slowMo?.(t), toast: (t, k) => hud.toast(t, k), say: (...a) => say(...a), hud, player: hooks.player };
+  const pupsOpts = { slowMo: (t) => hooks.slowMo?.(t), toast: (t, k) => hud.toast(t, k), hud, player: hooks.player };
   let pups = noPups();
   if (parts.pups) pups = parts.pups(scene, world, fx, audio, ch2, pupsOpts);
-  else if (stubCreate) pups = stubCreate(scene, world, fx, audio, ch2, pupsOpts);
   // the clam's ending counts throws caught mid-water as pups.stats.intercepted; real pups that only list their wins get it here
   { const st = pups.stats; if (st && typeof st === 'object' && !('intercepted' in st) && Array.isArray(st.wins)) Object.defineProperty(st, 'intercepted', { get: () => st.wins.filter((w) => w.how === 'intercept').length }); }
   story2 = parts.story ? parts.story(scene, world, fx, audio, hud, ch2, { pups, hooks }) : null;
-  const clam = parts.clam ? parts.clam(scene, world, fx, audio, ch2, { pups, hud, pause: hooks.pause, player: hooks.player, save: hooks.save }) : null;
+  const clam = parts.clam ? parts.clam(scene, world, fx, audio, ch2, { pups, hud, pause: hooks.pause, player: hooks.player, save: hooks.save, home: hooks.home }) : null;
   ch2.on('change', () => { if (active) hooks.save(); });   // (while loading, nothing saves: the dive's start saves it all)
   // Replay chapter two (ch2.reset()): the pups get their objects back, the clam shuts, the story reads its state again
   ch2.on('reset', () => { pups.resync(); clam?.sync?.(); story2?.resync?.(); });

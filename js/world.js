@@ -134,23 +134,6 @@ export function createWorld(scene) {
   group.add(dome);
 
   // ---------- geometry helpers (look only; they never draw from `rand`) ----------
-  // Join coincident vertices and smooth the normals across them.
-  function weld(geo) {
-    const g = geo.index ? geo.toNonIndexed() : geo;
-    const p = g.attributes.position, seen = new Map(), pos = [], idx = [];
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-      const k = Math.round(x * 1e4) + ',' + Math.round(y * 1e4) + ',' + Math.round(z * 1e4);
-      let j = seen.get(k);
-      if (j === undefined) { j = pos.length / 3; pos.push(x, y, z); seen.set(k, j); }
-      idx.push(j);
-    }
-    const out = new THREE.BufferGeometry();
-    out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    out.setIndex(idx);
-    out.computeVertexNormals();
-    return out;
-  }
   // Multiply the baked colour of every vertex by fn(x, y, z) -> [r, g, b].
   function shade(geo, fn) {
     const p = geo.attributes.position, cA = geo.attributes.color;
@@ -179,22 +162,6 @@ export function createWorld(scene) {
     g.setIndex(idx);
     g.computeVertexNormals();
     return g;
-  }
-  // A round limb that follows `pts` with radius `radii`, closed by a rounded tip.
-  function limb(pts, radii, side, radial, tip = 0.75) {
-    const rings = [], T = new THREE.Vector3(), V = new THREE.Vector3();
-    for (let i = 0; i < pts.length; i++) {
-      T.copy(pts[Math.min(i + 1, pts.length - 1)]).sub(pts[Math.max(i - 1, 0)]).normalize();
-      V.crossVectors(T, side).normalize();
-      const ring = [];
-      for (let j = 0; j < radial; j++) {
-        const a = (j / radial) * Math.PI * 2;
-        ring.push(pts[i].clone().addScaledVector(side, Math.cos(a) * radii[i]).addScaledVector(V, Math.sin(a) * radii[i]));
-      }
-      rings.push(ring);
-    }
-    const last = pts.length - 1;
-    return ringMesh(rings, radial, pts[last].clone().addScaledVector(T, radii[last] * tip));
   }
 
   // ---------- caves, arches and icebergs: the shapes (meshed further down) ----------

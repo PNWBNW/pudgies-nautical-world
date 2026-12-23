@@ -54,6 +54,7 @@ const STILLS_CSS = `
 #stills .st-par img.st-pic { object-fit: cover; }
 #stills .st-par img.st-box { inset: auto; }
 #stills .st-col.st-down { gap: 12px; }
+#stills .st-col.st-row { flex-direction: row; } #stills .st-row .st-b + .st-b { margin-top: -32px; }
 #stills .st-b.st-tl::before, #stills .st-b.st-tr::before { content: ""; position: absolute; top: 24px; width: 30px; height: 30px; background: #fffaf0; border: 4px solid #2a1d17; transform: rotate(45deg); }
 #stills .st-b.st-tl::before { left: -19px; border-right: 0; border-top: 0; }
 #stills .st-b.st-tr::before { right: -19px; border-left: 0; border-bottom: 0; }
@@ -428,7 +429,9 @@ export function createStills({ root = document.body } = {}) {
         col.style.bottom = (H - w.at[1]) + 'px';
         if (l) col.style.right = (W - w.at[0]) + 'px'; else col.style.left = w.at[0] + 'px';
       }
-      if (w.max) { col.style.maxWidth = w.max + 'px'; col.dataset.max = w.max; }
+      if (w.row) col.classList.add('st-row');   // (side by side, w.row at most in all: a low strip, so it hides less of the speaker on a phone)
+      const wide = w.row || w.max;
+      if (wide) { col.style.maxWidth = wide + 'px'; col.dataset.max = wide; }
       col.style.transformOrigin = (l ? 'right ' : 'left ') + (down ? 'top' : 'bottom');
       words.appendChild(col);
     }
@@ -437,7 +440,7 @@ export function createStills({ root = document.body } = {}) {
     b.className = 'st-b' + (down ? (col.children.length ? '' : (w.tail === 'up' ? ' st-tu' : l ? ' st-tr' : ' st-tl')) : ' tail');
     if (w.tail === 'up' && w.tailAt) b.style.setProperty('--tail', w.tailAt + 'px');
     b.innerHTML = (col.children.length ? '' : `<span class="who">${esc(w.who)}</span>`) + esc(w.say);
-    if (w.max) b.style.maxWidth = w.max + 'px';
+    if (w.max) { b.style.maxWidth = w.max + 'px'; b.dataset.max = w.max; }
     col.appendChild(b);
     b.style.transformOrigin = down ? (l ? '100% 0%' : '0% 0%') : (l ? '90% 100%' : '10% 100%');
     keepInView(col);
@@ -464,7 +467,7 @@ export function createStills({ root = document.body } = {}) {
       return a > b ? (a + b) / 2 : Math.min(Math.max(0, a), b);
     };
     // a column asked to be wider than the screen (max) narrows to it, its words wrapping
-    if (col.dataset.max) { const lim = Math.min(+col.dataset.max, Math.floor(Math.min(...poses.map((ps) => (vw - 2 * m) / (ps[2] * k))))); col.style.maxWidth = lim + 'px'; for (const b of col.children) b.style.maxWidth = lim + 'px'; }
+    if (col.dataset.max) { const lim = Math.min(+col.dataset.max, Math.floor(Math.min(...poses.map((ps) => (vw - 2 * m) / (ps[2] * k))))); col.style.maxWidth = lim + 'px'; for (const b of col.children) b.style.maxWidth = Math.min(lim, +b.dataset.max || lim) + 'px'; }
     for (;;) {
       const L0 = col.offsetLeft, T0 = col.offsetTop, w0 = col.offsetWidth, h0 = col.offsetHeight;
       const room = Math.min(...poses.map((ps) => (vh - 2 * m) / (ps[2] * k)));
@@ -622,23 +625,4 @@ export function createStills({ root = document.body } = {}) {
     destroy() { api.stop(); drop(); },
   };
   return api;
-}
-
-// ---------- the dev entry (?stills=blubber, &skip=1 to allow Skip): plays a scene over the title, stores nothing ----------
-// It stands still the game's drawing while it plays (as the journal does), the way the real opening will.
-export async function devPlay(name, { skippable = false } = {}) {
-  const SCENES = { blubber: async () => (await import('./blubberbay.js')).BLUBBER_BAY };
-  const get = SCENES[name];
-  if (!get) { console.warn('stills: no scene called', name); return null; }
-  const panels = await get();
-  await preload(panels, { decode: 3 }).catch(() => {});   // (as the real opening does behind the title: the first panels' pictures are decoded before panel 1 shows, not during it)
-  const G = window.__dive && window.__dive.G;
-  const log = window.__stills = { grants: [], done: 0, playing: true };
-  if (G) G.journal = true;
-  if (window.__stillsPlayer) window.__stillsPlayer.destroy();   // one overlay on the page at a time
-  const s = window.__stillsPlayer = createStills();
-  const r = await s.play(panels, { skippable, onGrant: (i) => log.grants.push(i), onDone: () => { log.done++; } });
-  log.playing = false;
-  if (G && window.__stillsPlayer === s) { G.journal = false; G.redraw = true; }   // (not if a newer play took over)
-  return r;
 }

@@ -120,7 +120,13 @@ function rawDepth(x, z) {
   if (qd < 1.6) d = Math.max(d, lerp(d, WV.dip.floor - 0.6 * qd * qd, Math.pow(smoothstep(1.6, 0.35, qd), 0.8)));
   return d;
 }
-export function wvFloorDepth(x, z) { return clamp(rawDepth(x, z), 0.8, WV_WORLD.maxDepth); }
+// ch3 part 8: the derby's course is ridden rope to rope, so it is 2 m deep or more all the way across and a little past the
+// ropes (off Marlow's north shore it shelved to 1.2 m, too shallow for a stallion), rising again to the beach outside them.
+// `plainDepth` is the lagoon without that: what grows is still placed by it (so nothing else moves), then set on the floor.
+const RIDE_DEPTH = 2.15;
+const plainDepth = (x, z) => clamp(rawDepth(x, z), 0.8, WV_WORLD.maxDepth);
+function rideDepth(x, z, d) { if (d >= RIDE_DEPTH) return d; const cd = courseDist(x, z); return cd < 13 ? lerp(d, RIDE_DEPTH, smoothstep(13, 8.6, cd)) : d; }
+export function wvFloorDepth(x, z) { return rideDepth(x, z, plainDepth(x, z)); }
 
 // How far a point is inside the swimmable area (metres; < 0 past the edge), and which way is back in.
 export function wvEdge(x, z, out) {
@@ -191,7 +197,8 @@ export function weedDensity(x, z) {
 }
 
 export function createWatervilleWorld(scene) {
-  const floorDepth = wvFloorDepth, fyAt = (x, z) => -wvFloorDepth(x, z);
+  const floorDepth = plainDepth, fyAt = (x, z) => -wvFloorDepth(x, z);
+  const sunk = (x, z) => { const d = plainDepth(x, z); return d - rideDepth(x, z, d); };   // ch3 part 8: (how far the ride's channel lowers the floor here: 0 but off Marlow's north shore)
   const time = { value: 0 };
   const rand = mulberry32(20261220);
   const group = new THREE.Group();
@@ -227,7 +234,7 @@ export function createWatervilleWorld(scene) {
   const fgeo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG);
   fgeo.rotateX(-Math.PI / 2);
   const fp = fgeo.attributes.position;
-  for (let i = 0; i < fp.count; i++) fp.setY(i, -floorDepth(fp.getX(i), fp.getZ(i)));
+  for (let i = 0; i < fp.count; i++) fp.setY(i, -wvFloorDepth(fp.getX(i), fp.getZ(i)));
   fgeo.computeVertexNormals();
   const fnor = fgeo.attributes.normal, fcol = new Float32Array(fp.count * 3);
   const sandA = new THREE.Color('#f3d99c'), sandB = new THREE.Color('#fbe9be'), grassC = new THREE.Color('#b7c47c'), rubble = new THREE.Color('#efbfa6');
@@ -430,7 +437,8 @@ export function createWatervilleWorld(scene) {
     // the roof's footprint, so the barn is one plain block at every depth and a swimmer sliding along a side goes on
     // round the corner (a post standing just off the corner made a notch with the roof that pinned them). Solid only
     // above the eaves (below them the walls are), never poking out past them
-    for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) {
+    // (ch3 part 8: the two south ones only: the north ones came up inside the derby's ropes, holding up nothing)
+    for (const [x, z] of [[x0, z0], [x1, z0]]) {
       piles.push(['c', x, eave + 0.3, z, x, 0.9, z, 0.2]);
       barnParts.push({ geo: new THREE.CylinderGeometry(0.2, 0.2, 0.9 - y0, 7), pos: [x, (0.9 + y0) / 2, z], color: '#8a6a4c' });
     }
@@ -444,17 +452,20 @@ export function createWatervilleWorld(scene) {
     box(PIER.x0 - 5, 1.7, PIER.z + PIER.w / 2 - 0.06, PIER.x0 - 3, 2.8, PIER.z + PIER.w / 2 + 0.06, '#e9dcc0');
     // the derby arch: two posts standing in the water either side of the course, a beam and a row of pennants
     {
-      const [ax, az] = WV.course[0], [bx, bz] = WV.course[1], dl = Math.hypot(bx - ax, bz - az), px = (bz - az) / dl, pz = -(bx - ax) / dl;
-      const posts = [[ax + px * 7, az + pz * 7], [ax - px * 7, az - pz * 7]];
+      // ch3 part 8: (just outside the ropes, was 7, on them: a rider by the rope bumped a post; and turned halfway to square
+      // with the course as it crosses the line, it stood 20 degrees off)
+      const OUT = 8.7, [ax, az] = WV.course[0], [bx, bz] = WV.course[1], pts = course().pts, a = pts[pts.length - 1], b = pts[1];
+      const d1 = Math.hypot(bx - ax, bz - az), d2 = Math.hypot(b.x - a.x, b.z - a.z), ux = (bx - ax) / d1 + (b.x - a.x) / d2, uz = (bz - az) / d1 + (b.z - a.z) / d2, dl = Math.hypot(ux, uz), px = uz / dl, pz = -ux / dl;
+      const posts = [[ax + px * OUT, az + pz * OUT], [ax - px * OUT, az - pz * OUT]];
       for (const [x, z] of posts) {
         const fy = fyAt(x, z) - 0.3;
         piles.push(['c', x, fy, z, x, 3.6, z, 0.3]);
         barnParts.push({ geo: new THREE.CylinderGeometry(0.3, 0.36, 3.6 - fy, 9), pos: [x, (3.6 + fy) / 2, z], color: '#f2ead8' });
         for (let y = fy + 0.6, k = 0; y < 3.4; y += 0.9, k++) barnParts.push({ geo: new THREE.CylinderGeometry(0.33, 0.33, 0.3, 9), pos: [x, y, z], color: k % 2 ? '#ff6a5a' : '#3a8ad0' });
       }
-      const len = 14.6, mx = ax, mz = az, ry = Math.atan2(px, pz);
+      const len = OUT * 2 + 0.6, mx = ax, mz = az, ry = Math.atan2(px, pz);
       barnParts.push({ geo: new THREE.BoxGeometry(0.4, 0.55, len), pos: [mx, 3.7, mz], rot: [0, ry, 0], color: '#c8574a' });
-      for (let k = -6; k <= 6; k++) barnParts.push({ geo: new THREE.ConeGeometry(0.28, 0.7, 4), pos: [mx + px * k, 3.15, mz + pz * k], rot: [Math.PI, ry, 0], color: ['#ffd23f', '#ff6a5a', '#3a8ad0', '#5fe0a8'][(k + 8) % 4] });
+      for (let k = -7; k <= 7; k++) barnParts.push({ geo: new THREE.ConeGeometry(0.28, 0.7, 4), pos: [mx + px * k, 3.15, mz + pz * k], rot: [Math.PI, ry, 0], color: ['#ffd23f', '#ff6a5a', '#3a8ad0', '#5fe0a8'][(k + 8) % 4] });
     }
     const pm = solids.add(makeMass({ name: 'pier pilings', kind: 'wood', solid: piles, k: 0.05 }));
     look.set(pm, { pier: true });
@@ -483,7 +494,7 @@ export function createWatervilleWorld(scene) {
   const COURSE = course(), WEEDS = weeds();
   const forests = WEEDS.map((w) => ({ name: 'Whisper Weed ' + w.id, x: w.x, z: w.z, r: Math.max(w.w, w.h) * 0.55 }));
   const vents = [];
-  const reef = createReef({ group, time, floorDepth, solids, colliders, vents, gradient, bare: true, forests, forestAt: weedDensity });
+  const reef = createReef({ group, time, floorDepth: wvFloorDepth, solids, colliders, vents, gradient, bare: true, forests, forestAt: weedDensity });
   const blocked = reef.blocked, tc = new THREE.Color(), tn = new THREE.Vector3();
   const up = (x, z, k = 1) => tn.set((floorDepth(x + 1, z) - floorDepth(x - 1, z)) * 0.5 * k, 1, (floorDepth(x, z + 1) - floorDepth(x, z - 1)) * 0.5 * k).normalize().clone();
   const inside = (x, z, m = 4) => wvEdge(x, z) > -m;
@@ -493,7 +504,7 @@ export function createWatervilleWorld(scene) {
   const onCourse = (x, z, m = 5) => courseDist(x, z) < m;   // the course itself stays clear of anything a rider would hit
   const nearBarn = (x, z, m = 2) => x > BARN.x0 - m && x < BARN.x1 + m && z > BARN.z0 - m && z < BARN.z1 + m;
   const keepOut = (x, z) => nearBarn(x, z, 2.5) || (x < PIER.x0 + 2 && x > PIER.x1 - 2 && Math.abs(z - PIER.z) < 3.5);
-  const put = (name, x, y, z, ry, sx, sy, sz, color, upv) => reef.put(name, x, y, z, ry, sx, sy, sz, color, upv);
+  const put = (name, x, y, z, ry, sx, sy, sz, color, upv) => reef.put(name, x, y + sunk(x, z), z, ry, sx, sy, sz, color, upv);   // ch3 part 8: (+ sunk: on the floor as it is)
   // boulders, rocks and pebbles
   {
     const r = mulberry32(1301), bigRocks = [];
@@ -503,8 +514,9 @@ export function createWatervilleWorld(scene) {
       if (d < 1.6 || !inside(x, z, 8) || r() > 0.2 + 0.8 * smoothstep(0.56, 0.68, fbm2(x * 0.026 - 31, z * 0.026 + 17, 2)) || blocked(x, -d + 0.5, z) || keepOut(x, z) || onCourse(x, z, 7)) continue;
       const big = r() < 0.22 && d > 3.2, s = big ? 1.5 + r() * 2 : 0.4 + r() * 1.1;
       if (big && up(x, z).y < 0.85) continue;
-      const at = put(big ? 'rockL' : 'rockS', x, -d + s * 0.25, z, r() * 6.283, s * (0.8 + r() * 0.6), s * (0.5 + r() * 0.5), s * (0.8 + r() * 0.6), rockTint(d), new THREE.Vector3(r() - 0.5, 1.2, r() - 0.5).normalize());
-      if (big) { colliders.push({ kind: 'rock', x, y: -d + s * 0.25, z, r: s * 0.82, boulder: true }); bigRocks.push(at); if (r() < 0.3) habitats.push({ kind: 'reef', x, y: -d + s + 1, z, r: s + 3 }); }
+      const deep = big && onCourse(x, z, 12) ? 1.7 : 0;   // ch3 part 8: (one by the ropes sits deeper in the sand, clear under a ridden stallion)
+      const at = put(big ? 'rockL' : 'rockS', x, -d + s * 0.25 - deep, z, r() * 6.283, s * (0.8 + r() * 0.6), s * (0.5 + r() * 0.5), s * (0.8 + r() * 0.6), rockTint(d), new THREE.Vector3(r() - 0.5, 1.2, r() - 0.5).normalize());
+      if (big) { colliders.push({ kind: 'rock', x, y: -d + s * 0.25 - deep, z, r: s * 0.82, boulder: true }); bigRocks.push(at); if (r() < 0.3) habitats.push({ kind: 'reef', x, y: -d + s + 1, z, r: s + 3 }); }
       n++;
     }
     reef.solidRocks(bigRocks);
@@ -582,7 +594,7 @@ export function createWatervilleWorld(scene) {
       for (let i = 0; i < want; i++) {
         const a = r() * 6.283, q = Math.sqrt(r()) * gr, x = gx + Math.cos(a) * q, z = gz + Math.sin(a) * q, d = floorDepth(x, z);
         if (d < 1.4 || blocked(x, -d + 0.4, z) || keepOut(x, z) || onCourse(x, z, 6)) continue;
-        reef.coral(pick(r, KINDS), x, -d, z, r, 0.9 + r() * 0.5, up(x, z, 0.6));
+        reef.coral(pick(r, KINDS), x, -d + sunk(x, z), z, r, 0.9 + r() * 0.5, up(x, z, 0.6));
       }
       habitats.push({ kind: 'reef', x: gx, y: -floorDepth(gx, gz) + 2, z: gz, r: gr * 0.8 });
     }
@@ -590,7 +602,7 @@ export function createWatervilleWorld(scene) {
     for (let i = 0, n = 0; n < 240 && i < 9000; i++) {
       const { x, z } = sample(r), d = floorDepth(x, z);
       if (d < 1.6 || d > 14 || !inside(x, z, 8) || blocked(x, -d + 0.4, z) || keepOut(x, z) || onCourse(x, z, 6)) continue;
-      reef.coral(pick(r, KINDS), x, -d, z, r, 0.8 + r() * 0.6, up(x, z, 0.6)); n++;
+      reef.coral(pick(r, KINDS), x, -d + sunk(x, z), z, r, 0.8 + r() * 0.6, up(x, z, 0.6)); n++;
     }
     // sea stars, urchins and cucumbers
     for (let i = 0, n = 0; n < 220 && i < 9000; i++) {
@@ -622,7 +634,7 @@ export function createWatervilleWorld(scene) {
         const { x, z } = sample(sr), d = floorDepth(x, z);
         if (d < d0 || d >= d1 || !inside(x, z, 10) || blocked(x, -d + 0.5, z) || keepOut(x, z) || placed.some((q) => (q[0] - x) ** 2 + (q[1] - z) ** 2 < 140)) continue;
         if (colliders.some((cl) => cl.kind === 'rock' && Math.hypot(cl.x - x, cl.z - z) < cl.r + 0.8)) continue;
-        placed.push([x, z]); shellSys.add(x, -d + 0.12, z, value); n++;
+        placed.push([x, z]); shellSys.add(x, -d + sunk(x, z) + 0.12, z, value); n++;
       }
     }
     // one in the Wet Barn, in a stall (a 5)
@@ -771,6 +783,7 @@ export function createWatervilleWorld(scene) {
     airStops: [{ name: 'Weed spring', x: -150, z: 64 }, { name: 'Dip spring', x: WV.dip.x, z: WV.dip.z }],
   };
 
+  const WARM = new THREE.Color(1, 0.97, 0.88), buoyM = new THREE.Matrix4();
   // lamp: { pos, dir, k } for the diver's headlamp (none is needed this shallow)
   function update(dt, camera, viewHeight, lamp, diver, ring) {
     time.value += dt;
@@ -793,7 +806,7 @@ export function createWatervilleWorld(scene) {
     sun.intensity = ramp(depth, SUN) * dim * dim;
     dome.position.copy(cp);
     domeMat.uniforms.uMid.value.copy(fogCol);
-    wvWaterColor(Math.max(0, depth - 10), domeMat.uniforms.uUp.value).lerp(new THREE.Color(1, 0.97, 0.88), 0.25).multiplyScalar(1 - shade01 * 0.6);
+    wvWaterColor(Math.max(0, depth - 10), domeMat.uniforms.uUp.value).lerp(WARM, 0.25).multiplyScalar(1 - shade01 * 0.6);
     wvWaterColor(depth + 14, domeMat.uniforms.uDown.value);
     if (night01 > 0) { domeMat.uniforms.uUp.value.lerp(nightUp, night01 * 0.8); domeMat.uniforms.uDown.value.lerp(nightCol, night01 * 0.8); }   // ch3 part 10
     // the sun's rays follow the camera on a grid; none in the barn
@@ -813,8 +826,7 @@ export function createWatervilleWorld(scene) {
     }
     // the buoys bob on the swell
     if (camera.position.distanceToSquared(arch) < 1e9) {
-      const m4 = new THREE.Matrix4();
-      for (let i = 0; i < buoys.length; i++) { const b = buoys[i]; m4.makeTranslation(b.x, Math.sin(time.value * 1.3 + b.x * 0.3 + b.z * 0.2) * 0.07, b.z); buoyMesh.setMatrixAt(i, m4); }
+      for (let i = 0; i < buoys.length; i++) { const b = buoys[i]; buoyM.makeTranslation(b.x, Math.sin(time.value * 1.3 + b.x * 0.3 + b.z * 0.2) * 0.07, b.z); buoyMesh.setMatrixAt(i, buoyM); }
       buoyMesh.instanceMatrix.needsUpdate = true;
     }
     // scenery the fog has swallowed is not drawn
@@ -838,7 +850,7 @@ export function createWatervilleWorld(scene) {
     shells: shellSys.list, shellSystem: shellSys, forests, habitats, seeps: reef.seeps,
     kelpAround: (p) => reef.kelpAround(p),
     weedDensity,
-    floorDepth,
+    floorDepth: wvFloorDepth,
     inCave: () => null,
     // the water's surface over `p`: the sea's (0), or the air pocket's under the Wet Barn's roof
     surfaceAt(p) { return inBarn(p) ? BARN.water : 0; },

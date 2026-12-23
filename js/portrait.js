@@ -8,7 +8,7 @@ import { inkPortrait, inkOutline, INK_ON } from './inkstyle.js';   // ink: flat 
 const W = 440, H = 400;                       // a still: nearly square, like its frame on a page; see-through behind the creature
 const FOV = 24;
 // how each one is turned for its still: yaw (nose to the right and a little toward us), pitch (how far we look down on it)
-const POSE = { krill: [1.0, 0.28], sculpin: [0.95, 0.5], smelt: [1.0, 0.18], lump: [1.12, 0.22], icefish: [0.92, 0.24], shiver: [0.76, 0.36], eel: [0.98, 0.3], wolf: [1.02, 0.18], flapjack: [1.02, 0.86], ray: [0.92, 0.72], squib: [0.76, 0.36], jetter: [0.76, 0.36], zip: [0.7, 0.24], ribbon: [0.92, 0.24], dozer: [0.95, 0.3], comet: [0.82, 0.24], tuck: [0.92, 0.22] };
+const POSE = { krill: [1.0, 0.28], sculpin: [0.95, 0.5], smelt: [1.0, 0.18], lump: [1.12, 0.22], icefish: [0.92, 0.24], shiver: [0.76, 0.36], eel: [0.98, 0.3], wolf: [1.02, 0.18], flapjack: [1.02, 0.86], ray: [0.92, 0.72], squib: [0.76, 0.36], jetter: [0.76, 0.36], zip: [0.7, 0.24], ribbon: [0.92, 0.24], dozer: [0.95, 0.3], comet: [0.82, 0.24], tuck: [0.92, 0.22], skipper: [0.62, 0.62], flutter: [1.22, 0.1] };   // sea: (+ skipper, flutter)
 const DEFAULT_POSE = [1.06, 0.2];
 const ROOM = { shiver: 1.2, eel: 1.12, lump: 1.32, squib: 1.2, jetter: 1.2, ray: 1.14, flapjack: 1.1 };   // squid arms and wings move outside the still shape
 

@@ -10,8 +10,8 @@
 //   is where it will be drawn from (js/tame.js places its calm arc there).
 import * as THREE from '../vendor/three.module.min.js';
 import { floorY } from './world.js';
+import { damp } from './util.js';
 
-const damp = (r, dt) => 1 - Math.exp(-r * dt);
 const smooth = (k) => k * k * (3 - 2 * k);
 const EASE_OUT = 3;   // /s at most, easing back to main.js's camera
 

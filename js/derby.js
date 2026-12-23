@@ -65,8 +65,8 @@ export const LINES = {
 // the riders (CHAPTER3.md "The riders"): stallion, coat, the rider's colour on its bonnet (js/stallion.js RIDER_ACCENTS),
 // pace (share of yours, an average round the lap), where on the grid, and their style
 const RIDERS = [
-  { id: 'jinx', horse: 'Thunderfoot', coat: 'midnight', accent: 0x7038ff, base: 0.92, grid: [0, -1], lat: -1.5, acc: 9, lanes: true },
-  { id: 'sunny', horse: 'Biscuit', coat: 'sunpatch', accent: 0xffd23f, base: 0.9, grid: [0, 0], lat: 0, acc: 5, rings: true },
+  { id: 'jinx', horse: 'Thunderfoot', coat: 'midnight', accent: 0x7038ff, base: 0.92, grid: [0, -1], lat: -1.5, acc: 9, lanes: true, early: -0.018 },
+  { id: 'sunny', horse: 'Biscuit', coat: 'sunpatch', accent: 0xffd23f, base: 0.9, grid: [0, 0], lat: 0, acc: 5, rings: true, early: 0.015 },
   { id: 'barnaby', horse: 'Old Molasses', coat: 'mist', accent: 0x2a6bff, base: 0.88, grid: [1, -1], lat: 3, acc: 3.2, late: true },
   { id: 'rosa', horse: 'Comet', coat: 'pearl', accent: 0xf0189c, base: 0.89, grid: [0, 1], lat: -3.5, acc: 5, walls: 2 },
   { id: 'abe', horse: 'Pebblefin', coat: 'mint', accent: 0x7cf03c, base: 0.86, grid: [1, 1], lat: 3.5, acc: 4, wobbly: true },
@@ -470,14 +470,14 @@ export function createDerby(C) {
   // ---------- the state ----------
   // state: 'off' (not derby day) | 'line' (at the line, waiting) | 'lineup' (fading, lining up) | 'count' | 'race' |
   //        'after' (you are home, or called home; the cards) | 'done' (the chapter's race is won and told)
-  let state = 'off', active = false, t = 0, countT = 0, fadeT = 0, raceT = 0, lastHomeT = -1, finCount = 0;
+  let state = 'off', active = false, t = 0, countT = 0, fadeT = 0, raceT = 0, lastHomeT = -1, cheerT = -1, finCount = 0;
   const me = { prog: 0, s: 0, lat: 0, d: 0, done: false, place: 0, time: 0, rings: 0, brushes: 0, bumps: 0, items: 0, item: null, helped: false,
     home: false, near: false, easeT: 0, boostT: 0, boostAdd: 0, grapeT: 0, brushT: 0, brushGap: 0, wobT: 0, stallT: 0, offT: 0, wrongT: 0, kelpWas: false, e0: 1, x: 0, z: 0, lane: null };
   const resc = () => (tier === 'coral' || storyRace() ? byId.sunny : byId.jinx);   // ch3 part 10: who turns back for Abe: Sunny in the story's derby, Jinx in the harder ones
   const tangle = { t: 0, phase: 'none', at: new THREE.Vector3(), prog: 0, win: -1, entered: false, helpT: 0, missed: false, by: null, far: false };
   let after = null, afterT = 0;   // what the after-race is waiting for: { step, t }; the time since it began
   let lineSpot = null, gridAt = [];
-  const GRID_LATS = [0.6, 3.7, 6.8];   // (the grid's three across, kept off the Wet Barn's roof by the pier)
+  const GRID_LATS = [-1, 2.1, 5.2];   // (the grid's three across, kept off the Wet Barn's roof by the pier; ch3 part 8: and off the lane rope, 7 m out, and its buoys)
   const hattieAt = () => lineSpot;
 
   // the line: Ma Hattie's spot (treading water just outside the lane, on the arch's north side) and the grid behind it.
@@ -664,7 +664,7 @@ export function createDerby(C) {
     countEl.textContent = txt; countEl.classList.toggle('ch3-go', go); countEl.classList.remove('hidden', 'pop'); void countEl.offsetWidth; if (!C.calm()) countEl.classList.add('pop');
   }
   function go() {
-    state = 'race'; raceT = 0; finCount = 0; lastHomeT = -1;
+    state = 'race'; raceT = 0; finCount = 0; lastHomeT = -1; cheerT = -1;
     showCount('Go!', true); S.go();
     setMods({ hold: false, flat: true, noUse: true, noOff: true });
     for (const r of riders) { r.mode = 'race'; }
@@ -792,6 +792,9 @@ export function createDerby(C) {
     let k = r.pace;   // ch3 part 10: (the derby's share: js TIERS)
     if (r.lanesNow) k *= jinxRaw;
     if (r.late) k *= r.prog < LEN ? 0.955 : 1.045;   // Barnaby: slow start, strong finish
+    // ch3 part 8: the first derby: Sunny runs second up to the tangle, so riding back for Abe does cost her that place; Jinx
+    // saves Thunderfoot for the last lap. Each has it back after it: their averages round the race, and when they are home, stay
+    if (r.early && !ch3.s.derbyWon) k *= r.prog < LEN + TUNE.TANGLE_S ? 1 + r.early : 1 - r.early * (LEN + TUNE.TANGLE_S) / (LEN - TUNE.TANGLE_S);
     if (r.easy) return k * refNow;                  // Abe, freed: no catching up
     // fair but friendly: far behind you, a little quicker; far ahead, a little easier
     if (!me.done) {
@@ -907,7 +910,8 @@ export function createDerby(C) {
     if (tangle.phase === 'caught') {
       const h = myH(); if (!h) return;
       const d = Math.hypot(h.pos.x - tangle.at.x, h.pos.z - tangle.at.z);
-      if (d < TUNE.HELP_R && !me.done) { if (!tangle.entered) { tangle.entered = true; tangle.win = 0; say('help-window'); } }
+      // (ch3 part 8: or passing him anywhere inside the ropes: he waits toward the inside, so by the outer rope you are 11 m off)
+      if ((d < TUNE.HELP_R || (me.d < 8 && Math.abs(me.prog - tangle.prog) < 5)) && !me.done) { if (!tangle.entered) { tangle.entered = true; tangle.win = 0; say('help-window'); } }
       if (tangle.entered) {
         tangle.win += dt;
         // ch3 part 8: HELP stays 6 s from the moment you are within 10 m, however far on you ride in that time (at racing
@@ -1345,7 +1349,13 @@ export function createDerby(C) {
       tangleSetup();
       tangleStep(dt);
       // the race is called a while after the last rider is home (sat still, or far off): you are last, kindly
-      if (!me.done && ((lastHomeT >= 0 && raceT - lastHomeT > TUNE.TIMEOUT) || raceT > TUNE.CAP)) endRace(true);
+      if (!me.done && ((lastHomeT >= 0 && raceT - lastHomeT > TUNE.TIMEOUT) || raceT > TUNE.CAP)) {
+        // ch3 part 8: every rider gets a cheer, last place too: called where you are, the cheer first, Ma Hattie's card after it
+        if (cheerT < 0) {
+          cheerT = raceT; S.cheer(); fx.spark?.(v1.set(P.pos.x, 1.2, P.pos.z), 18, 0xffe27a, 4);
+          hud.toast('A cheer for you! <small>Every rider gets one, last place too</small>');
+        } else if (raceT - cheerT > 2.2) endRace(true);
+      }
     }
     // Ma Hattie is not talked to mid-race (her TALK would take BUBBLE from your item as you pass the line)
     const hf = CB()?.folk?.hattie, busy = state === 'lineup' || state === 'count' || state === 'race';

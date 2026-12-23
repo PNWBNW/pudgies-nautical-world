@@ -22,9 +22,11 @@ cd "$WT"
 
 # 1. the game build (keep dev/ and docs/ of this branch)
 find "$WT" -mindepth 1 -maxdepth 1 ! -name .git ! -name dev ! -name docs -exec rm -rf {} +
-cp -a /home/user/ch3-build/. "$WT"/ && rm -rf "$WT"/.git.ch3 2>/dev/null || true
+GAME=/home/user/ch3-build; [ -d "$S/ch3c/release/final/build" ] && GAME="$S/ch3c/release/final/build"   # the merged release candidate, once there is one
+cp -a "$GAME"/. "$WT"/ && rm -rf "$WT"/.git.ch3 2>/dev/null || true
 # docs come from main's working copy (the design is written there)
-rm -rf "$WT"/docs && cp -a "$REPO"/docs "$WT"/docs
+DOCS="$REPO"/docs; [ -d "$S/ch3c/release/final/repo/docs" ] && DOCS="$S/ch3c/release/final/repo/docs"
+rm -rf "$WT"/docs && cp -a "$DOCS" "$WT"/docs
 
 # 2. dev/: tests, notes, lab notes, workflow scripts
 D="$WT"/dev; mkdir -p "$D"
@@ -62,7 +64,7 @@ if [ -d "$S/ch3c/release/derbyfix/build" ]; then (cd "$S/ch3c/release" && diff -
 if [ -d "$S/ch3c/release/ink/build" ]; then (cd "$S/ch3c/release" && diff -ruN ink/base ink/build > "$D/labs/release/ink.patch" || true); fi
 if [ -d "$S/preview" ]; then mkdir -p "$D"/labs/preview && cp "$S"/preview/build/js/preview.js "$S"/preview/build/index.html "$S"/preview/*.js "$D"/labs/preview/; fi
 for f in "$S"/ch3c/release/merged/merge.sh "$S"/ch3c/release/prep/*.md; do [ -f "$f" ] && cp "$f" "$D"/labs/release/; done
-for f in "$WF"/scripts/ch3-release-*.js; do [ -f "$f" ] && cp "$f" "$D"/workflows/; done
+for f in "$WF"/scripts/ch3-release-*.js "$WF"/scripts/ch3-final-*.js; do [ -f "$f" ] && cp "$f" "$D"/workflows/; done
 [ -f "$S"/STATUS.md ] && cp "$S"/STATUS.md "$D"/STATUS.md
 
 # 3. privacy and secrets scan: refuse to push if anything turns up

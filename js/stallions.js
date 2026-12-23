@@ -19,7 +19,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { createStallion, COAT_NAMES } from './stallion.js';
 import { floorY } from './world.js';
-import { mulberry32 } from './util.js';
+import { clamp, mulberry32 } from './util.js';
 
 // what the coats are called on screen (the lock ring's name, the toast when one notices you, the catch)
 export const COAT_LABEL = {
@@ -28,7 +28,6 @@ export const COAT_LABEL = {
 };
 const TAU = Math.PI * 2;
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 export function createStallions(C) {
   const { scene, world } = C;
@@ -52,7 +51,7 @@ export function createStallions(C) {
   };
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), camDir = new THREE.Vector3(), eul = new THREE.Euler(0, 0, 0, 'YXZ');
   const all = [];
-  let favT = 0, favToastAt = -99, seedN = 0, cam = null;
+  let favToastAt = -99, seedN = 0, cam = null;
 
   // ---------- the bands' homes: between each Whisper Weed patch and its grape flat, a little out to open water ----------
   const homes = (L.weeds || []).map((w, i) => {
@@ -276,7 +275,7 @@ export function createStallions(C) {
       if (aimed) { best = aimed; bs = aimed.seen; }
       // a favourite: the one that has looked back at you longest just now (it stays yours until another one does)
       if (best && bs >= TUNE.FAV_AFTER && best !== api.fav) {
-        api.fav = best; favT = time;
+        api.fav = best;
         if (time - favToastAt > 6 && C.ch3 && ['grapes', 'catch', 'tame'].includes(C.ch3.s.step)) { favToastAt = time; C.hud?.toast?.(`${api.label(best.coat)} <small>tide stallion</small>`); }
       }
       for (const h of all) drive(h, dt, camera);

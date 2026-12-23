@@ -66,8 +66,7 @@ const DEFAULT_ON = true;   // with nothing saved: on (false: off until 'ink' = '
 const readSwitch = () => {
   try {
     const q = new URLSearchParams(location.search).get('ink');
-    if (q === '0' || q === '1') localStorage.setItem('ink', q);
-    const v = localStorage.getItem('ink');
+    const v = q === '0' || q === '1' ? q : localStorage.getItem('ink');
     return v === null ? DEFAULT_ON : v !== '0';
   } catch (_) { return DEFAULT_ON; }
 };

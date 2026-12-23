@@ -17,12 +17,11 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { RIDE_SEAT } from './penguin.js';
 import { floorY } from './world.js';
+import { clamp, damp } from './util.js';
 import { COAT_NAMES } from './stallion.js';
 import { camDirector } from './ch3cam.js';
 
-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
-const damp = (r, dt) => 1 - Math.exp(-r * dt);
 const STEPS = ['arrive', 'grapes', 'catch', 'tame', 'rideback', 'care', 'mend', 'derby', 'done'];
 const at = (s) => STEPS.indexOf(s);
 const COARSE = !!window.matchMedia?.('(pointer: coarse)').matches;   // (touch first; the keys are named on a keyboard)
@@ -65,6 +64,7 @@ export function createRide(C) {
     FOLLOW: 4.5, FOLLOW_FAR: 40, WAIT_NEAR: 14,
     REST_CLEAR: 16,     // after a finished rest, you this far from the door (and out of the barn) and it may go in again
     LEAP_V: 5.2, G: 13,
+    SHORE_V: 5.5, SHORE_DRAG: 9,   // ch3 part 8: (racing along a shore: slowed to this, at this many m/s a second)
     SAVE_EVERY: 15,
     CAM_BACK: 4.2, CAM_UP: 2.0, CAM_SIDE: 3.6,   // under: behind its right shoulder
     CAM_TOP_BACK: 3.6, CAM_TOP_UP: 2.4, CAM_TOP_SIDE: 5.4, CAM_TOP_LOOK: 4, CAM_TOP_LOOK_Y: -0.2,   // at the top: more to its side
@@ -325,10 +325,11 @@ export function createRide(C) {
     const ox = h.pos.x, oz = h.pos.z;
     h.pos.addScaledVector(v2, dt);
     const fy = floorY(h.pos.x, h.pos.z);
-    if (fy + TUNE.FLOOR > TUNE.SURF + 0.05 || inBarn(h.pos, 1.2)) { h.pos.x = ox; h.pos.z = oz; speed *= 0.5; }   // (the barn: it walks in, to its stall, never ridden)
+    if (mods.flat && tooShallow(h.pos.x, h.pos.z)) alongShore(h, ox, oz, dt);   // ch3 part 8: (racing: a shore turns you along it, never stops you)
+    else if (fy + TUNE.FLOOR > TUNE.SURF + 0.05 || inBarn(h.pos, 1.2)) { h.pos.x = ox; h.pos.z = oz; speed *= 0.5; }   // (the barn: it walks in, to its stall, never ridden)
     else if (h.pos.y < fy + TUNE.FLOOR) h.pos.y = fy + TUNE.FLOOR;
     if (leapV === null && h.pos.y > TUNE.SURF) h.pos.y = TUNE.SURF;
-    if (SOL?.push) {
+    if (SOL?.push && !(mods.flat && overBarn(h.pos))) {   // ch3 part 8: (racing, you ride over the Wet Barn's roof, a metre and more under the course's edge)
       v1.copy(h.pos);
       SOL.push(h.pos, TUNE.BODY_R, v2);
       fwd.set(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp);
@@ -364,6 +365,25 @@ export function createRide(C) {
       dismount('worn');
       C.card?.('Plumb tuckered', '<span class="ch3-p">Your stallion is all worn out and can only walk now. Lead it home to the Wet Barn: a feed, a brush and fresh bedding will set it right.</span>');
     }
+  }
+
+  // ch3 part 8: racing (mods.flat), at the top all the time. Too shallow: slide along the shore, the uphill part of the
+  // move taken out, slowed to SHORE_V at the least and turned the way it slides; never up the beach
+  const tooShallow = (x, z) => floorY(x, z) + TUNE.FLOOR > TUNE.SURF + 0.05;
+  const overBarn = (p) => !!barn && p.x > barn.x0 - 2.6 && p.x < barn.x1 + 2.6 && p.z > barn.z && p.z < barn.z1 + 2.6;
+  function alongShore(h, ox, oz, dt) {
+    let gx = floorY(ox + 1, oz) - floorY(ox - 1, oz), gz = floorY(ox, oz + 1) - floorY(ox, oz - 1);   // uphill
+    const gl = Math.hypot(gx, gz) || 1; gx /= gl; gz /= gl;
+    let mx = h.pos.x - ox, mz = h.pos.z - oz;
+    const into = Math.max(0, mx * gx + mz * gz); mx -= gx * into; mz -= gz * into;
+    // straight along it (and, should the shore bend in ahead, that and a little off it), or wait there while it turns
+    h.pos.x = ox; h.pos.z = oz;
+    for (let off = 0; off < 3; off++) { const x = ox + mx - gx * off * 1.5 * dt, z = oz + mz - gz * off * 1.5 * dt; if (!tooShallow(x, z)) { h.pos.x = x; h.pos.z = z; break; } }
+    if (speed > TUNE.SHORE_V) speed = Math.max(TUNE.SHORE_V, speed - TUNE.SHORE_DRAG * dt);
+    let tx = -gz, tz = gx;
+    const along = tx * Math.sin(yaw) + tz * Math.cos(yaw);
+    if (along < -0.02 || (Math.abs(along) <= 0.02 && steerK > 0)) { tx = -tx; tz = -tz; }
+    yaw += angDiff(Math.atan2(tx - gx * 0.15, tz - gz * 0.15), yaw) * damp(4, dt);
   }
 
   // ---------- after main.js has placed everything ----------

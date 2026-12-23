@@ -87,9 +87,9 @@ export function createAudio() {
       if (!ctx) return;
       // the deeper, the more muffled: 5200 Hz at the surface, ~1100 at 45 m, ~450 at the bottom
       const f = depth < 45 ? 5200 - (depth / 45) * 4100 : 1100 - Math.min(1, (depth - 45) / 55) * 650;
-      // (and ink in the eyes closes it further: everything goes dull until it clears)
-      wet.frequency.setTargetAtTime(Math.max(160, f * (1 - 0.86 * blind)), ctx.currentTime, blind > 0 ? 0.12 : 0.4);
-      ambient.gain.setTargetAtTime((0.16 + Math.min(1, depth / 50) * 0.2) * (1 - 0.45 * blind), ctx.currentTime, 0.5);
+      // (and ink on the mask closes it a little further: everything is duller for a moment, never cut off)
+      wet.frequency.setTargetAtTime(Math.max(160, f * (1 - 0.5 * blind)), ctx.currentTime, blind > 0 ? 0.12 : 0.4);
+      ambient.gain.setTargetAtTime((0.16 + Math.min(1, depth / 50) * 0.2) * (1 - 0.25 * blind), ctx.currentTime, 0.5);
       const d = Math.min(1, Math.max(0, (depth - 42) / 45));
       drone.gain.setTargetAtTime(d * d * (3 - 2 * d) * 0.3, ctx.currentTime, 0.8);
     },
@@ -139,13 +139,13 @@ export function createAudio() {
     ghost() { [[1318.5, 0], [1760, 0.13], [2637, 0.27], [1975.5, 0.42]].forEach(([f, d]) => { tone({ freq: f, dur: 0.9, type: 'sine', vol: 0.055, delay: d, attack: 0.03 }); tone({ freq: f * 2.01, dur: 0.5, type: 'sine', vol: 0.014, delay: d, attack: 0.03 }); }); },
     lamp() { tone({ freq: 1200, dur: 0.04, type: 'square', vol: 0.05 }); },
     // ---- squid ---- (all soft: breathy noise and low, slow-starting notes; `near` 0..1 is how close it happened)
-    // how blinded the diver is, 0..1: the whole mix goes dull (setDepth applies it)
+    // how much ink is on the diver's mask, 0..1: the whole mix goes a little dull (setDepth applies it)
     setBlind(k) { blind = Math.min(1, Math.max(0, k)); },
     // a squid jets off: a short breathy whoosh that falls away
     squidJet(near = 1) { noise({ dur: 0.34, vol: 0.13 * near, from: 900, to: 180, attack: 0.03 }); tone({ freq: 150, to: 70, dur: 0.3, type: 'sine', vol: 0.07 * near, attack: 0.04 }); },
     // ink: a soft, low puff that spreads
     inkPuff(near = 1) { noise({ dur: 0.7, vol: 0.14 * near, from: 520, to: 110, attack: 0.07 }); tone({ freq: 96, to: 58, dur: 0.6, type: 'sine', vol: 0.1 * near, attack: 0.08 }); },
-    // ink in the eyes: a slow dark swell
+    // ink on the mask: a slow dark swell
     blinded() { tone({ freq: 132, to: 66, dur: 1.5, type: 'sine', vol: 0.17, attack: 0.3 }); tone({ freq: 198, to: 99, dur: 1.2, type: 'triangle', vol: 0.04, attack: 0.35, delay: 0.05 }); noise({ dur: 1.3, vol: 0.08, from: 320, to: 90, attack: 0.35 }); },
     // a squid for the bait box: two warm round notes and a little blub
     bait() { tone({ freq: 330, to: 392, dur: 0.22, type: 'sine', vol: 0.15, attack: 0.03, delay: 0.1 }); tone({ freq: 494, to: 523, dur: 0.34, type: 'sine', vol: 0.13, attack: 0.04, delay: 0.26 }); noise({ dur: 0.16, vol: 0.05, from: 500, to: 1300, attack: 0.03, delay: 0.1 }); },

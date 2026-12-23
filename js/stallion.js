@@ -123,7 +123,6 @@ export const MOODS = {
   spooked: { lean: 0.3, neck: 0.36, head: -0.32, tilt: 0, crest: -0.9, flop: 0, ears: 0.9, pin: 0.3, lidU: 0, lidD: 0, wide: 1, mouth: 0.6, blush: -1.6, curl: 1.5, fins: 1.3, finRate: 30, glow: 0.15, bob: 0.02, bobRate: 5, wig: 0, drop: 0.05, gasp: 1 },
 };
 const ALERT = { lean: 0.18, neck: 0.26, head: -0.2, tilt: 0, crest: 1, flop: 0, ears: 1, pin: 0, lidU: 0, lidD: 0, wide: 0.55, mouth: 0.5, blush: 0, curl: 0.15, fins: 0.7, finRate: 9, glow: 0.3, bob: 0.015, bobRate: 1.5, wig: 0, drop: 0.02, gasp: 0 };
-export const MOOD_NAMES = Object.keys(MOODS);
 // taming tells (CHAPTER3.md, Taming): drawn on the body for a moment before a buck
 const RIDE_LIE = [1.1, 1, 0.8, 0.45, 0, 0];   // (ridden: the plumes between the ears lie back down the neck and do not stand up when it is happy or alert, so head-on they are not in front of the rider's face; see the mane in update)
 const RIDE_CARRY = 0.9;   // (ridden and standing: how much lower and further forward the head is carried; see the neck in update)
@@ -333,24 +332,6 @@ function build() {
     const cv = { p: c.p, n: c.n, bw: w };
     const rim = Array.from({ length: n }, (_, k) => { const th = (k / n) * TAU; const d = V3.add(V3.mul(t1, Math.cos(th) * r * sq), V3.mul(t2, Math.sin(th) * r)); return { p: V3.add(rim0.p, d), n: V3.norm(V3.add(c.n, V3.mul(V3.norm(d), 0.7))), bw: w, puff: ch != null ? V3.mul(d, grow) : null, ch }; });
     for (let k = 0; k < n; k++) tri(b, cv, rim[k], rim[(k + 1) % n], SLOTID(slot), glow, 0, ink);
-  };
-  // the outer half of an ellipsoid (eyes and their highlights). ax: out, up, forward axes (unit); rad: along each
-  const dome = (b, c, ax, rad, seg, lat, slot, bw, cst = 0, c0 = c, widen = 0.24) => {
-    const pt = (th, ph) => {   // ph: 0 at the pole (out) .. 90 deg at the rim
-      const l = [Math.cos(ph), Math.sin(ph) * Math.sin(th), Math.sin(ph) * Math.cos(th)];
-      const p = V3.add(c, V3.add(V3.add(V3.mul(ax[0], l[0] * rad[0]), V3.mul(ax[1], l[1] * rad[1])), V3.mul(ax[2], l[2] * rad[2])));
-      const n = V3.norm(V3.add(V3.add(V3.mul(ax[0], l[0] / rad[0]), V3.mul(ax[1], l[1] / rad[1])), V3.mul(ax[2], l[2] / rad[2])));
-      return { p, n, bw, puff: V3.mul(V3.sub(p, c0), widen), ch: CH.eye };
-    };
-    const pole = pt(0, 0);
-    for (let i = 0; i < lat; i++) {
-      const p0 = ((i) / lat) * 1.75, p1 = ((i + 1) / lat) * 1.75;   // a little past the equator, into the head
-      for (let j = 0; j < seg; j++) {
-        const t0 = (j / seg) * TAU, t1 = ((j + 1) / seg) * TAU;
-        if (i === 0) tri(b, pole, pt(t0, p1), pt(t1, p1), SLOTID(slot), 0, cst);
-        else quad(b, pt(t0, p0), pt(t0, p1), pt(t1, p1), pt(t1, p0), SLOTID(slot), 0, cst);
-      }
-    }
   };
   // a fan of ribs (the shoulder fins, the back fin): the ribs are valleys and keep an ink line, the ridges between do
   // not. Seen from both sides.
@@ -792,7 +773,7 @@ export function createStallion(opts = {}) {
   const finDefs = ['finL', 'finR', 'dorsal'].map((n) => { const d = BONES[B[n]]; const dv = new THREE.Vector3(...d.d), nv = new THREE.Vector3(...d.nrm); return { bone: bn(n), twist: dv.clone(), flap: dv.clone().cross(nv).normalize(), sweep: nv.clone().multiplyScalar(Math.sign(nv.clone().cross(dv).z) || 1), side: d.side || 0 }; });
   const bend = (b, a, yaw = 0, roll = 0) => b.rotation.set(-a, yaw, roll);
 
-  let seatBack = 0, ridden = opts.ridden ?? null, held = 0, lidOn = false;
+  let seatBack = 0, ridden = opts.ridden ?? null, held = 0, lidOn = false, sleepy = false;
   function update(dt, state = {}) {
     dt = Math.min(0.1, Math.max(0, dt || 0));
     t += dt;
@@ -801,10 +782,13 @@ export function createStallion(opts = {}) {
     wasSpooked = spooked;
     jolt *= Math.exp(-dt * 5);
     // where the pose is heading: the mood, pushed toward alert / tired by the state, and spooked over all
-    const base = MOODS[mood], tiredLid = Math.min(1, tired * 2);   // (the lids come down early: half tired is plainly heavy-lidded)
+    // (tired: the smile and the blush come early. The upper lid stays up until it is nearly half tired, then comes down in
+    // one go, heavy: a lid resting part way over a big eye read stern, most of all from the front)
+    sleepy = tired > (sleepy ? 0.4 : 0.46);
+    const base = MOODS[mood], early = Math.min(1, tired * 2);
     for (const k in base) {
       let v = base[k];
-      v += (MOODS.tired[k] - v) * (k === 'lidU' || k === 'lidD' ? tiredLid : tired);
+      v += (MOODS.tired[k] - v) * (k === 'lidU' ? +sleepy : k === 'lidD' ? tired * sleepy : k === 'mouth' || k === 'blush' ? early : tired);
       v += (ALERT[k] - v) * alert;
       if (spooked) v = MOODS.spooked[k];
       tgt[k] = v;

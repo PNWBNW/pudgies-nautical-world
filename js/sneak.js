@@ -18,6 +18,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { RIDE_SEAT } from './penguin.js';
 import { floorY } from './world.js';
+import { clamp } from './util.js';
 import { COATS } from './stallion.js';
 
 const CSS = `
@@ -26,7 +27,6 @@ const CSS = `
 @keyframes ch3creep { 50% { box-shadow: 0 0 16px rgba(160, 240, 140, 0.6), inset 0 0 10px rgba(160, 240, 140, 0.35); } }
 @media (prefers-reduced-motion: reduce) { #stick.ch3-creeping .ch3-creep { animation: none; } }
 `;
-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
 export function createSneak(C) {
@@ -341,6 +341,7 @@ export function createSneak(C) {
       if (v.inReach) { v.ringAt = time; ring(h, camera); }
     } else v.inReach = false;
   }
+  const noteRing = (off, x, y, r) => { const s = api.ringSeen ||= {}; s.off = off; s.x = x; s.y = y; s.r = r; };   // (for tests)
   function ring(h, camera) {
     v1.copy(h.pos).addScaledVector(fwd, 0.6).applyMatrix4(camera.matrixWorldInverse);
     const W = window.innerWidth, H = window.innerHeight, focal = H / (2 * Math.tan((camera.fov * Math.PI) / 360));
@@ -352,13 +353,13 @@ export function createSneak(C) {
       const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
       const k = Math.min((W / 2 - m) / Math.abs(dx || 1e-6), (H / 2 - m - 30) / Math.abs(dy || 1e-6));
       hud.setLock({ offscreen: true, x: W / 2 + dx * k, y: H / 2 + dy * k, angle: Math.atan2(dx, -dy) });
-      api.ringSeen = { off: true, x: +x.toFixed(0), y: +y.toFixed(0) };
+      noteRing(true, x, y, 0);
       return;
     }
     const r = clamp((1.6 / -v1.z) * focal, 15, 110);
     // (the coat's name goes above the ring when under it would leave the screen)
     hud.setLock({ x, y, r, state: '', name: label(h), pips: -1, nameUp: y + Math.round(r) + 26 > H - 4 });
-    api.ringSeen = { off: false, x: +x.toFixed(0), y: +y.toFixed(0), r: +r.toFixed(0) };   // (for tests)
+    noteRing(false, x, y, r);
   }
   function land(time) {
     const v = visit; v.state = 'onback'; v.t = 0;
@@ -532,7 +533,7 @@ export function createSneak(C) {
       if (shimT > 0) { shimT -= dt; shimmer.material.opacity = clamp(shimT / 2.2, 0, 1) * 0.85 * (C.calm() ? 0.85 : 0.75 + 0.25 * Math.sin(time * 9)); if (shimT <= 0) shimmer.visible = false; }   // (no flicker with reduced motion)
       // the first time in a patch with grapes down: how to creep
       const zone = creepZone(P);
-      if (zone && dt > 0) C.tip?.('tip-creep', 'Creep: push the left thumb just a little.' + (matchMedia('(pointer: coarse)').matches ? '' : ' <small>Keyboard: hold C to creep.</small>'));
+      if (zone && dt > 0) C.tip?.('tip-creep', matchMedia('(pointer: coarse)').matches ? 'Creep: push the left thumb just a little.' : 'Creep: hold C to go slowly.');
       stickEl?.classList.toggle('ch3-creeping', zone);
       // the fronds: a soft rustle creeping through the weed, a louder crackle going too fast through it near grapes down
       sndT -= dt;
