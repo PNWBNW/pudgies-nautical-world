@@ -1,0 +1,249 @@
+[
+ {
+  "n": 1,
+  "layers": 2,
+  "srcs": [
+   "p01.webp",
+   "svg"
+  ],
+  "par": [],
+  "fx": [],
+  "idle": [
+   "transform"
+  ],
+  "cam": [
+   "transform"
+  ],
+  "whos": []
+ },
+ {
+  "n": 2,
+  "layers": 2,
+  "srcs": [
+   "p02.webp",
+   "svg"
+  ],
+  "par": [],
+  "fx": [],
+  "idle": [
+   "transform"
+  ],
+  "cam": [
+   "transform"
+  ],
+  "whos": []
+ },
+ {
+  "n": 3,
+  "layers": 2,
+  "srcs": [
+   "p03.webp",
+   "svg"
+  ],
+  "par": [],
+  "fx": [],
+  "idle": [
+   "transform"
+  ],
+  "cam": [
+   "transform"
+  ],
+  "whos": []
+ },
+ {
+  "n": 4,
+  "layers": 1,
+  "srcs": [
+   "p04.webp"
+  ],
+  "par": [],
+  "fx": [],
+  "idle": [],
+  "cam": [
+   "transform"
+  ],
+  "whos": []
+ },
+ {
+  "n": 5,
+  "layers": 2,
+  "srcs": [
+   "p05.webp",
+   "svg"
+  ],
+  "par": [],
+  "fx": [],
+  "idle": [
+   "transform"
+  ],
+  "cam": [
+   "transform"
+  ],
+  "whos": []
+ },
+ {
+  "n": 6,
+  "layers": 2,
+  "srcs": [
+   "p06.webp",
+   "svg"
+  ],
+  "par": [],
+  "fx": [],
+  "idle": [
+   "transform"
+  ],
+  "cam": [
+   "transform"
+  ],
+  "whos": []
+ },
+ {
+  "n": 7,
+  "layers": 2,
+  "srcs": [
+   "p07.webp",
+   "svg"
+  ],
+  "par": [],
+  "fx": [],
+  "idle": [
+   "transform"
+  ],
+  "cam": [
+   "transform"
+  ],
+  "whos": []
+ },
+ {
+  "n": 8,
+  "layers": 1,
+  "srcs": [
+   "p08.webp"
+  ],
+  "par": [],
+  "fx": [],
+  "idle": [],
+  "cam": [
+   "transform"
+  ],
+  "whos": []
+ },
+ {
+  "n": 9,
+  "layers": 2,
+  "srcs": [
+   "p09.webp",
+   "svg"
+  ],
+  "par": [],
+  "fx": [],
+  "idle": [
+   "transform"
+  ],
+  "cam": [
+   "transform"
+  ],
+  "whos": []
+ },
+ {
+  "n": 10,
+  "layers": 2,
+  "srcs": [
+   "p10.webp",
+   "svg"
+  ],
+  "par": [],
+  "fx": [],
+  "idle": [
+   "transform"
+  ],
+  "cam": [
+   "transform"
+  ],
+  "whos": []
+ },
+ {
+  "n": 11,
+  "layers": 2,
+  "srcs": [
+   "p11.webp",
+   "svg"
+  ],
+  "par": [],
+  "fx": [],
+  "idle": [
+   "transform"
+  ],
+  "cam": [
+   "transform"
+  ],
+  "whos": []
+ },
+ {
+  "n": 12,
+  "layers": 1,
+  "srcs": [
+   "p12.webp"
+  ],
+  "par": [],
+  "fx": [],
+  "idle": [],
+  "cam": [
+   "transform"
+  ],
+  "whos": []
+ },
+ {
+  "n": 13,
+  "layers": 1,
+  "srcs": [
+   "p13.webp"
+  ],
+  "par": [],
+  "fx": [],
+  "idle": [],
+  "cam": [],
+  "whos": []
+ },
+ {
+  "n": 14,
+  "layers": 1,
+  "srcs": [
+   "p14.webp"
+  ],
+  "par": [],
+  "fx": [],
+  "idle": [],
+  "cam": [
+   "transform"
+  ],
+  "whos": []
+ },
+ {
+  "n": 15,
+  "layers": 1,
+  "srcs": [
+   "p15.webp"
+  ],
+  "par": [],
+  "fx": [],
+  "idle": [],
+  "cam": [],
+  "whos": []
+ },
+ {
+  "n": 16,
+  "layers": 1,
+  "srcs": [
+   "p16.webp"
+  ],
+  "par": [],
+  "fx": [],
+  "idle": [],
+  "cam": [
+   "transform"
+  ],
+  "whos": []
+ }
+]

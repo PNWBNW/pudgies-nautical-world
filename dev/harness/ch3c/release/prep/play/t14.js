@@ -1,0 +1,2 @@
+module.exports = async (page, h) => { await page.goto(h.url); await page.waitForTimeout(1500); await page.click('#start'); await page.waitForTimeout(500);
+  console.log(JSON.stringify(await page.evaluate(() => { const d = window.__dive, out = []; for (let i = 0; i < 25; i++) { d.story.restart(); const t = d.story.target; out.push(Math.round(Math.hypot(t.x, t.z - 16))); } return { max: Math.max(...out), min: Math.min(...out) }; }))); };

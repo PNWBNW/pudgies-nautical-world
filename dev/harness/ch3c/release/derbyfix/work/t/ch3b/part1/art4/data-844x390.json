@@ -1,0 +1,624 @@
+{
+ "data": [
+  {
+   "idx": 0,
+   "cap": "Back at the Berg, the Shardbearer's key is heavy in your satchel.",
+   "capRect": [
+    211,
+    309,
+    633,
+    380
+   ],
+   "capFont": "19.412px",
+   "capVis": "0.396019",
+   "bubbles": [],
+   "imgs": [
+    "assets/stills/blubber/p01.webp",
+    "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A",
+    "assets/stills/blubber/p01-you.webp"
+   ],
+   "drift": [
+    {
+     "n": 20,
+     "disp": "block"
+    }
+   ],
+   "live": "Blubber Bay at dusk. Back at the Berg, the Shardbearer's key is heavy in your satchel.",
+   "vw": 844,
+   "vh": 390,
+   "grants": "[]",
+   "done": 0,
+   "running": 33,
+   "grantsAtShow": "[]"
+  },
+  {
+   "idx": 1,
+   "cap": "",
+   "capRect": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "capFont": "19.412px",
+   "capVis": "1",
+   "bubbles": [
+    {
+     "text": "BrinewickGlass that holds a sun...",
+     "who": "Brinewick",
+     "rect": [
+      380,
+      21,
+      617,
+      84
+     ],
+     "font": "38px",
+     "cls": "st-b st-tl",
+     "colT": "none"
+    }
+   ],
+   "imgs": [
+    "assets/stills/blubber/p02.webp",
+    "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A",
+    "assets/stills/blubber/p02-brine.webp"
+   ],
+   "drift": [
+    {
+     "n": 18,
+     "disp": "block"
+    }
+   ],
+   "live": "Old Brinewick on his porch. Brinewick: Glass that holds a sun... Brinewick: You followed his story this far. Follow its light.",
+   "vw": 844,
+   "vh": 390,
+   "grants": "[]",
+   "done": 0,
+   "running": 28,
+   "grantsAtShow": "[]"
+  },
+  {
+   "idx": 2,
+   "cap": "",
+   "capRect": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "capFont": "19.412px",
+   "capVis": "1",
+   "bubbles": [],
+   "imgs": [
+    "assets/stills/blubber/p03.webp",
+    "assets/stills/blubber/key.webp"
+   ],
+   "drift": [
+    {
+     "n": 18,
+     "disp": "block"
+    }
+   ],
+   "live": "The Lamp House door. The same mark.",
+   "vw": 844,
+   "vh": 390,
+   "grants": "[]",
+   "done": 0,
+   "running": 50,
+   "grantsAtShow": "[]"
+  },
+  {
+   "idx": 3,
+   "cap": "Click.",
+   "capRect": [
+    379,
+    334,
+    465,
+    380
+   ],
+   "capFont": "19.412px",
+   "capVis": "1",
+   "bubbles": [],
+   "imgs": [
+    "assets/stills/blubber/p04.webp",
+    "assets/stills/blubber/p04-bow.webp",
+    "assets/stills/blubber/p04-puff.webp"
+   ],
+   "drift": [],
+   "live": "The key in the lock. Click.",
+   "vw": 844,
+   "vh": 390,
+   "grants": "[]",
+   "done": 0,
+   "running": 4,
+   "grantsAtShow": "[]"
+  },
+  {
+   "idx": 4,
+   "cap": "Nobody has been in here for a very long time.",
+   "capRect": [
+    211,
+    309,
+    633,
+    380
+   ],
+   "capFont": "19.412px",
+   "capVis": "0.39577",
+   "bubbles": [],
+   "imgs": [
+    "assets/stills/blubber/p05.webp",
+    "assets/stills/blubber/p05-hat.webp",
+    "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A"
+   ],
+   "drift": [
+    {
+     "n": 16,
+     "disp": "block"
+    }
+   ],
+   "live": "A dusty room. A hat on a peg. Nobody has been in here for a very long time.",
+   "vw": 844,
+   "vh": 390,
+   "grants": "[]",
+   "done": 0,
+   "running": 26,
+   "grantsAtShow": "[]"
+  },
+  {
+   "idx": 5,
+   "cap": "The Shardbearer's hat.",
+   "capRect": [
+    303,
+    334,
+    541,
+    380
+   ],
+   "capFont": "19.412px",
+   "capVis": "0.33559",
+   "bubbles": [],
+   "imgs": [
+    "assets/stills/blubber/p06.webp",
+    "assets/stills/blubber/p06-hat.webp"
+   ],
+   "drift": [
+    {
+     "n": 12,
+     "disp": "block"
+    }
+   ],
+   "live": "The hat, close up. The Shardbearer's hat.",
+   "vw": 844,
+   "vh": 390,
+   "grants": "[]",
+   "done": 0,
+   "running": 21,
+   "grantsAtShow": "[]"
+  },
+  {
+   "idx": 6,
+   "cap": "",
+   "capRect": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "capFont": "19.412px",
+   "capVis": "1",
+   "bubbles": [],
+   "imgs": [
+    "assets/stills/blubber/p07.webp",
+    "assets/stills/blubber/p07-fold.webp",
+    "assets/stills/blubber/p07-open.webp"
+   ],
+   "drift": [
+    {
+     "n": 10,
+     "disp": "block"
+    }
+   ],
+   "live": "A folded note slides out of the hatband and unfolds.",
+   "vw": 844,
+   "vh": 390,
+   "grants": "[]",
+   "done": 0,
+   "running": 19,
+   "grantsAtShow": "[]"
+  },
+  {
+   "idx": 7,
+   "cap": "",
+   "capRect": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "capFont": "19.412px",
+   "capVis": "1",
+   "bubbles": [],
+   "imgs": [
+    "assets/stills/blubber/p08.webp",
+    "assets/stills/blubber/p08-w1.webp",
+    "assets/stills/blubber/p08-w2.webp",
+    "assets/stills/blubber/p08-w3.webp"
+   ],
+   "drift": [],
+   "live": "The note, in the Shardbearer's hand: \"Note to self: trade Tom Finley the compass. Don't forget this time. — X\"",
+   "vw": 844,
+   "vh": 390,
+   "grants": "[]",
+   "done": 0,
+   "running": 22,
+   "grantsAtShow": "[]"
+  },
+  {
+   "idx": 8,
+   "cap": "",
+   "capRect": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "capFont": "19.412px",
+   "capVis": "1",
+   "bubbles": [],
+   "imgs": [
+    "assets/stills/blubber/p09.webp",
+    "assets/stills/blubber/p09-you.webp",
+    "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A"
+   ],
+   "drift": [
+    {
+     "n": 14,
+     "disp": "block"
+    }
+   ],
+   "live": "You, with the hat and the compass. He never got round to it. You can.",
+   "vw": 844,
+   "vh": 390,
+   "grants": "[]",
+   "done": 0,
+   "running": 26,
+   "grantsAtShow": "[]"
+  },
+  {
+   "idx": 9,
+   "cap": "",
+   "capRect": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "capFont": "19.412px",
+   "capVis": "1",
+   "bubbles": [],
+   "imgs": [
+    "assets/stills/blubber/p10.webp",
+    "assets/stills/blubber/p10-tom.webp",
+    "assets/stills/blubber/p10-boots.webp",
+    "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A",
+    "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A"
+   ],
+   "drift": [
+    {
+     "n": 18,
+     "disp": "block"
+    }
+   ],
+   "live": "Tom Finley outside the general store. Tom: Well, I'll be. That's X's hat. Tom: And that, if my one good eye don't lie, is my compass.",
+   "vw": 844,
+   "vh": 390,
+   "grants": "[]",
+   "done": 0,
+   "running": 53,
+   "grantsAtShow": "[]"
+  },
+  {
+   "idx": 10,
+   "cap": "",
+   "capRect": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "capFont": "19.412px",
+   "capVis": "1",
+   "bubbles": [
+    {
+     "text": "TomHe promised me this a long, long time back. Always said he'd bring it round.",
+     "who": "Tom",
+     "rect": [
+      55,
+      260,
+      759,
+      325
+     ],
+     "font": "38px",
+     "cls": "st-b st-tu",
+     "colT": "matrix(1, 0, 0, 1, 0, -82.3)"
+    },
+    {
+     "text": "Looks like you finished his chore for him.",
+     "who": null,
+     "rect": [
+      55,
+      331,
+      451,
+      380
+     ],
+     "font": "38px",
+     "cls": "st-b",
+     "colT": "matrix(1, 0, 0, 1, 0, -82.3)"
+    }
+   ],
+   "imgs": [
+    "assets/stills/blubber/p11.webp",
+    "assets/stills/blubber/p11-you.webp",
+    "assets/stills/blubber/p11-tom.webp",
+    "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A"
+   ],
+   "drift": [
+    {
+     "n": 16,
+     "disp": "block"
+    }
+   ],
+   "live": "Tom turns the compass over. Tom: He promised me this a long, long time back. Always said he'd bring it round. Tom: Looks like you finished his chore for him.",
+   "vw": 844,
+   "vh": 390,
+   "grants": "[]",
+   "done": 0,
+   "running": 24,
+   "grantsAtShow": "[]"
+  },
+  {
+   "idx": 11,
+   "cap": "",
+   "capRect": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "capFont": "19.412px",
+   "capVis": "1",
+   "bubbles": [
+    {
+     "text": "TomA deal's a deal. Can't ride where you're goin' without these.",
+     "who": "Tom",
+     "rect": [
+      570,
+      50,
+      796,
+      154
+     ],
+     "font": "38px",
+     "cls": "st-b st-tl",
+     "colT": "matrix(1, 0, 0, 1, -19.1, 0)"
+    }
+   ],
+   "imgs": [
+    "assets/stills/blubber/p12.webp",
+    "assets/stills/blubber/p12-saddle.webp",
+    "assets/stills/blubber/p12-tom.webp",
+    "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A"
+   ],
+   "drift": [],
+   "live": "Tom takes a seahorse saddle and bridle down off the wall. Tom: A deal's a deal. Can't ride where you're goin' without these. Tom: Treat that critter kind, now.",
+   "vw": 844,
+   "vh": 390,
+   "grants": "[]",
+   "done": 0,
+   "running": 12,
+   "grantsAtShow": "[]"
+  },
+  {
+   "idx": 12,
+   "cap": "Compass traded. Saddle and bridle received.",
+   "capRect": [
+    211,
+    309,
+    633,
+    380
+   ],
+   "capFont": "19.412px",
+   "capVis": "1",
+   "bubbles": [],
+   "imgs": [
+    "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A",
+    "assets/stills/blubber/p13-a.webp",
+    "assets/stills/blubber/p13-b.webp",
+    "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A"
+   ],
+   "drift": [],
+   "live": "The trade. Compass traded. Saddle and bridle received.",
+   "vw": 844,
+   "vh": 390,
+   "grants": "[12]",
+   "done": 0,
+   "running": 5,
+   "grantsAtShow": "[12]"
+  },
+  {
+   "idx": 13,
+   "cap": "",
+   "capRect": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "capFont": "19.412px",
+   "capVis": "1",
+   "bubbles": [
+    {
+     "text": "TomHead for warm water. There's a place called Waterville, where folks ride the rolling shores on seahorses.",
+     "who": "Tom",
+     "rect": [
+      15,
+      207,
+      381,
+      324
+     ],
+     "font": "38px",
+     "cls": "st-b st-tu",
+     "colT": "matrix(1, 0, 0, 1, 0, -20.2)"
+    },
+    {
+     "text": "Tell 'em Tom sent you.",
+     "who": null,
+     "rect": [
+      15,
+      330,
+      251,
+      380
+     ],
+     "font": "38px",
+     "cls": "st-b",
+     "colT": "matrix(1, 0, 0, 1, 0, -20.2)"
+    }
+   ],
+   "imgs": [
+    "assets/stills/blubber/p14.webp",
+    "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A",
+    "assets/stills/blubber/p14-you.webp",
+    "assets/stills/blubber/p14-tom.webp"
+   ],
+   "drift": [
+    {
+     "n": 14,
+     "disp": "block"
+    }
+   ],
+   "live": "Tom points out to sea. Tom: Head for warm water. There's a place called Waterville, where folks ride the rolling shores on seahorses. Tom: Tell 'em Tom sent you.",
+   "vw": 844,
+   "vh": 390,
+   "grants": "[12]",
+   "done": 0,
+   "running": 21,
+   "grantsAtShow": "[12]"
+  },
+  {
+   "idx": 14,
+   "cap": "",
+   "capRect": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "capFont": "19.412px",
+   "capVis": "1",
+   "bubbles": [],
+   "imgs": [
+    "assets/stills/blubber/p15.webp",
+    "assets/stills/blubber/p15-you.webp",
+    "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A"
+   ],
+   "drift": [
+    {
+     "n": 14,
+     "disp": "block"
+    }
+   ],
+   "live": "You put the hat on. It's a little big. It'll do.",
+   "vw": 844,
+   "vh": 390,
+   "grants": "[12]",
+   "done": 0,
+   "running": 24,
+   "grantsAtShow": "[12]"
+  },
+  {
+   "idx": 15,
+   "cap": "",
+   "capRect": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "capFont": "19.412px",
+   "capVis": "1",
+   "bubbles": [],
+   "imgs": [
+    "assets/stills/blubber/p16.webp",
+    "assets/stills/blubber/p16-ring.webp",
+    "assets/stills/blubber/p16-you.webp",
+    "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A"
+   ],
+   "drift": [
+    {
+     "n": 12,
+     "disp": "block"
+    }
+   ],
+   "live": "You dive off the pier.",
+   "vw": 844,
+   "vh": 390,
+   "grants": "[12]",
+   "done": 0,
+   "running": 40,
+   "grantsAtShow": "[12]"
+  }
+ ],
+ "end": {
+  "s": {
+   "grants": [
+    12
+   ],
+   "done": 1,
+   "playing": false
+  },
+  "overlay": false
+ },
+ "storageSame": true,
+ "stor0": "[[],[]]",
+ "idb": [],
+ "reqs": [
+  "assets/stills/blubber/p01.webp",
+  "assets/stills/blubber/p01-you.webp",
+  "assets/stills/blubber/p02.webp",
+  "assets/stills/blubber/p02-brine.webp",
+  "assets/stills/blubber/p03.webp",
+  "assets/stills/blubber/key.webp",
+  "assets/stills/blubber/p04.webp",
+  "assets/stills/blubber/p04-bow.webp",
+  "assets/stills/blubber/p04-puff.webp",
+  "assets/stills/blubber/p05.webp",
+  "assets/stills/blubber/p05-hat.webp",
+  "assets/stills/blubber/p06.webp",
+  "assets/stills/blubber/p06-hat.webp",
+  "assets/stills/blubber/p07.webp",
+  "assets/stills/blubber/p07-fold.webp",
+  "assets/stills/blubber/p07-open.webp",
+  "assets/stills/blubber/p08.webp",
+  "assets/stills/blubber/p08-w1.webp",
+  "assets/stills/blubber/p08-w2.webp",
+  "assets/stills/blubber/p08-w3.webp",
+  "assets/stills/blubber/p09.webp",
+  "assets/stills/blubber/p09-you.webp",
+  "assets/stills/blubber/p10.webp",
+  "assets/stills/blubber/p10-tom.webp",
+  "assets/stills/blubber/p10-boots.webp",
+  "assets/stills/blubber/p11.webp",
+  "assets/stills/blubber/p11-you.webp",
+  "assets/stills/blubber/p11-tom.webp",
+  "assets/stills/blubber/p12.webp",
+  "assets/stills/blubber/p12-saddle.webp",
+  "assets/stills/blubber/p12-tom.webp",
+  "assets/stills/blubber/p13-a.webp",
+  "assets/stills/blubber/p13-b.webp",
+  "assets/stills/blubber/p14.webp",
+  "assets/stills/blubber/p14-you.webp",
+  "assets/stills/blubber/p14-tom.webp",
+  "assets/stills/blubber/p15.webp",
+  "assets/stills/blubber/p15-you.webp",
+  "assets/stills/blubber/p16.webp",
+  "assets/stills/blubber/p16-ring.webp",
+  "assets/stills/blubber/p16-you.webp"
+ ]
+}

@@ -1,0 +1,28 @@
+module.exports = async (page, h) => {
+  const S = '/tmp/claude-0/s/926375762468/scratchpad/ch3c/release/derbyfix/work/t/shots/';
+  await page.goto(h.url); await page.waitForTimeout(1000);
+  await page.screenshot({ path: S + 'm5-title.png' });
+  await page.tap('#start'); await page.waitForTimeout(800);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+  const inp = () => page.evaluate(() => { const d = window.__dive, s = d.input.state; return { my: +s.moveY.toFixed(2), mx: s.moveX, lx: +s.lookX.toFixed(2), ly: +s.lookY.toFixed(2), yaw: +d.P.yaw.toFixed(2), pitch: +d.P.pitch.toFixed(2), z: +d.P.pos.z.toFixed(1), air: +d.P.air.toFixed(1) }; });
+  await touch('touchStart', [{ x: 90, y: 600, id: 1 }]);
+  await touch('touchMove', [{ x: 130, y: 545, id: 1 }]);
+  await page.waitForTimeout(800);
+  console.log('left only (expect my>0, mx 0, yaw 0):', JSON.stringify(await inp()));
+  await touch('touchStart', [{ x: 130, y: 545, id: 1 }, { x: 290, y: 480, id: 2 }]);
+  await touch('touchMove', [{ x: 130, y: 545, id: 1 }, { x: 335, y: 510, id: 2 }]);
+  await page.waitForTimeout(700);
+  console.log('both (expect lx>0, ly<0, yaw<0, pitch<0):', JSON.stringify(await inp()));
+  await page.screenshot({ path: S + 'm5-play.png' });
+  await touch('touchEnd', [{ x: 130, y: 545, id: 1 }]);
+  await page.waitForTimeout(200);
+  await touch('touchEnd', []);
+  await page.tap('#btnA'); await page.waitForTimeout(250);
+  console.log('after dash tap:', JSON.stringify(await inp()), await page.evaluate(() => window.__dive.P.dashT > 0 || window.__dive.P.cool > 0));
+  await page.waitForTimeout(6000);
+  await page.screenshot({ path: S + 'm5-play2.png' });
+  await page.evaluate(() => { const d = window.__dive; d.setOutfit('scuba'); d.P.air = 90; d.P.pos.set(Math.sin(118 * 0.035) * 14 - 14, -40, 100); d.P.yaw = 0.6; d.P.pitch = -0.35; });
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: S + 'm5-ruins.png' });
+};

@@ -1,0 +1,284 @@
+diff -ruN now/js/derby.js derbyfix/build/js/derby.js
+--- now/js/derby.js	2026-12-22 21:47:55.495210868 +0000
++++ derbyfix/build/js/derby.js	2026-12-23 00:19:04.464402810 +0000
+@@ -52,8 +52,8 @@
+ // the riders (CHAPTER3.md "The riders"): stallion, coat, the rider's colour on its bonnet (js/stallion.js RIDER_ACCENTS),
+ // pace (share of yours, an average round the lap), where on the grid, and their style
+ const RIDERS = [
+-  { id: 'jinx', horse: 'Thunderfoot', coat: 'midnight', accent: 0x7038ff, base: 0.92, grid: [0, -1], lat: -1.5, acc: 9, lanes: true },
+-  { id: 'sunny', horse: 'Biscuit', coat: 'sunpatch', accent: 0xffd23f, base: 0.9, grid: [0, 0], lat: 0, acc: 5, rings: true },
++  { id: 'jinx', horse: 'Thunderfoot', coat: 'midnight', accent: 0x7038ff, base: 0.92, grid: [0, -1], lat: -1.5, acc: 9, lanes: true, early: -0.018 },
++  { id: 'sunny', horse: 'Biscuit', coat: 'sunpatch', accent: 0xffd23f, base: 0.9, grid: [0, 0], lat: 0, acc: 5, rings: true, early: 0.015 },
+   { id: 'barnaby', horse: 'Old Molasses', coat: 'mist', accent: 0x2a6bff, base: 0.88, grid: [1, -1], lat: 3, acc: 3.2, late: true },
+   { id: 'rosa', horse: 'Comet', coat: 'pearl', accent: 0xf0189c, base: 0.89, grid: [0, 1], lat: -3.5, acc: 5, walls: 2 },
+   { id: 'abe', horse: 'Pebblefin', coat: 'mint', accent: 0x7cf03c, base: 0.86, grid: [1, 1], lat: 3.5, acc: 4, wobbly: true },
+@@ -360,18 +360,19 @@
+   // ---------- the state ----------
+   // state: 'off' (not derby day) | 'line' (at the line, waiting) | 'lineup' (fading, lining up) | 'count' | 'race' |
+   //        'after' (you are home, or called home; the cards) | 'done' (the chapter's race is won and told)
+-  let state = 'off', active = false, t = 0, countT = 0, fadeT = 0, raceT = 0, lastHomeT = -1, finCount = 0;
++  let state = 'off', active = false, t = 0, countT = 0, fadeT = 0, raceT = 0, lastHomeT = -1, cheerT = -1, finCount = 0;
+   const me = { prog: 0, s: 0, lat: 0, d: 0, done: false, place: 0, time: 0, rings: 0, brushes: 0, bumps: 0, items: 0, item: null, helped: false,
+     home: false, near: false, easeT: 0, boostT: 0, boostAdd: 0, grapeT: 0, brushT: 0, brushGap: 0, wobT: 0, stallT: 0, offT: 0, wrongT: 0, kelpWas: false, e0: 1, x: 0, z: 0, lane: null };
+   const tangle = { t: 0, phase: 'none', at: new THREE.Vector3(), prog: 0, win: -1, entered: false, helpT: 0, missed: false, by: null, far: false };
+   let after = null, afterT = 0;   // what the after-race is waiting for: { step, t }; the time since it began
+   let lineSpot = null, gridAt = [];
+-  const GRID_LATS = [0.6, 3.7, 6.8];   // (the grid's three across, kept off the Wet Barn's roof by the pier)
++  const GRID_LATS = [-1, 2.1, 5.2];   // (the grid's three across, kept off the Wet Barn's roof by the pier; ch3 part 8: and off the lane rope, 7 m out, and its buoys)
+   const hattieAt = () => lineSpot;
+ 
+   // the line: Ma Hattie's spot (treading water just outside the lane, by the arch's north post) and the grid behind it
++  const LINE_S = 4;   // ch3 part 8: (just past the arch, clear of its post and of the buoy by it: a stallion turned to her at the line has room)
+   if (ok) {
+-    posAt(LEN - 3, 9.3, v1); sample(LEN - 3);
++    posAt(LINE_S, 9, v1); sample(LINE_S);
+     lineSpot = { x: v1.x, z: v1.z, yaw: Math.atan2(-Q.tz, Q.tx), turn: true };
+     gridAt = [];
+     for (const row of [0, 1]) for (const lat of GRID_LATS) { const s = LEN - TUNE.GRID[row]; posAt(s, lat, v1); sample(s); gridAt.push({ row, k: GRID_LATS.indexOf(lat) - 1, lat, s, x: v1.x, z: v1.z, yaw: Math.atan2(Q.tx, Q.tz) }); }
+@@ -485,7 +486,7 @@
+     countEl.textContent = txt; countEl.classList.toggle('ch3-go', go); countEl.classList.remove('hidden', 'pop'); void countEl.offsetWidth; if (!C.calm()) countEl.classList.add('pop');
+   }
+   function go() {
+-    state = 'race'; raceT = 0; finCount = 0; lastHomeT = -1;
++    state = 'race'; raceT = 0; finCount = 0; lastHomeT = -1; cheerT = -1;
+     showCount('Go!', true); S.go();
+     setMods({ hold: false, flat: true, noUse: true, noOff: true });
+     for (const r of riders) { r.mode = 'race'; }
+@@ -612,6 +613,9 @@
+     let k = r.base;
+     if (r.lanes) k *= jinxRaw;
+     if (r.late) k *= r.prog < LEN ? 0.955 : 1.045;   // Barnaby: slow start, strong finish
++    // ch3 part 8: the first derby: Sunny runs second up to the tangle, so riding back for Abe does cost her that place; Jinx
++    // saves Thunderfoot for the last lap. Each has it back after it: their averages round the race, and when they are home, stay
++    if (r.early && !ch3.s.derbyWon) k *= r.prog < LEN + TUNE.TANGLE_S ? 1 + r.early : 1 - r.early * (LEN + TUNE.TANGLE_S) / (LEN - TUNE.TANGLE_S);
+     if (r.easy) return k * TUNE.REF;                  // Abe, freed: no catching up
+     // fair but friendly: far behind you, a little quicker; far ahead, a little easier
+     if (!me.done) {
+@@ -718,7 +722,8 @@
+     if (tangle.phase === 'caught') {
+       const h = myH(); if (!h) return;
+       const d = Math.hypot(h.pos.x - tangle.at.x, h.pos.z - tangle.at.z);
+-      if (d < TUNE.HELP_R && !me.done) { if (!tangle.entered) { tangle.entered = true; tangle.win = 0; say('help-window'); } }
++      // (ch3 part 8: or passing him anywhere inside the ropes: he waits toward the inside, so by the outer rope you are 11 m off)
++      if ((d < TUNE.HELP_R || (me.d < 8 && Math.abs(me.prog - tangle.prog) < 5)) && !me.done) { if (!tangle.entered) { tangle.entered = true; tangle.win = 0; say('help-window'); } }
+       if (tangle.entered) {
+         tangle.win += dt;
+         // ch3 part 8: HELP stays 6 s from the moment you are within 10 m, however far on you ride in that time (at racing
+@@ -915,11 +920,11 @@
+   // you, beside Ma Hattie at the line (within TALK of her, turned to her, clear of the grid's front row)
+   function placeAtLine() {
+     const rd = R(); if (!rd || !lineSpot) return;
+-    posAt(LEN - 4, 4.6, v1);
++    posAt(LINE_S - 1, 4.3, v1);   // ch3 part 8: (all of it inside the lane rope, clear of the arch's post and the buoys)
+     const yaw = Math.atan2(lineSpot.x - v1.x, lineSpot.z - v1.z);
+     rd.warp?.(v1.x, v1.z, yaw);
+     if (!mounted() && C.P?.pos) { C.P.pos.set(v1.x + Math.sin(yaw) * 1.5, SURF, v1.z + Math.cos(yaw) * 1.5); C.P.vel?.set(0, 0, 0); }
+-    me.prog = -4; me.s = wrapS(me.prog); me.lat = 4.6; me.home = false; me.done = false;
++    me.prog = LINE_S - 1; me.s = wrapS(me.prog); me.lat = 4.3; me.home = false; me.done = false;
+   }
+   // ch3 part 8: home under the arch, you ride on a few metres past it and stop there, so the camera behind you is
+   // clear of the arch's pennants (and the riders still coming home go round you)
+@@ -1092,7 +1097,13 @@
+       tangleSetup();
+       tangleStep(dt);
+       // the race is called a while after the last rider is home (sat still, or far off): you are last, kindly
+-      if (!me.done && ((lastHomeT >= 0 && raceT - lastHomeT > TUNE.TIMEOUT) || raceT > TUNE.CAP)) endRace(true);
++      if (!me.done && ((lastHomeT >= 0 && raceT - lastHomeT > TUNE.TIMEOUT) || raceT > TUNE.CAP)) {
++        // ch3 part 8: every rider gets a cheer, last place too: called where you are, the cheer first, Ma Hattie's card after it
++        if (cheerT < 0) {
++          cheerT = raceT; S.cheer(); fx.spark?.(v1.set(P.pos.x, 1.2, P.pos.z), 18, 0xffe27a, 4);
++          hud.toast('A cheer for you! <small>Every rider gets one, last place too</small>');
++        } else if (raceT - cheerT > 2.2) endRace(true);
++      }
+     }
+     // Ma Hattie is not talked to mid-race (her TALK would take BUBBLE from your item as you pass the line)
+     const hf = CB()?.folk?.hattie, busy = state === 'lineup' || state === 'count' || state === 'race';
+diff -ruN now/js/ride.js derbyfix/build/js/ride.js
+--- now/js/ride.js	2026-12-22 15:17:54.134910618 +0000
++++ derbyfix/build/js/ride.js	2026-12-22 23:49:04.356048418 +0000
+@@ -65,6 +65,7 @@
+     FOLLOW: 4.5, FOLLOW_FAR: 40, WAIT_NEAR: 14,
+     REST_CLEAR: 16,     // after a finished rest, you this far from the door (and out of the barn) and it may go in again
+     LEAP_V: 5.2, G: 13,
++    SHORE_V: 5.5, SHORE_DRAG: 9,   // ch3 part 8: (racing along a shore: slowed to this, at this many m/s a second)
+     SAVE_EVERY: 15,
+     CAM_BACK: 4.2, CAM_UP: 2.0, CAM_SIDE: 3.6,   // under: behind its right shoulder
+     CAM_TOP_BACK: 3.6, CAM_TOP_UP: 2.4, CAM_TOP_SIDE: 5.4, CAM_TOP_LOOK: 4, CAM_TOP_LOOK_Y: -0.2,   // at the top: more to its side
+@@ -325,10 +326,11 @@
+     const ox = h.pos.x, oz = h.pos.z;
+     h.pos.addScaledVector(v2, dt);
+     const fy = floorY(h.pos.x, h.pos.z);
+-    if (fy + TUNE.FLOOR > TUNE.SURF + 0.05 || inBarn(h.pos, 1.2)) { h.pos.x = ox; h.pos.z = oz; speed *= 0.5; }   // (the barn: it walks in, to its stall, never ridden)
++    if (mods.flat && tooShallow(h.pos.x, h.pos.z)) alongShore(h, ox, oz, dt);   // ch3 part 8: (racing: a shore turns you along it, never stops you)
++    else if (fy + TUNE.FLOOR > TUNE.SURF + 0.05 || inBarn(h.pos, 1.2)) { h.pos.x = ox; h.pos.z = oz; speed *= 0.5; }   // (the barn: it walks in, to its stall, never ridden)
+     else if (h.pos.y < fy + TUNE.FLOOR) h.pos.y = fy + TUNE.FLOOR;
+     if (leapV === null && h.pos.y > TUNE.SURF) h.pos.y = TUNE.SURF;
+-    if (SOL?.push) {
++    if (SOL?.push && !(mods.flat && overBarn(h.pos))) {   // ch3 part 8: (racing, you ride over the Wet Barn's roof, a metre and more under the course's edge)
+       v1.copy(h.pos);
+       SOL.push(h.pos, TUNE.BODY_R, v2);
+       fwd.set(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp);
+@@ -366,6 +368,25 @@
+     }
+   }
+ 
++  // ch3 part 8: racing (mods.flat), at the top all the time. Too shallow: slide along the shore, the uphill part of the
++  // move taken out, slowed to SHORE_V at the least and turned the way it slides; never up the beach
++  const tooShallow = (x, z) => floorY(x, z) + TUNE.FLOOR > TUNE.SURF + 0.05;
++  const overBarn = (p) => !!barn && p.x > barn.x0 - 2.6 && p.x < barn.x1 + 2.6 && p.z > barn.z && p.z < barn.z1 + 2.6;
++  function alongShore(h, ox, oz, dt) {
++    let gx = floorY(ox + 1, oz) - floorY(ox - 1, oz), gz = floorY(ox, oz + 1) - floorY(ox, oz - 1);   // uphill
++    const gl = Math.hypot(gx, gz) || 1; gx /= gl; gz /= gl;
++    let mx = h.pos.x - ox, mz = h.pos.z - oz;
++    const into = Math.max(0, mx * gx + mz * gz); mx -= gx * into; mz -= gz * into;
++    // straight along it (and, should the shore bend in ahead, that and a little off it), or wait there while it turns
++    h.pos.x = ox; h.pos.z = oz;
++    for (let off = 0; off < 3; off++) { const x = ox + mx - gx * off * 1.5 * dt, z = oz + mz - gz * off * 1.5 * dt; if (!tooShallow(x, z)) { h.pos.x = x; h.pos.z = z; break; } }
++    if (speed > TUNE.SHORE_V) speed = Math.max(TUNE.SHORE_V, speed - TUNE.SHORE_DRAG * dt);
++    let tx = -gz, tz = gx;
++    const along = tx * Math.sin(yaw) + tz * Math.cos(yaw);
++    if (along < -0.02 || (Math.abs(along) <= 0.02 && steerK > 0)) { tx = -tx; tz = -tz; }
++    yaw += angDiff(Math.atan2(tx - gx * 0.15, tz - gz * 0.15), yaw) * damp(4, dt);
++  }
++
+   // ---------- after main.js has placed everything ----------
+   function update(dt, P, time, camera) {
+     now = time;
+diff -ruN now/js/waterville.js derbyfix/build/js/waterville.js
+--- now/js/waterville.js	2026-12-22 06:36:35.866406329 +0000
++++ derbyfix/build/js/waterville.js	2026-12-23 00:00:27.388708434 +0000
+@@ -120,7 +120,13 @@
+   if (qd < 1.6) d = Math.max(d, lerp(d, WV.dip.floor - 0.6 * qd * qd, Math.pow(smoothstep(1.6, 0.35, qd), 0.8)));
+   return d;
+ }
+-export function wvFloorDepth(x, z) { return clamp(rawDepth(x, z), 0.8, WV_WORLD.maxDepth); }
++// ch3 part 8: the derby's course is ridden rope to rope, so it is 2 m deep or more all the way across and a little past the
++// ropes (off Marlow's north shore it shelved to 1.2 m, too shallow for a stallion), rising again to the beach outside them.
++// `plainDepth` is the lagoon without that: what grows is still placed by it (so nothing else moves), then set on the floor.
++const RIDE_DEPTH = 2.15;
++const plainDepth = (x, z) => clamp(rawDepth(x, z), 0.8, WV_WORLD.maxDepth);
++function rideDepth(x, z, d) { if (d >= RIDE_DEPTH) return d; const cd = courseDist(x, z); return cd < 13 ? lerp(d, RIDE_DEPTH, smoothstep(13, 8.6, cd)) : d; }
++export function wvFloorDepth(x, z) { return rideDepth(x, z, plainDepth(x, z)); }
+ 
+ // How far a point is inside the swimmable area (metres; < 0 past the edge), and which way is back in.
+ export function wvEdge(x, z, out) {
+@@ -191,7 +197,8 @@
+ }
+ 
+ export function createWatervilleWorld(scene) {
+-  const floorDepth = wvFloorDepth, fyAt = (x, z) => -wvFloorDepth(x, z);
++  const floorDepth = plainDepth, fyAt = (x, z) => -wvFloorDepth(x, z);
++  const sunk = (x, z) => { const d = plainDepth(x, z); return d - rideDepth(x, z, d); };   // ch3 part 8: (how far the ride's channel lowers the floor here: 0 but off Marlow's north shore)
+   const time = { value: 0 };
+   const rand = mulberry32(20261220);
+   const group = new THREE.Group();
+@@ -227,7 +234,7 @@
+   const fgeo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG);
+   fgeo.rotateX(-Math.PI / 2);
+   const fp = fgeo.attributes.position;
+-  for (let i = 0; i < fp.count; i++) fp.setY(i, -floorDepth(fp.getX(i), fp.getZ(i)));
++  for (let i = 0; i < fp.count; i++) fp.setY(i, -wvFloorDepth(fp.getX(i), fp.getZ(i)));
+   fgeo.computeVertexNormals();
+   const fnor = fgeo.attributes.normal, fcol = new Float32Array(fp.count * 3);
+   const sandA = new THREE.Color('#f3d99c'), sandB = new THREE.Color('#fbe9be'), grassC = new THREE.Color('#b7c47c'), rubble = new THREE.Color('#efbfa6');
+@@ -424,7 +431,8 @@
+     // the roof's footprint, so the barn is one plain block at every depth and a swimmer sliding along a side goes on
+     // round the corner (a post standing just off the corner made a notch with the roof that pinned them). Solid only
+     // above the eaves (below them the walls are), never poking out past them
+-    for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) {
++    // (ch3 part 8: the two south ones only: the north ones came up inside the derby's ropes, holding up nothing)
++    for (const [x, z] of [[x0, z0], [x1, z0]]) {
+       piles.push(['c', x, eave + 0.3, z, x, 0.9, z, 0.2]);
+       barnParts.push({ geo: new THREE.CylinderGeometry(0.2, 0.2, 0.9 - y0, 7), pos: [x, (0.9 + y0) / 2, z], color: '#8a6a4c' });
+     }
+@@ -438,17 +446,20 @@
+     box(PIER.x0 - 5, 1.7, PIER.z + PIER.w / 2 - 0.06, PIER.x0 - 3, 2.8, PIER.z + PIER.w / 2 + 0.06, '#e9dcc0');
+     // the derby arch: two posts standing in the water either side of the course, a beam and a row of pennants
+     {
+-      const [ax, az] = WV.course[0], [bx, bz] = WV.course[1], dl = Math.hypot(bx - ax, bz - az), px = (bz - az) / dl, pz = -(bx - ax) / dl;
+-      const posts = [[ax + px * 7, az + pz * 7], [ax - px * 7, az - pz * 7]];
++      // ch3 part 8: (just outside the ropes, was 7, on them: a rider by the rope bumped a post; and turned halfway to square
++      // with the course as it crosses the line, it stood 20 degrees off)
++      const OUT = 8.7, [ax, az] = WV.course[0], [bx, bz] = WV.course[1], pts = course().pts, a = pts[pts.length - 1], b = pts[1];
++      const d1 = Math.hypot(bx - ax, bz - az), d2 = Math.hypot(b.x - a.x, b.z - a.z), ux = (bx - ax) / d1 + (b.x - a.x) / d2, uz = (bz - az) / d1 + (b.z - a.z) / d2, dl = Math.hypot(ux, uz), px = uz / dl, pz = -ux / dl;
++      const posts = [[ax + px * OUT, az + pz * OUT], [ax - px * OUT, az - pz * OUT]];
+       for (const [x, z] of posts) {
+         const fy = fyAt(x, z) - 0.3;
+         piles.push(['c', x, fy, z, x, 3.6, z, 0.3]);
+         barnParts.push({ geo: new THREE.CylinderGeometry(0.3, 0.36, 3.6 - fy, 9), pos: [x, (3.6 + fy) / 2, z], color: '#f2ead8' });
+         for (let y = fy + 0.6, k = 0; y < 3.4; y += 0.9, k++) barnParts.push({ geo: new THREE.CylinderGeometry(0.33, 0.33, 0.3, 9), pos: [x, y, z], color: k % 2 ? '#ff6a5a' : '#3a8ad0' });
+       }
+-      const len = 14.6, mx = ax, mz = az, ry = Math.atan2(px, pz);
++      const len = OUT * 2 + 0.6, mx = ax, mz = az, ry = Math.atan2(px, pz);
+       barnParts.push({ geo: new THREE.BoxGeometry(0.4, 0.55, len), pos: [mx, 3.7, mz], rot: [0, ry, 0], color: '#c8574a' });
+-      for (let k = -6; k <= 6; k++) barnParts.push({ geo: new THREE.ConeGeometry(0.28, 0.7, 4), pos: [mx + px * k, 3.15, mz + pz * k], rot: [Math.PI, ry, 0], color: ['#ffd23f', '#ff6a5a', '#3a8ad0', '#5fe0a8'][(k + 8) % 4] });
++      for (let k = -7; k <= 7; k++) barnParts.push({ geo: new THREE.ConeGeometry(0.28, 0.7, 4), pos: [mx + px * k, 3.15, mz + pz * k], rot: [Math.PI, ry, 0], color: ['#ffd23f', '#ff6a5a', '#3a8ad0', '#5fe0a8'][(k + 8) % 4] });
+     }
+     const pm = solids.add(makeMass({ name: 'pier pilings', kind: 'wood', solid: piles, k: 0.05 }));
+     look.set(pm, { pier: true });
+@@ -477,7 +488,7 @@
+   const COURSE = course(), WEEDS = weeds();
+   const forests = WEEDS.map((w) => ({ name: 'Whisper Weed ' + w.id, x: w.x, z: w.z, r: Math.max(w.w, w.h) * 0.55 }));
+   const vents = [];
+-  const reef = createReef({ group, time, floorDepth, solids, colliders, vents, gradient, bare: true, forests, forestAt: weedDensity });
++  const reef = createReef({ group, time, floorDepth: wvFloorDepth, solids, colliders, vents, gradient, bare: true, forests, forestAt: weedDensity });
+   const blocked = reef.blocked, tc = new THREE.Color(), tn = new THREE.Vector3();
+   const up = (x, z, k = 1) => tn.set((floorDepth(x + 1, z) - floorDepth(x - 1, z)) * 0.5 * k, 1, (floorDepth(x, z + 1) - floorDepth(x, z - 1)) * 0.5 * k).normalize().clone();
+   const inside = (x, z, m = 4) => wvEdge(x, z) > -m;
+@@ -487,7 +498,7 @@
+   const onCourse = (x, z, m = 5) => courseDist(x, z) < m;   // the course itself stays clear of anything a rider would hit
+   const nearBarn = (x, z, m = 2) => x > BARN.x0 - m && x < BARN.x1 + m && z > BARN.z0 - m && z < BARN.z1 + m;
+   const keepOut = (x, z) => nearBarn(x, z, 2.5) || (x < PIER.x0 + 2 && x > PIER.x1 - 2 && Math.abs(z - PIER.z) < 3.5);
+-  const put = (name, x, y, z, ry, sx, sy, sz, color, upv) => reef.put(name, x, y, z, ry, sx, sy, sz, color, upv);
++  const put = (name, x, y, z, ry, sx, sy, sz, color, upv) => reef.put(name, x, y + sunk(x, z), z, ry, sx, sy, sz, color, upv);   // ch3 part 8: (+ sunk: on the floor as it is)
+   // boulders, rocks and pebbles
+   {
+     const r = mulberry32(1301), bigRocks = [];
+@@ -497,8 +508,9 @@
+       if (d < 1.6 || !inside(x, z, 8) || r() > 0.2 + 0.8 * smoothstep(0.56, 0.68, fbm2(x * 0.026 - 31, z * 0.026 + 17, 2)) || blocked(x, -d + 0.5, z) || keepOut(x, z) || onCourse(x, z, 7)) continue;
+       const big = r() < 0.22 && d > 3.2, s = big ? 1.5 + r() * 2 : 0.4 + r() * 1.1;
+       if (big && up(x, z).y < 0.85) continue;
+-      const at = put(big ? 'rockL' : 'rockS', x, -d + s * 0.25, z, r() * 6.283, s * (0.8 + r() * 0.6), s * (0.5 + r() * 0.5), s * (0.8 + r() * 0.6), rockTint(d), new THREE.Vector3(r() - 0.5, 1.2, r() - 0.5).normalize());
+-      if (big) { colliders.push({ kind: 'rock', x, y: -d + s * 0.25, z, r: s * 0.82, boulder: true }); bigRocks.push(at); if (r() < 0.3) habitats.push({ kind: 'reef', x, y: -d + s + 1, z, r: s + 3 }); }
++      const deep = big && onCourse(x, z, 12) ? 1.7 : 0;   // ch3 part 8: (one by the ropes sits deeper in the sand, clear under a ridden stallion)
++      const at = put(big ? 'rockL' : 'rockS', x, -d + s * 0.25 - deep, z, r() * 6.283, s * (0.8 + r() * 0.6), s * (0.5 + r() * 0.5), s * (0.8 + r() * 0.6), rockTint(d), new THREE.Vector3(r() - 0.5, 1.2, r() - 0.5).normalize());
++      if (big) { colliders.push({ kind: 'rock', x, y: -d + s * 0.25 - deep, z, r: s * 0.82, boulder: true }); bigRocks.push(at); if (r() < 0.3) habitats.push({ kind: 'reef', x, y: -d + s + 1, z, r: s + 3 }); }
+       n++;
+     }
+     reef.solidRocks(bigRocks);
+@@ -576,7 +588,7 @@
+       for (let i = 0; i < want; i++) {
+         const a = r() * 6.283, q = Math.sqrt(r()) * gr, x = gx + Math.cos(a) * q, z = gz + Math.sin(a) * q, d = floorDepth(x, z);
+         if (d < 1.4 || blocked(x, -d + 0.4, z) || keepOut(x, z) || onCourse(x, z, 6)) continue;
+-        reef.coral(pick(r, KINDS), x, -d, z, r, 0.9 + r() * 0.5, up(x, z, 0.6));
++        reef.coral(pick(r, KINDS), x, -d + sunk(x, z), z, r, 0.9 + r() * 0.5, up(x, z, 0.6));
+       }
+       habitats.push({ kind: 'reef', x: gx, y: -floorDepth(gx, gz) + 2, z: gz, r: gr * 0.8 });
+     }
+@@ -584,7 +596,7 @@
+     for (let i = 0, n = 0; n < 240 && i < 9000; i++) {
+       const { x, z } = sample(r), d = floorDepth(x, z);
+       if (d < 1.6 || d > 14 || !inside(x, z, 8) || blocked(x, -d + 0.4, z) || keepOut(x, z) || onCourse(x, z, 6)) continue;
+-      reef.coral(pick(r, KINDS), x, -d, z, r, 0.8 + r() * 0.6, up(x, z, 0.6)); n++;
++      reef.coral(pick(r, KINDS), x, -d + sunk(x, z), z, r, 0.8 + r() * 0.6, up(x, z, 0.6)); n++;
+     }
+     // sea stars, urchins and cucumbers
+     for (let i = 0, n = 0; n < 220 && i < 9000; i++) {
+@@ -616,7 +628,7 @@
+         const { x, z } = sample(sr), d = floorDepth(x, z);
+         if (d < d0 || d >= d1 || !inside(x, z, 10) || blocked(x, -d + 0.5, z) || keepOut(x, z) || placed.some((q) => (q[0] - x) ** 2 + (q[1] - z) ** 2 < 140)) continue;
+         if (colliders.some((cl) => cl.kind === 'rock' && Math.hypot(cl.x - x, cl.z - z) < cl.r + 0.8)) continue;
+-        placed.push([x, z]); shellSys.add(x, -d + 0.12, z, value); n++;
++        placed.push([x, z]); shellSys.add(x, -d + sunk(x, z) + 0.12, z, value); n++;
+       }
+     }
+     // one in the Wet Barn, in a stall (a 5)
+@@ -824,7 +836,7 @@
+     shells: shellSys.list, shellSystem: shellSys, forests, habitats, seeps: reef.seeps,
+     kelpAround: (p) => reef.kelpAround(p),
+     weedDensity,
+-    floorDepth,
++    floorDepth: wvFloorDepth,
+     inCave: () => null,
+     // the water's surface over `p`: the sea's (0), or the air pocket's under the Wet Barn's roof
+     surfaceAt(p) { return inBarn(p) ? BARN.water : 0; },

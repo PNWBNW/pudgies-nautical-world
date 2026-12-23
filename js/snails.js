@@ -43,16 +43,16 @@ export const SNAIL_LINES = {
 };
 // each snail's colours (shell, its stripe's tint on the shell, soft body); s8 is Old Wanderer: big, old, sun-faded
 const LOOK = {
-  s1: { shell: '#ff7f98', body: '#ffe2cf', label: 'coral pink' },
-  s2: { shell: '#ffc93a', body: '#fff0d6', label: 'sunny yellow' },
-  s3: { shell: '#a878e6', body: '#f6e6ff', label: 'lilac' },
-  s4: { shell: '#3fcfb0', body: '#fff1dc', label: 'mint' },
-  s5: { shell: '#ff8a3d', body: '#ffe9d8', label: 'tangerine' },
-  s6: { shell: '#4f9dff', body: '#fff2e2', label: 'sky blue' },
-  s7: { shell: '#f0506e', body: '#ffe6da', label: 'rose' },
-  s8: { shell: '#c2a468', body: '#eadcc4', label: 'old gold' },
+  s1: { shell: '#ff6f8e', body: '#ffc7a6', label: 'coral pink' },
+  s2: { shell: '#ffc22a', body: '#ffd0a0', label: 'sunny yellow' },
+  s3: { shell: '#9d6ae6', body: '#f2c4e8', label: 'lilac' },
+  s4: { shell: '#2fc9a6', body: '#ffcfa8', label: 'mint' },
+  s5: { shell: '#ff7d2e', body: '#ffd3b0', label: 'tangerine' },
+  s6: { shell: '#3f8fff', body: '#ffc9b0', label: 'sky blue' },
+  s7: { shell: '#ee4468', body: '#ffd2bc', label: 'rose' },
+  s8: { shell: '#c29a58', body: '#e8c9a4', label: 'old gold' },
 };
-const BABY_TINTS = ['#ffb3c6', '#ffe08a', '#c9b3ff', '#9fe8d2', '#ffc49a', '#a8d0ff'];   // Old Wanderer's little ones
+const BABY_TINTS = ['#ff8fb0', '#ffd24a', '#b394ff', '#5fdcbc', '#ffa66a', '#7fb4ff'];   // Old Wanderer's little ones
 const SLUG_TINTS = ['#b06cff', '#ffcf3a', '#5fb8ff', '#ff6fae', '#7fe07a', '#ff9a4a'];
 
 const CSS = `
@@ -147,7 +147,7 @@ function charmSvg() {
 
 // ---------- the 3D snail (unit: about a metre from tail to head; scaled down to ~0.2 m) ----------
 // its own space: +z the way it faces, +y away from what it clings to (the foot on y 0)
-const SHELL_C = new THREE.Vector3(0, 0.4, -0.1);
+const SHELL_C = new THREE.Vector3(0, 0.42, -0.06);
 function shellGeometry() {
   // a spiral tube in the y-z plane, wide at the opening (by the foot) and narrowing to the centre, a little proud to
   // one side; pale and deep stripes along it (the instance colour tints them)
@@ -211,9 +211,9 @@ function bodyGeometry() {
 function stalkGeometry() {
   return mergeColored([
     { geo: new THREE.CylinderGeometry(0.02, 0.028, 0.24, 6), pos: [0, 0.12, 0], color: '#ffffff' },
-    { geo: new THREE.SphereGeometry(0.06, 10, 8), pos: [0, 0.27, 0], color: '#ffffff' },
-    { geo: new THREE.SphereGeometry(0.034, 8, 6), pos: [0, 0.275, 0.04], color: '#0c1220' },
-    { geo: new THREE.SphereGeometry(0.012, 5, 4), pos: [0.014, 0.295, 0.068], color: '#ffffff' },
+    { geo: new THREE.SphereGeometry(0.072, 10, 8), pos: [0, 0.27, 0], color: '#ffffff' },
+    { geo: new THREE.SphereGeometry(0.04, 8, 6), pos: [0, 0.275, 0.045], color: '#0c1220' },
+    { geo: new THREE.SphereGeometry(0.014, 5, 4), pos: [0.016, 0.298, 0.078], color: '#ffffff' },
   ]);
 }
 // where the two stalks stand on the head, and how they lean (out and a little ahead)
@@ -246,6 +246,8 @@ export function createSnails(C) {
     BABY: 0.42,
     TIP_R: 3,            // metres: the hold-still tip, the first time you are near one
     PAY: 5,              // pearl shells per snail (and for finding Old Wanderer)
+    SLUG: 0.42, SLUG_OUT: 0.62, SLUG_UP: 0.55,   // a sea slug's length, and where on its post (out from the trunk, up off the sand)
+    FRONT: 0.6,          // metres: your flippers, out in front of your middle (reach is measured from the nearer)
   };
   if (!document.getElementById('ch3-snail-css')) { const st = document.createElement('style'); st.id = 'ch3-snail-css'; st.textContent = CSS; document.head.appendChild(st); }
   const fy = (x, z) => floorY(x, z);
@@ -449,7 +451,7 @@ export function createSnails(C) {
     const o = { i, pos: new THREE.Vector3(), q: new THREE.Quaternion(), size: TUNE.SIZE, curl: 0, curlT: 0, wave: 0, waveT: -1, show: false, crawl: 0, ph: i * 1.37, slot: null };
     if (i < N_WILD) { const s = spots[i]; o.pos.set(s.x, s.y, s.z); frameQ(s.up, s.dir, o.q); o.size = s.size; o.look = s.look; }
     else if (i >= I_WB) { const b = wbabies[i - I_WB]; o.pos.set(b.x, b.y, b.z); frameQ(b.up, b.dir, o.q); o.size = TUNE.SIZE * TUNE.BABY; o.look = { shell: b.tint, body: '#fff0e4' }; }
-    else { o.look = LOOK.s1; o.size = TUNE.SIZE * (i === I_BABY ? 0.55 : 0.85); o.slot = i === I_BABY ? BABY_SLOT : TANK_SLOTS[i - I_TANK]; }
+    else { o.look = LOOK.s1; o.size = TUNE.SIZE * (i === I_BABY ? 0.62 : 1.05); o.slot = i === I_BABY ? BABY_SLOT : TANK_SLOTS[i - I_TANK]; }
     inst.push(o);
     shellMesh.setColorAt(i, col.set(o.look.shell)); bodyMesh.setColorAt(i, col.set(o.look.body));
     stalkMesh.setColorAt(i * 2, col.set(o.look.body)); stalkMesh.setColorAt(i * 2 + 1, col);
@@ -506,7 +508,8 @@ export function createSnails(C) {
       for (let k = 0; k < want && k * step < found.length; k++) {
         const c = found[k * step + Math.floor(step / 2)] || found[k * step];
         const out = new THREE.Vector3(c.x - cr.x, 0, c.z - cr.z).normalize();
-        slugSpots.push({ x: c.x + out.x * 0.12, y: c.y + Math.min(0.9, c.b * 0.45), z: c.z + out.z * 0.12, out, side: new THREE.Vector3(-out.z, 0, out.x), tint: SLUG_TINTS[slugSpots.length % SLUG_TINTS.length], ph: slugSpots.length * 1.9, cr });
+        // (low on the post, on its outer side: where its trunk meets the sand, the side you swim past)
+        slugSpots.push({ x: c.x + out.x * TUNE.SLUG_OUT, y: fy(c.x, c.z) + TUNE.SLUG_UP, z: c.z + out.z * TUNE.SLUG_OUT, out, side: new THREE.Vector3(-out.z, 0, out.x), tint: SLUG_TINTS[slugSpots.length % SLUG_TINTS.length], ph: slugSpots.length * 1.9, cr });
       }
     }
   }
@@ -522,7 +525,7 @@ export function createSnails(C) {
       // grazing up the post, its foot on the coral (up = out from the ring), head up, swaying a little
       const sway = calm ? 0 : Math.sin(time * 0.6 + s.ph) * 0.25;
       frameQ(s.out, v0.set(0, 1, 0).addScaledVector(s.side, sway), slugQ);
-      m4.compose(vP.set(s.x, s.y + (calm ? 0 : Math.sin(time * 0.25 + s.ph) * 0.06), s.z), slugQ, vS.setScalar(0.17));
+      m4.compose(vP.set(s.x, s.y + (calm ? 0 : Math.sin(time * 0.25 + s.ph) * 0.06), s.z), slugQ, vS.setScalar(TUNE.SLUG));
       slugMesh.setMatrixAt(k, m4);
     }
     slugMesh.instanceMatrix.needsUpdate = true;
@@ -705,9 +708,9 @@ export function createSnails(C) {
     qLine = q;
     if (!active || C.parts.derby?.racing) return null;
     if (id !== 'hollis' && id !== 'pip' && id !== 'tumble') return null;
-    if (id === 'hollis' && carried().length) return giveAll(q);
     const pre = [];
-    if (ch3.ranch.wandererFound && !has('mama')) { pre.push(q(nearestKid(), SNAIL_LINES.mama)); remember('mama'); }
+    if (ch3.ranch.wandererFound && !has('mama')) { pre.push(q(id === 'hollis' ? nearestKid() : id, SNAIL_LINES.mama)); remember('mama'); }
+    if (id === 'hollis' && carried().length) return [...pre, ...giveAll(q)];
     if (babyDue()) return [...pre, ...babyPages(q)];
     if (!pre.length) return null;
     // then what they would have said anyway (js/ch3story.js's own lines, or mending day's)
@@ -743,6 +746,10 @@ export function createSnails(C) {
   // ---------- each frame ----------
   const cam = new THREE.Vector3(), sc = new THREE.Vector3();
   const centreOf = (s, out) => out.set(s.x, s.y, s.z).addScaledVector(s.up, s.size * 0.4);
+  // how near you are: from you or your flippers out in front (the rock keeps your middle half a metre off it, and a
+  // snail tucked under a ledge is a reach away), whichever is nearer
+  const front = new THREE.Vector3();
+  const reachTo = (P, c) => { front.copy(P.pos).addScaledVector(P.head || P.fwd || v0.set(0, 0, 0), TUNE.FRONT); return Math.min(P.pos.distanceTo(c), front.distanceTo(c)); };
   function pickable(s) { return s.wanderer || !taken(s.id); }
   function update(dt, P, t, camera) {
     if (!active) return;
@@ -753,9 +760,9 @@ export function createSnails(C) {
     let best = null, bd = Infinity;
     const can = !busy() && !C.parts.story?.open && !P.floatUp;
     if (can) for (const s of spots) {
-      if (!pickable(s) || (s.wanderer && leaveOK)) continue;   // (by her, found: LEAVE HER is the word now)
+      if (!pickable(s) || (s.wanderer && (leaveOK || leftNow))) continue;   // (by her, found: LEAVE HER is the word now)
       const r = s.wanderer ? TUNE.REACH + 0.25 : TUNE.REACH;   // (measured to her shell's middle: she is big)
-      const d = P.pos.distanceTo(centreOf(s, sc));
+      const d = reachTo(P, centreOf(s, sc));
       if (d < r && d < bd) { best = s; bd = d; }
       if (!tipNear && d < TUNE.TIP_R && !s.wanderer) { tipNear = true; C.tip?.('tip-snail', 'Gentle hands <small>Hold still beside a snail: it lets go on its own</small>'); }
     }
@@ -838,6 +845,7 @@ export function createSnails(C) {
     giveNow: () => { const q = (who, line) => ({ title: who, html: line }); return giveAll(q); },
     nameBaby,
     centre: (id) => { const s = byId[id]; return s ? centreOf(s, new THREE.Vector3()) : null; },
+    reach: (id) => { const s = byId[id]; return s ? reachTo(C.P, centreOf(s, new THREE.Vector3())) : null; },
   };
   return api;
 }
