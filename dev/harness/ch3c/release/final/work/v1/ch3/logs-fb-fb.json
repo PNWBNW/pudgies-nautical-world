@@ -1,0 +1,43 @@
+{
+ "out": [
+  "PASS screen clear, derby day on  {\"hid\":true,\"o\":0,\"st\":\"line\",\"card\":false,\"j\":false}",
+  "PASS Ma Hattie at the line  0",
+  "PASS back after a reload: at the line, no black  {\"hid\":true,\"o\":0,\"st\":\"line\",\"card\":false,\"j\":false}",
+  "PASS tier pick with the journal opened in it: clear again  {\"hid\":true,\"o\":0,\"st\":\"line\",\"card\":false,\"j\":false}",
+  "PASS no console errors  []"
+ ],
+ "texts": [],
+ "toasts": [
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 0,
+   "s": "Mending day The whole ranch turns out."
+  },
+  {
+   "t": 52.8,
+   "s": "Surfaced! Tilt down to dive · rise fast and DASH to leap"
+  },
+  {
+   "t": 83.3,
+   "s": "Kelp rope Hand it to Sunny."
+  },
+  {
+   "t": 113.9,
+   "s": "Sunny Marlow A tip of the hat."
+  },
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 0,
+   "s": "Tidal Crown Talk to Ma Hattie at the line to start the race."
+  }
+ ],
+ "pops": [],
+ "notes": [],
+ "warnAt": []
+}

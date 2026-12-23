@@ -188,3 +188,7 @@ Nits: a travelling stallion can stick at the rock near (36,22); the first catch'
 ## 20:36 UTC Dec 23
 Final run wf_ac17933c-bd1: all 5 audits DONE, FIX ROUND 1 DONE at 20:33 (final/work/FIX1.md: all "should" items and most nits fixed; only tame-bot fails, known seed 35.97 s vs 35). VERIFY ROUND 1 running since 20:33; it judges the whole build. If it passes, ship.
 EXTRA SHIPPING STEPS: remove js/prof.js from the artifact (name it in remove) and from the repo; the build now uses ?v=3 on every script and the stylesheet via an import map: after publishing, check both hosts serve files with ?v=3 (if the artifact host doesn't, take the ?v out). Raise the number at each release.
+
+## 22:16 UTC Dec 23: CHAPTER 3 IS LIVE
+Final run wf_ac17933c-bd1 PASSED (verify round 1, no failures). Shipped: GitHub main 8aa60bd (Pages serves all 97 files byte for byte; the live site opened in a browser, Reef and Waterville start, no errors), artifact version 1798063860-e100 (slug 8a609378-9535-4a9a-b7a7-677a0ee10cbc; js/prof.js removed; its index.html has NO ?v=3 / import map, because the host's handling of queries could not be tested; copy in scratchpad/artifact-ship). deep-dive = the release build.
+The snapshot trigger is no longer needed. Open: Brinewick's chapter 1 line (Joshua to choose), real phone and sound (Joshua), nits listed in the verify result.

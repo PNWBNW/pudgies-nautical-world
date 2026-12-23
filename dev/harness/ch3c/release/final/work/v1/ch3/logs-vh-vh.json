@@ -1,0 +1,120 @@
+{
+ "out": [
+  "PASS a tier picked from her card",
+  "PASS nobody moves in sight  []",
+  "PASS the race is on  count",
+  "PASS result first, then the worn card  [[0,\"Reef Cup\",\"ridden\",\"after\"],[6.7,\"Plumb tuckered\",\"near\",\"done\"]]",
+  "PASS no console errors  []"
+ ],
+ "texts": [],
+ "toasts": [
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 11.1,
+   "s": "Giddy-up! Left thumb: go. Right thumb: steer. DASH: gallop."
+  },
+  {
+   "t": 17.6,
+   "s": "Reef Cup Ma Hattie checks every stallion at the line."
+  },
+  {
+   "t": 23.2,
+   "s": "Bubble wall Tap BUBBLE to use it"
+  },
+  {
+   "t": 63,
+   "s": "Bubble wall Tap BUBBLE to use it"
+  },
+  {
+   "t": 78.8,
+   "s": "Clam whistle Tap BUBBLE to use it"
+  },
+  {
+   "t": 78.8,
+   "s": "Jinx Tanner turns back Little Abe is caught in old fishing line"
+  },
+  {
+   "t": 152.8,
+   "s": "Fishing line Into your satchel, for the bin at the pier"
+  },
+  {
+   "t": 152.8,
+   "s": "Clam whistle Tap BUBBLE to use it"
+  },
+  {
+   "t": 152.8,
+   "s": "Bubble wall Tap BUBBLE to use it"
+  },
+  {
+   "t": 152.8,
+   "s": "Clam whistle Tap BUBBLE to use it"
+  },
+  {
+   "t": 152.8,
+   "s": "A cheer for you! Home under the arch"
+  },
+  {
+   "t": 182.9,
+   "s": "A cheer for Sunny Marlow! Home under the arch"
+  },
+  {
+   "t": 182.9,
+   "s": "A cheer for Rosa Driftwood! Home under the arch"
+  },
+  {
+   "t": 182.9,
+   "s": "A cheer for Barnaby Gale! Home under the arch"
+  },
+  {
+   "t": 182.9,
+   "s": "A cheer for Little Abe Sprocket! Home under the arch"
+  },
+  {
+   "t": 182.9,
+   "s": "A cheer for Jinx Tanner! Home under the arch"
+  }
+ ],
+ "pops": [
+  {
+   "id": "hattie",
+   "m": 30.8,
+   "from": 20,
+   "on": false,
+   "to": 15,
+   "on2": true,
+   "step": "done",
+   "derby": "count",
+   "card": false,
+   "t": 17.6
+  },
+  {
+   "id": "sunny",
+   "m": 34.7,
+   "from": 42,
+   "on": false,
+   "to": 13,
+   "on2": true,
+   "step": "done",
+   "derby": "count",
+   "card": false,
+   "t": 17.6
+  },
+  {
+   "id": "abe",
+   "m": 99.5,
+   "from": 92,
+   "on": false,
+   "to": 9,
+   "on2": true,
+   "step": "done",
+   "derby": "count",
+   "card": false,
+   "t": 17.6
+  }
+ ],
+ "notes": [],
+ "warnAt": []
+}

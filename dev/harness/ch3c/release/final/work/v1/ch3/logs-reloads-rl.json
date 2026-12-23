@@ -1,0 +1,429 @@
+{
+ "out": [
+  "PASS opening left early: nothing traded",
+  "PASS opening plays again in full  16",
+  "PASS arrive kept  [\"hello\",\"hattie\"]",
+  "PASS arrive: no second hello, Dusty  {\"hello\":false,\"word\":\"TALK\",\"dusty\":\"Dusty Reed\",\"step\":\"grapes\"}",
+  "PASS two grapes kept  2",
+  "PASS -> catch  {\"count\":3,\"step\":\"catch\"}",
+  "PASS three grapes kept at catch  {\"step\":\"catch\",\"pos\":[-98,-0.6,-130],\"ride\":null,\"energy\":1,\"derby\":\"off\",\"word\":null,\"open\":false,\"grapes\":3,\"mend\":{\"on\":false,\"ring\":5,\"held\":-1,\"holdStrand\":false,\"filled\":[false,false,false,false,false],\"mended\":0,\"rope\":false,\"supperT\":-1,\"where\":{\"hattie\":\"home\",\"dusty\":\"home\",\"barnaby\":\"home\",\"jinx\":\"home\",\"hollis\":\"home\",\"pip\":\"home\",\"tumble\":\"home\",\"sunny\":\"home\",\"rosa\":\"home\",\"abe\":\"home\"},\"abe\":0},\"talked\":[\"hello\",\"hattie\",\"dusty\",\"tip-snail\"],\"stal\":null}",
+  "PASS catch again  {\"grapes\":0}",
+  "PASS caught  {\"word\":\"DROP\",\"pile\":3,\"waited\":6.1,\"creepT\":0,\"inReach\":true,\"state\":\"graze\",\"step\":\"tame\",\"busy\":true,\"coat\":\"coral\"}",
+  "PASS tame: on foot again, no stallion lost  {\"step\":\"catch\",\"pos\":[-98,-0.6,-130],\"ride\":null,\"energy\":1,\"derby\":\"off\",\"word\":null,\"open\":false,\"grapes\":0,\"mend\":{\"on\":false,\"ring\":5,\"held\":-1,\"holdStrand\":false,\"filled\":[false,false,false,false,false],\"mended\":0,\"rope\":false,\"supperT\":-1,\"where\":{\"hattie\":\"home\",\"dusty\":\"home\",\"barnaby\":\"home\",\"jinx\":\"home\",\"hollis\":\"home\",\"pip\":\"home\",\"tumble\":\"home\",\"sunny\":\"home\",\"rosa\":\"home\",\"abe\":\"home\"},\"abe\":0},\"talked\":[\"hello\",\"hattie\",\"dusty\",\"tip-snail\",\"tip-creep\",\"tip-tame\"],\"stal\":null}",
+  "PASS caught again  {\"word\":\"DROP\",\"pile\":3,\"waited\":6.1,\"creepT\":0,\"inReach\":true,\"state\":\"graze\",\"step\":\"tame\",\"busy\":true,\"coat\":\"seagrass\"}",
+  "PASS names up  [\"Bubbles\",\"Pickle\",\"Button\"]",
+  "PASS rideback  {\"step\":\"rideback\",\"pos\":[-132.5,-0.3,-23.8],\"ride\":\"ridden\",\"energy\":1,\"derby\":\"off\",\"word\":null,\"open\":false,\"grapes\":0,\"mend\":{\"on\":false,\"ring\":5,\"held\":-1,\"holdStrand\":false,\"filled\":[false,false,false,false,false],\"mended\":0,\"rope\":false,\"supperT\":-1,\"where\":{\"hattie\":\"home\",\"dusty\":\"home\",\"barnaby\":\"home\",\"jinx\":\"home\",\"hollis\":\"home\",\"pip\":\"home\",\"tumble\":\"home\",\"sunny\":\"home\",\"rosa\":\"home\",\"abe\":\"home\"},\"abe\":0},\"talked\":[\"hello\",\"hattie\",\"dusty\",\"tip-snail\",\"tip-creep\",\"tip-tame\"],\"stal\":{\"name\":\"Dumpling\",\"coat\":\"seagrass\",\"energy\":1}}",
+  "PASS rideback: the stallion near  near",
+  "FAIL -> care  {\"mode0\":\"near\",\"mounted0\":false,\"hop\":false,\"step\":\"rideback\",\"toasts\":[\"Waterville Warm, bright, shallow\"],\"stall\":-1,\"mode\":\"near\"}",
+  "PASS care done after a reload half way  {\"words\":[\"FEED\",\"BRUSH\",\"BEDDING\"],\"mode\":\"stall\",\"mode1\":\"stall\",\"card\":\"Saddle and bridle\",\"step\":\"mend\"}",
+  "PASS two planted kept  {\"on\":true,\"ring\":2,\"held\":-1,\"holdStrand\":false,\"filled\":[true,true,false,false,false],\"mended\":2,\"rope\":false,\"supperT\":-1,\"where\":{\"hattie\":\"mend\",\"dusty\":\"mend\",\"barnaby\":\"mend\",\"jinx\":\"mend\",\"hollis\":\"mend\",\"pip\":\"mend\",\"tumble\":\"mend\",\"sunny\":\"mend\",\"rosa\":\"mend\",\"abe\":\"mend\"},\"abe\":0}",
+  "PASS five kept  {\"on\":true,\"ring\":5,\"held\":-1,\"holdStrand\":false,\"filled\":[true,true,true,true,true],\"mended\":5,\"rope\":false,\"supperT\":-1,\"where\":{\"hattie\":\"mend\",\"dusty\":\"mend\",\"barnaby\":\"mend\",\"jinx\":\"mend\",\"hollis\":\"mend\",\"pip\":\"mend\",\"tumble\":\"mend\",\"sunny\":\"mend\",\"rosa\":\"mend\",\"abe\":\"mend\"},\"abe\":0}",
+  "PASS supper up",
+  "PASS supper card closed by a reload: derby  {\"step\":\"derby\",\"pos\":[-98,-0.6,-130],\"ride\":\"corral\",\"energy\":1,\"derby\":\"line\",\"word\":null,\"open\":false,\"grapes\":0,\"mend\":{\"on\":false,\"ring\":5,\"held\":-1,\"holdStrand\":false,\"filled\":[false,false,false,false,false],\"mended\":5,\"rope\":true,\"supperT\":-1,\"where\":{\"hattie\":\"home\",\"dusty\":\"home\",\"barnaby\":\"home\",\"jinx\":\"home\",\"hollis\":\"home\",\"pip\":\"home\",\"tumble\":\"home\",\"sunny\":\"home\",\"rosa\":\"home\",\"abe\":\"home\"},\"abe\":0},\"talked\":[\"hello\",\"hattie\",\"dusty\",\"tip-snail\",\"tip-creep\",\"tip-tame\",\"tip-care\",\"fed\",\"brushed\",\"bedded\",\"saddled\",\"tip-mend\",\"rope\",\"supper\"],\"stal\":{\"name\":\"Dumpling\",\"coat\":\"seagrass\",\"energy\":1}}",
+  "PASS to the line  {\"mode\":\"corral\",\"hop\":true,\"word\":\"TALK\",\"dH\":2.1}",
+  "PASS mid-race: derby again  {\"step\":\"derby\",\"pos\":[-98,-0.6,-130],\"ride\":\"corral\",\"energy\":1,\"derby\":\"line\",\"word\":null,\"open\":false,\"grapes\":0,\"mend\":{\"on\":false,\"ring\":5,\"held\":-1,\"holdStrand\":false,\"filled\":[false,false,false,false,false],\"mended\":5,\"rope\":true,\"supperT\":-1,\"where\":{\"hattie\":\"home\",\"dusty\":\"home\",\"barnaby\":\"home\",\"jinx\":\"home\",\"hollis\":\"home\",\"pip\":\"home\",\"tumble\":\"home\",\"sunny\":\"home\",\"rosa\":\"home\",\"abe\":\"home\"},\"abe\":0},\"talked\":[\"hello\",\"hattie\",\"dusty\",\"tip-snail\",\"tip-creep\",\"tip-tame\",\"tip-care\",\"fed\",\"brushed\",\"bedded\",\"saddled\",\"tip-mend\",\"rope\",\"supper\",\"tip-line\"],\"stal\":{\"name\":\"Dumpling\",\"coat\":\"seagrass\",\"energy\":1}}",
+  "PASS to the line again  {\"mode\":\"corral\",\"hop\":true,\"word\":\"TALK\",\"dH\":2.1}",
+  "PASS the ending card  {\"cards\":[],\"up\":true,\"step\":\"done\",\"state\":\"off\"}",
+  "PASS ending unread: shown again on the next dive",
+  "PASS ending not shown twice",
+  "PASS no console errors  []"
+ ],
+ "texts": [
+  {
+   "title": "Ma Hattie Marlow",
+   "text": "\"Tom Finley sent you? Then any friend of Tom's gets a seat at my table.\"",
+   "step": "arrive"
+  },
+  {
+   "title": "Ma Hattie Marlow",
+   "text": "\"Well, look what the tide dragged in. Nice hat, stranger. Derby's coming up, the Coral Derby, biggest race on the warm water.\"",
+   "step": "arrive"
+  },
+  {
+   "title": "Ma Hattie Marlow",
+   "text": "\"You've got the saddle for it, I see. Trouble is, a saddle needs a seahorse under it, and ours are spoken for. You'll have to catch your own.\"",
+   "step": "arrive"
+  },
+  {
+   "title": "Ma Hattie Marlow",
+   "text": "\"Wild tide stallions graze the shallows west of here. Skittish as a sneeze, and who can blame 'em. Treat 'em gentle. Dusty down at the Wet Barn can tell you what they can't resist.\"",
+   "step": "arrive"
+  },
+  {
+   "title": "Dusty Reed",
+   "text": "\"Sea grapes. Little green bubbles that grow on the rocks out on the flats. Sweet and tangy, and a wild stallion'll cross the whole lagoon for a mouthful.\"",
+   "step": "grapes"
+  },
+  {
+   "title": "Dusty Reed",
+   "text": "\"Pick the plump ones and leave the little ones to grow. Drop three bunches by the tall weed, then hide in it and wait.\"",
+   "step": "grapes"
+  },
+  {
+   "title": "Dusty Reed",
+   "text": "\"Move slow as a sunbeam. You scare 'em, they're gone, and you can't hardly blame 'em.\"",
+   "step": "grapes"
+  },
+  {
+   "title": "Dusty Reed",
+   "text": "\"It ain't mad at you, it's scared of you. Ride it out soft, and give it a grape when it settles.\"\nLean against each buck. Watch its head and tail. A, D, W and S lean, or the arrow keys.",
+   "step": "tame"
+  },
+  {
+   "title": "Tamed!",
+   "text": "It trusts you now. What will you call your seagrass tide stallion?\nBubbles\nPickle\nButton",
+   "step": "tame"
+  },
+  {
+   "title": "Tamed!",
+   "text": "It trusts you now. What will you call your seagrass tide stallion?\nDumpling\nButton\nBreezy",
+   "step": "tame"
+  },
+  {
+   "title": "Saddle and bridle",
+   "text": "Fed, brushed and bedded down. Ma Hattie walks your stallion out to corral #1 for a good rest.\nTom's saddle and bridle fit like they were made for it.",
+   "step": "mend"
+  },
+  {
+   "title": "Dusty Reed",
+   "text": "\"Gentle hands, quiet voice.\"",
+   "step": "mend"
+  },
+  {
+   "title": "The blue ribbon",
+   "text": "First across the arch! The blue ribbon is pinned on your stallion's bridle.",
+   "step": "derby"
+  },
+  {
+   "title": "Jinx Tanner",
+   "text": "Jinx Tanner rides over, squints at your hat, and goes quiet.\n\"You stopped. Middle of the derby, you stopped for Abe.\"",
+   "step": "derby"
+  },
+  {
+   "title": "Jinx Tanner",
+   "text": "A long pause.\n\"Huh. Good ride, partner.\"",
+   "step": "derby"
+  },
+  {
+   "title": "Jinx Tanner",
+   "text": "Jinx tips back that black hat.\n\"Say... where'd you get that hat?\"",
+   "step": "derby"
+  }
+ ],
+ "toasts": [
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 32,
+   "s": "Air pocket! Breathe easy"
+  },
+  {
+   "t": 56,
+   "s": "Surfaced! Tilt down to dive · rise fast and DASH to leap"
+  },
+  {
+   "t": 57.9,
+   "s": "+1 sea grapes"
+  },
+  {
+   "t": 68.7,
+   "s": "+1 sea grapes"
+  },
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 26.9,
+   "s": "Gentle hands Hold still beside a snail: it lets go on its own"
+  },
+  {
+   "t": 26.9,
+   "s": "+1 sea grapes"
+  },
+  {
+   "t": 29.6,
+   "s": "Surfaced! Tilt down to dive · rise fast and DASH to leap"
+  },
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 19.6,
+   "s": "Creep: hold C to go slowly."
+  },
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 26.9,
+   "s": "+1 sea grapes"
+  },
+  {
+   "t": 45.5,
+   "s": "Surfaced! Tilt down to dive · rise fast and DASH to leap"
+  },
+  {
+   "t": 45.5,
+   "s": "+1 sea grapes"
+  },
+  {
+   "t": 45.5,
+   "s": "+1 sea grapes"
+  },
+  {
+   "t": 67.8,
+   "s": "On its back! Coral tide stallion"
+  },
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 26.9,
+   "s": "+1 sea grapes"
+  },
+  {
+   "t": 45.5,
+   "s": "Surfaced! Tilt down to dive · rise fast and DASH to leap"
+  },
+  {
+   "t": 45.5,
+   "s": "+1 sea grapes"
+  },
+  {
+   "t": 45.5,
+   "s": "+1 sea grapes"
+  },
+  {
+   "t": 67.8,
+   "s": "On its back! Seagrass tide stallion"
+  },
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 26.9,
+   "s": "+1 sea grapes"
+  },
+  {
+   "t": 45.6,
+   "s": "Surfaced! Tilt down to dive · rise fast and DASH to leap"
+  },
+  {
+   "t": 45.6,
+   "s": "+1 sea grapes"
+  },
+  {
+   "t": 45.6,
+   "s": "+1 sea grapes"
+  },
+  {
+   "t": 70.3,
+   "s": "On its back! Seagrass tide stallion"
+  },
+  {
+   "t": 73.1,
+   "s": "Dumpling Seagrass tide stallion"
+  },
+  {
+   "t": 73.1,
+   "s": "Giddy-up! W: go. A/D or the arrows: steer. Space: gallop. Q: hop off."
+  },
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 49.7,
+   "s": "\"Critters eat before cowpokes do.\" Feed, brush and bed down your stallion in its stall."
+  },
+  {
+   "t": 49.7,
+   "s": "Air pocket! Breathe easy"
+  },
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 19.7,
+   "s": "Air pocket! Breathe easy"
+  },
+  {
+   "t": 20.8,
+   "s": "Sea-lettuce hay from the rack, always free."
+  },
+  {
+   "t": 25.7,
+   "s": "So shiny! It leans right into the brush."
+  },
+  {
+   "t": 25.7,
+   "s": "Fresh bedding! Soft and green."
+  },
+  {
+   "t": 31.7,
+   "s": "Mending day The whole ranch turns out."
+  },
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 0,
+   "s": "Mending day The whole ranch turns out."
+  },
+  {
+   "t": 54.1,
+   "s": "Hollis Quill A broken piece set back in place will grow again."
+  },
+  {
+   "t": 54.1,
+   "s": "Surfaced! Tilt down to dive · rise fast and DASH to leap"
+  },
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 0,
+   "s": "Mending day The whole ranch turns out."
+  },
+  {
+   "t": 53.8,
+   "s": "Surfaced! Tilt down to dive · rise fast and DASH to leap"
+  },
+  {
+   "t": 84.3,
+   "s": "Kelp rope Hand it to Sunny."
+  },
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 0,
+   "s": "Mending day The whole ranch turns out."
+  },
+  {
+   "t": 43.3,
+   "s": "Kelp rope Hand it to Sunny."
+  },
+  {
+   "t": 73.9,
+   "s": "Surfaced! Tilt down to dive · rise fast and DASH to leap"
+  },
+  {
+   "t": 73.9,
+   "s": "Sunny Marlow A tip of the hat."
+  },
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 11.9,
+   "s": "Giddy-up! W: go. A/D or the arrows: steer. Space: gallop. Q: hop off."
+  },
+  {
+   "t": 22.5,
+   "s": "Ma Hattie Marlow Talk to her at the line to start the race."
+  },
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 11.9,
+   "s": "Giddy-up! W: go. A/D or the arrows: steer. Space: gallop. Q: hop off."
+  },
+  {
+   "t": 23.3,
+   "s": "The Coral Derby Ma Hattie checks every stallion at the line."
+  },
+  {
+   "t": 34.6,
+   "s": "Bubble wall BUBBLE (E) uses it"
+  },
+  {
+   "t": 90,
+   "s": "Bubble wall BUBBLE (E) uses it"
+  },
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 11.9,
+   "s": "Giddy-up! W: go. A/D or the arrows: steer. Space: gallop. Q: hop off."
+  },
+  {
+   "t": 23.2,
+   "s": "The Coral Derby Ma Hattie checks every stallion at the line."
+  },
+  {
+   "t": 149.1,
+   "s": "Bubble wall BUBBLE (E) uses it"
+  },
+  {
+   "t": 149.1,
+   "s": "Bubble wall BUBBLE (E) uses it"
+  },
+  {
+   "t": 149.1,
+   "s": "Clam whistle BUBBLE (E) uses it"
+  },
+  {
+   "t": 149.1,
+   "s": "Fishing line Into your satchel, for the bin at the pier"
+  },
+  {
+   "t": 149.1,
+   "s": "Clam whistle BUBBLE (E) uses it"
+  },
+  {
+   "t": 149.1,
+   "s": "A cheer for you! Home under the arch"
+  },
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 0,
+   "s": "Giddy-up! W: go. A/D or the arrows: steer. Space: gallop. Q: hop off."
+  },
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 0,
+   "s": "The derby board Harder races at the pier, with Ma Hattie"
+  },
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  }
+ ],
+ "pops": [],
+ "notes": [
+  "ride to -90,-40 not reached: 16.6 m off at -105.6,-35.4",
+  "ride to -52,-29 not reached: 16.9 m off at -66.8,-36.9"
+ ],
+ "warnAt": []
+}
