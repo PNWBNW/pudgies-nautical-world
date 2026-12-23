@@ -179,3 +179,8 @@ Final run wf_ac17933c-bd1 alive. Audits: reading, play ch3 and look DONE (no blo
 6. Reef: treading water shows a headless penguin (live game too); riders' hats vanish at a low angle at Waterville.
 7. White words on orange buttons too faint (1.6 to 2.1:1).
 Joshua was told all of this at about 15:15 with an estimate of 4 to 8 more hours. Brinewick's line: asked again then, no answer yet.
+
+## 18:36 UTC Dec 23
+Final run wf_ac17933c-bd1 alive. Regression audit DONE at 17:51 (about 366 runs; chapters 1 and 2 pass, real old saves load and finish; no blockers; most failures were out-of-date tests). Speed/shipping audit running since 17:51, then the fix and verify rounds. New finding for the fix round:
+8. SHOULD: title screen on a short sideways phone (340 px high or less) with chapter 1 done and chapter 2 begun: 'Dive in' cut and 'Replay chapter two' off the bottom (style.css about 552, .hows; tried fix in audit/regress.md). New in the integrate step.
+Nits: a travelling stallion can stick at the rock near (36,22); the first catch's coat toast is wiped by the lean card; Jinx's spurs 1.2 cm into the body.
