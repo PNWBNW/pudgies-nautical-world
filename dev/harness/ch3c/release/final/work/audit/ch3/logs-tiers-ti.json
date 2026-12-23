@@ -1,0 +1,209 @@
+{
+ "out": [
+  "FAIL picked reef",
+  "FAIL reef finished  {\"place\":0,\"time\":0,\"tangle\":{\"phase\":\"none\",\"entered\":false,\"by\":null,\"prog\":0},\"rings\":0,\"brushes\":0,\"bumps\":0,\"T\":420,\"st\":\"off\"}",
+  "PASS picked crown",
+  "PASS crown finished  {\"place\":6,\"time\":157.72,\"tangle\":{\"phase\":\"free\",\"entered\":false,\"by\":\"jinx\",\"prog\":838.6},\"rings\":44,\"brushes\":0,\"bumps\":10,\"T\":130,\"st\":\"after\"}",
+  "PASS no console errors  []"
+ ],
+ "texts": [
+  {
+   "title": "Tidal Crown",
+   "text": "6th across the arch. Time 2:37.7.\nBest: 6th, 2:37.7",
+   "step": "done"
+  }
+ ],
+ "toasts": [
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 10.9,
+   "s": "Giddy-up! W: go. A/D or the arrows: steer. Space: gallop. Q: hop off."
+  },
+  {
+   "t": 963,
+   "s": "Tidal Crown Ma Hattie checks every stallion at the line."
+  },
+  {
+   "t": 995.5,
+   "s": "Bubble wall BUBBLE (E) uses it"
+  },
+  {
+   "t": 1031.9,
+   "s": "Bubble wall BUBBLE (E) uses it"
+  },
+  {
+   "t": 1031.9,
+   "s": "Jinx Tanner turns back Little Abe is caught in old fishing line"
+  },
+  {
+   "t": 1121.5,
+   "s": "Clam whistle BUBBLE (E) uses it"
+  },
+  {
+   "t": 1121.5,
+   "s": "Clam whistle BUBBLE (E) uses it"
+  },
+  {
+   "t": 1121.5,
+   "s": "Bubble wall BUBBLE (E) uses it"
+  },
+  {
+   "t": 1121.5,
+   "s": "A cheer for Sunny Marlow! Home under the arch"
+  },
+  {
+   "t": 1121.5,
+   "s": "A cheer for Rosa Driftwood! Home under the arch"
+  },
+  {
+   "t": 1121.5,
+   "s": "A cheer for Barnaby Gale! Home under the arch"
+  },
+  {
+   "t": 1121.5,
+   "s": "Clam whistle BUBBLE (E) uses it"
+  },
+  {
+   "t": 1121.5,
+   "s": "A cheer for Little Abe Sprocket! Home under the arch"
+  },
+  {
+   "t": 1121.5,
+   "s": "A cheer for Jinx Tanner! Home under the arch"
+  },
+  {
+   "t": 1121.5,
+   "s": "A cheer for you! Home under the arch"
+  },
+  {
+   "t": 1185.3,
+   "s": "Coral Derby Talk to Ma Hattie at the line to start the race."
+  },
+  {
+   "t": 1199.4,
+   "s": "Coral Derby Ma Hattie checks every stallion at the line."
+  }
+ ],
+ "pops": [
+  {
+   "id": "sunny",
+   "m": 1.9,
+   "from": 54,
+   "on": true,
+   "to": 56,
+   "on2": true,
+   "step": "done",
+   "derby": "off",
+   "card": false,
+   "t": 79
+  },
+  {
+   "id": "sunny",
+   "m": 2.2,
+   "from": 57,
+   "on": true,
+   "to": 59,
+   "on2": true,
+   "step": "done",
+   "derby": "off",
+   "card": false,
+   "t": 79.5
+  },
+  {
+   "id": "sunny",
+   "m": 1.7,
+   "from": 56,
+   "on": true,
+   "to": 55,
+   "on2": true,
+   "step": "done",
+   "derby": "off",
+   "card": true,
+   "t": 135.1
+  },
+  {
+   "id": "sunny",
+   "m": 1.9,
+   "from": 54,
+   "on": true,
+   "to": 53,
+   "on2": true,
+   "step": "done",
+   "derby": "off",
+   "card": true,
+   "t": 135.8
+  },
+  {
+   "id": "hattie",
+   "m": 30.8,
+   "from": 5,
+   "on": false,
+   "to": 32,
+   "on2": true,
+   "step": "done",
+   "derby": "lineup",
+   "card": false,
+   "t": 963
+  },
+  {
+   "id": "sunny",
+   "m": 44.9,
+   "from": 26,
+   "on": false,
+   "to": 21,
+   "on2": true,
+   "step": "done",
+   "derby": "lineup",
+   "card": false,
+   "t": 963
+  },
+  {
+   "id": "abe",
+   "m": 94.4,
+   "from": 75,
+   "on": false,
+   "to": 24,
+   "on2": true,
+   "step": "done",
+   "derby": "lineup",
+   "card": false,
+   "t": 963
+  },
+  {
+   "id": "barnaby",
+   "m": 40.1,
+   "from": 32,
+   "on": false,
+   "to": 8,
+   "on2": true,
+   "step": "done",
+   "derby": "line",
+   "card": false,
+   "t": 1185.3
+  },
+  {
+   "id": "jinx",
+   "m": 46.7,
+   "from": 43,
+   "on": false,
+   "to": 5,
+   "on2": true,
+   "step": "done",
+   "derby": "line",
+   "card": false,
+   "t": 1185.3
+  }
+ ],
+ "notes": [
+  "ride to -44,-45 not reached: 5.1 m off at -49.0,-43.5",
+  "ride to -60,-80 not reached: 36.4 m off at -38.9,-50.3",
+  "ride to -72,-52 not reached: 33.4 m off at -38.7,-49.7",
+  "ride to -44,-45 not reached: 7.3 m off at -38.7,-49.7",
+  "ride to -44,-45 not reached: 3.7 m off at -47.5,-43.4",
+  "ride to -49,-27 not reached: 2.8 m off at -50.8,-29.3"
+ ],
+ "warnAt": []
+}

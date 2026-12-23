@@ -1,0 +1,207 @@
+{
+ "out": [
+  "PASS care finished after leaving  {\"words\":[\"BRUSH\",\"BRUSH\",\"BEDDING\"],\"mode\":\"stall\",\"mode1\":\"stall\",\"card\":\"Saddle and bridle\",\"step\":\"mend\"}",
+  "PASS mending finished  {\"words\":[\"PLANT\",\"PLANT\",\"PLANT\",\"PLANT\",\"PLANT\"],\"mended\":[1,2,3,4,5],\"strand\":true,\"card\":\"Supper on the pier\",\"step\":\"derby\"}",
+  "PASS no console errors  []"
+ ],
+ "texts": [
+  {
+   "title": "Saddle and bridle",
+   "text": "Fed, brushed and bedded down. Ma Hattie walks your stallion out to corral #1 for a good rest.\nTom's saddle and bridle fit like they were made for it.",
+   "step": "mend"
+  },
+  {
+   "title": "Dusty Reed",
+   "text": "\"Gentle hands, quiet voice.\"",
+   "step": "mend"
+  },
+  {
+   "title": "Supper on the pier",
+   "text": "Everyone at the long table under lanterns, the stallions munching at the rail below.",
+   "step": "derby"
+  },
+  {
+   "title": "Ma Hattie Marlow",
+   "text": "\"Derby's tomorrow. Tonight, we're just neighbours.\"",
+   "step": "derby"
+  },
+  {
+   "title": "Ma Hattie Marlow",
+   "text": "\"Not bad for a first ride. Let that stallion catch its breath, then again?\"",
+   "step": "derby"
+  },
+  {
+   "title": "A short rest",
+   "text": "Your stallion catches its breath by the arch. Talk to Ma Hattie at the line to race again.",
+   "step": "derby"
+  }
+ ],
+ "toasts": [
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 1,
+   "s": "Giddy-up! W: go. A/D or the arrows: steer. Space: gallop. Q: hop off."
+  },
+  {
+   "t": 9.5,
+   "s": "\"Critters eat before cowpokes do.\" Feed, brush and bed down your stallion in its stall."
+  },
+  {
+   "t": 64.2,
+   "s": "Air pocket! Breathe easy"
+  },
+  {
+   "t": 64.2,
+   "s": "Sea-lettuce hay from the rack, always free."
+  },
+  {
+   "t": 64.2,
+   "s": "Out of air! Floating up"
+  },
+  {
+   "t": 64.2,
+   "s": "Air pocket! Breathe easy"
+  },
+  {
+   "t": 227.7,
+   "s": "So shiny! It leans right into the brush."
+  },
+  {
+   "t": 227.7,
+   "s": "Fresh bedding! Soft and green."
+  },
+  {
+   "t": 233.7,
+   "s": "Mending day The whole ranch turns out."
+  },
+  {
+   "t": 233.7,
+   "s": "Gentle hands Hold still beside a snail: it lets go on its own"
+  },
+  {
+   "t": 262,
+   "s": "Surfaced! Tilt down to dive · rise fast and DASH to leap"
+  },
+  {
+   "t": 297,
+   "s": "Out of air! Floating up"
+  },
+  {
+   "t": 352.5,
+   "s": "Hollis Quill \"A broken piece set back in place will grow again.\""
+  },
+  {
+   "t": 427.6,
+   "s": "Kelp rope Hand it to Sunny."
+  },
+  {
+   "t": 458.2,
+   "s": "Sunny Marlow A tip of the hat."
+  },
+  {
+   "t": 486.5,
+   "s": "Ma Hattie Marlow Talk to her at the line to start the race."
+  },
+  {
+   "t": 516.3,
+   "s": "The Coral Derby Ma Hattie checks every stallion at the line."
+  },
+  {
+   "t": 733.8,
+   "s": "Bubble wall BUBBLE (E) uses it"
+  },
+  {
+   "t": 733.8,
+   "s": "A cheer for Jinx Tanner! Home under the arch"
+  },
+  {
+   "t": 733.8,
+   "s": "A cheer for Rosa Driftwood! Home under the arch"
+  },
+  {
+   "t": 733.8,
+   "s": "A cheer for Barnaby Gale! Home under the arch"
+  },
+  {
+   "t": 733.8,
+   "s": "A cheer for Little Abe Sprocket! Home under the arch"
+  },
+  {
+   "t": 733.8,
+   "s": "A cheer for Sunny Marlow! Home under the arch"
+  },
+  {
+   "t": 733.8,
+   "s": "A cheer for you! Every rider gets one, last place too"
+  }
+ ],
+ "pops": [
+  {
+   "id": "sunny",
+   "m": 1.6,
+   "from": 61,
+   "on": true,
+   "to": 60,
+   "on2": true,
+   "step": "rideback",
+   "derby": "off",
+   "card": false,
+   "t": 1.5
+  },
+  {
+   "id": "hattie",
+   "m": 84.9,
+   "from": 34,
+   "on": false,
+   "to": 56,
+   "on2": true,
+   "step": "mend",
+   "derby": "off",
+   "card": false,
+   "t": 247
+  },
+  {
+   "id": "sunny",
+   "m": 110.1,
+   "from": 6,
+   "on": true,
+   "to": 106,
+   "on2": false,
+   "step": "derby",
+   "derby": "line",
+   "card": true,
+   "t": 458.2
+  },
+  {
+   "id": "rosa",
+   "m": 117.1,
+   "from": 9,
+   "on": true,
+   "to": 108,
+   "on2": false,
+   "step": "derby",
+   "derby": "line",
+   "card": true,
+   "t": 458.2
+  }
+ ],
+ "notes": [
+  "swim to -90.0,-0.5,-60.0 not reached in 60s: 38.4 m off, at -52.2,-2.5,-54.2",
+  "swim to -60.5,-0.5,-52.0 not reached in 90s: 8.6 m off, at -52.2,-2.5,-51.8"
+ ],
+ "warnAt": [
+  [
+   52.5,
+   "care",
+   -5.1
+  ],
+  [
+   283.4,
+   "mend",
+   -4.6
+  ]
+ ]
+}

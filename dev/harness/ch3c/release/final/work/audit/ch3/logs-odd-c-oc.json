@@ -1,0 +1,134 @@
+{
+ "out": [
+  "PASS no console errors  []"
+ ],
+ "texts": [
+  {
+   "title": "Ma Hattie Marlow",
+   "text": "\"Let that stallion catch its breath, then again?\"",
+   "step": "derby"
+  },
+  {
+   "title": "A short rest",
+   "text": "Your stallion catches its breath by the arch. Talk to Ma Hattie at the line to race again.",
+   "step": "derby"
+  },
+  {
+   "title": "The blue ribbon",
+   "text": "First across the arch! The blue ribbon is pinned on your stallion's bridle.",
+   "step": "derby"
+  },
+  {
+   "title": "Jinx Tanner",
+   "text": "Jinx Tanner rides over, squints at your hat, and goes quiet.\n\"You stopped. Middle of the derby, you stopped for Abe.\"",
+   "step": "derby"
+  },
+  {
+   "title": "Jinx Tanner",
+   "text": "A long pause.\n\"Huh. Good ride, partner.\"",
+   "step": "derby"
+  },
+  {
+   "title": "Jinx Tanner",
+   "text": "Jinx tips back that black hat.\n\"Say... where'd you get that hat?\"",
+   "step": "derby"
+  }
+ ],
+ "toasts": [
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 10.9,
+   "s": "Giddy-up! W: go. A/D or the arrows: steer. Space: gallop. Q: hop off."
+  },
+  {
+   "t": 22.3,
+   "s": "The Coral Derby Ma Hattie checks every stallion at the line."
+  },
+  {
+   "t": 243.2,
+   "s": "Bubble wall BUBBLE (E) uses it"
+  },
+  {
+   "t": 243.2,
+   "s": "A cheer for Jinx Tanner! Home under the arch"
+  },
+  {
+   "t": 243.2,
+   "s": "A cheer for Rosa Driftwood! Home under the arch"
+  },
+  {
+   "t": 243.2,
+   "s": "A cheer for Barnaby Gale! Home under the arch"
+  },
+  {
+   "t": 243.2,
+   "s": "A cheer for Little Abe Sprocket! Home under the arch"
+  },
+  {
+   "t": 243.2,
+   "s": "A cheer for Sunny Marlow! Home under the arch"
+  },
+  {
+   "t": 243.2,
+   "s": "A cheer for you! Every rider gets one, last place too"
+  },
+  {
+   "t": 266,
+   "s": "The Coral Derby Ma Hattie checks every stallion at the line."
+  },
+  {
+   "t": 403.5,
+   "s": "Clam whistle BUBBLE (E) uses it"
+  },
+  {
+   "t": 403.5,
+   "s": "Sea grapes BUBBLE (E) uses it"
+  },
+  {
+   "t": 403.5,
+   "s": "Sea grapes BUBBLE (E) uses it"
+  },
+  {
+   "t": 403.5,
+   "s": "Fishing line Into your satchel, for the bin at the pier"
+  },
+  {
+   "t": 403.5,
+   "s": "Clam whistle BUBBLE (E) uses it"
+  },
+  {
+   "t": 403.5,
+   "s": "A cheer for you! Home under the arch"
+  },
+  {
+   "t": 419,
+   "s": "A cheer for Jinx Tanner! Home under the arch"
+  },
+  {
+   "t": 419,
+   "s": "Everyone's riding home Wait by the arch a moment"
+  },
+  {
+   "t": 419,
+   "s": "A cheer for Sunny Marlow! Home under the arch"
+  },
+  {
+   "t": 419,
+   "s": "A cheer for Rosa Driftwood! Home under the arch"
+  },
+  {
+   "t": 419,
+   "s": "A cheer for Barnaby Gale! Home under the arch"
+  },
+  {
+   "t": 420.1,
+   "s": "The derby board Harder races at the pier, with Ma Hattie"
+  }
+ ],
+ "pops": [],
+ "notes": [],
+ "warnAt": []
+}

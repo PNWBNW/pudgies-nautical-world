@@ -1,0 +1,213 @@
+{
+ "out": [
+  "PASS no console errors  []"
+ ],
+ "texts": [
+  {
+   "title": "Plumb tuckered",
+   "text": "Your stallion is all worn out and can only walk now. Lead it home to the Wet Barn: a feed, a brush and fresh bedding will set it right.",
+   "step": "derby"
+  },
+  {
+   "title": "Jinx Tanner",
+   "text": "Jinx Tanner rides over, squints at your hat, and goes quiet.\n\"You stopped. Middle of the derby, you stopped for Abe.\"",
+   "step": "derby"
+  },
+  {
+   "title": "Jinx Tanner",
+   "text": "A long pause.\n\"Huh. Good ride, partner.\"",
+   "step": "derby"
+  },
+  {
+   "title": "Jinx Tanner",
+   "text": "Jinx tips back that black hat.\n\"Say... where'd you get that hat?\"",
+   "step": "derby"
+  }
+ ],
+ "toasts": [
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 10.9,
+   "s": "Giddy-up! W: go. A/D or the arrows: steer. Space: gallop. Q: hop off."
+  },
+  {
+   "t": 21.5,
+   "s": "Ma Hattie Marlow Talk to her at the line to start the race."
+  },
+  {
+   "t": 22,
+   "s": "The Coral Derby Ma Hattie checks every stallion at the line."
+  },
+  {
+   "t": 107.5,
+   "s": "Bubble wall BUBBLE (E) uses it"
+  },
+  {
+   "t": 107.5,
+   "s": "Bubble wall BUBBLE (E) uses it"
+  },
+  {
+   "t": 107.5,
+   "s": "Clam whistle BUBBLE (E) uses it"
+  },
+  {
+   "t": 107.5,
+   "s": "Fishing line Into your satchel, for the bin at the pier"
+  },
+  {
+   "t": 107.5,
+   "s": "Clam whistle BUBBLE (E) uses it"
+  },
+  {
+   "t": 107.5,
+   "s": "A cheer for you! Home under the arch"
+  },
+  {
+   "t": 107.8,
+   "s": "Everyone's riding home Wait by the arch a moment"
+  },
+  {
+   "t": 169.1,
+   "s": "A cheer for Jinx Tanner! Home under the arch"
+  },
+  {
+   "t": 169.1,
+   "s": "A cheer for Sunny Marlow! Home under the arch"
+  },
+  {
+   "t": 169.8,
+   "s": "A cheer for Rosa Driftwood! Home under the arch"
+  },
+  {
+   "t": 170.2,
+   "s": "The derby board Harder races at the pier, with Ma Hattie"
+  }
+ ],
+ "pops": [
+  {
+   "id": "barnaby",
+   "m": 10,
+   "from": 44,
+   "on": true,
+   "to": 54,
+   "on2": true,
+   "step": "derby",
+   "derby": "after",
+   "card": false,
+   "t": 107.8
+  },
+  {
+   "id": "rosa",
+   "m": 3.4,
+   "from": 15,
+   "on": true,
+   "to": 12,
+   "on2": true,
+   "step": "derby",
+   "derby": "after",
+   "card": true,
+   "t": 169.1
+  },
+  {
+   "id": "abe",
+   "m": 1.8,
+   "from": 62,
+   "on": true,
+   "to": 60,
+   "on2": true,
+   "step": "derby",
+   "derby": "after",
+   "card": true,
+   "t": 169.1
+  },
+  {
+   "id": "barnaby",
+   "m": 4.1,
+   "from": 42,
+   "on": true,
+   "to": 38,
+   "on2": true,
+   "step": "derby",
+   "derby": "after",
+   "card": true,
+   "t": 169.1
+  },
+  {
+   "id": "rosa",
+   "m": 3,
+   "from": 10,
+   "on": true,
+   "to": 7,
+   "on2": true,
+   "step": "derby",
+   "derby": "after",
+   "card": true,
+   "t": 169.5
+  },
+  {
+   "id": "abe",
+   "m": 1.7,
+   "from": 59,
+   "on": true,
+   "to": 58,
+   "on2": true,
+   "step": "derby",
+   "derby": "after",
+   "card": true,
+   "t": 169.5
+  },
+  {
+   "id": "barnaby",
+   "m": 4.4,
+   "from": 35,
+   "on": true,
+   "to": 31,
+   "on2": true,
+   "step": "derby",
+   "derby": "after",
+   "card": true,
+   "t": 169.5
+  },
+  {
+   "id": "rosa",
+   "m": 3.1,
+   "from": 5,
+   "on": true,
+   "to": 2,
+   "on2": true,
+   "step": "done",
+   "derby": "done",
+   "card": false,
+   "t": 169.9
+  },
+  {
+   "id": "abe",
+   "m": 1.9,
+   "from": 56,
+   "on": true,
+   "to": 54,
+   "on2": true,
+   "step": "done",
+   "derby": "done",
+   "card": false,
+   "t": 169.9
+  },
+  {
+   "id": "barnaby",
+   "m": 4.4,
+   "from": 28,
+   "on": true,
+   "to": 23,
+   "on2": true,
+   "step": "done",
+   "derby": "done",
+   "card": false,
+   "t": 169.9
+  }
+ ],
+ "notes": [],
+ "warnAt": []
+}

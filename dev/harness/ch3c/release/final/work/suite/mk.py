@@ -42,3 +42,5 @@ print('ok')
 os.makedirs(M+'sea',exist_ok=True)
 s=open(S+'ch3c/release/sea/detail/clear.js').read(); s=s.replace("require('./lib.js')","require('"+S+"ch3c/release/sea/detail/lib.js')").replace("__dirname + '/logs/solids-before.json'","'"+M+"sea/solids-after-derbyfix.json'"); open(M+'sea/clear.js','w').write(s)
 open(M+'sea/solids-after-derbyfix.json','w').write('{"masses":36,"boulders":40,"colliders":40,"dist":30352.654,"shells":70}')
+# the same for a finished save loaded again: the ribbon is on the gate, not on the bridle
+mk(S+'ch3c/part8/done.js','part8/done.js',[("return { vis: D.ribbonMesh.visible,","return { gate: D.ribbonGate.visible && !!D.ribbonGate.parent, vis: D.ribbonMesh.visible,",1),("check('riding: the ribbon on its head, and no race to start', r.vis && r.parent === 'head' && r.state === 'off'","check('riding: the ribbon on the gate of corral #1, not on its head too, and no race to start', !r.vis && r.gate && r.state === 'off'",1)],S+'ch3c/part8/lib.js')

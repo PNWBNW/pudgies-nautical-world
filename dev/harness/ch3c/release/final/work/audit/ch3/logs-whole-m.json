@@ -1,0 +1,333 @@
+{
+ "out": [
+  "PASS the opening, 16 panels tapped  16",
+  "PASS arrive -> grapes  {\"hello\":\"Ma Hattie Marlow\",\"word\":\"TALK\",\"dusty\":\"Dusty Reed\",\"step\":\"grapes\"}",
+  "PASS grapes -> catch  {\"count\":3,\"step\":\"catch\"}",
+  "PASS catch -> tame  {\"word\":\"DROP\",\"pile\":3,\"waited\":3.4,\"creepT\":0,\"inReach\":true,\"state\":\"graze\",\"step\":\"tame\",\"busy\":true,\"coat\":\"coral\",\"tries\":1}",
+  "PASS tamed, three names  {\"slid\":false,\"t\":25,\"state\":\"naming\",\"fed\":false,\"step\":\"tame\",\"names\":[\"Truffle\",\"Marble\",\"Waffles\"]}",
+  "PASS named -> rideback  {\"name\":\"Marble\",\"coat\":\"coral\",\"energy\":1}",
+  "PASS rideback -> care, in the stall  {\"mode0\":\"ridden\",\"mounted0\":true,\"step\":\"care\",\"toasts\":[\"On its back! Coral tide stallion\",\"Marble Coral tide stallion\",\"Giddy-up! Left thumb: go. Right thumb: steer. DASH: gallop.\"],\"stall\":7.8,\"mode\":\"stall\"}",
+  "PASS care -> mend  {\"words\":[\"FEED\",\"BRUSH\",\"BEDDING\"],\"mode\":\"stall\",\"mode1\":\"stall\",\"card\":\"Saddle and bridle\",\"step\":\"mend\"}",
+  "PASS mend -> derby  {\"words\":[\"PLANT\",\"PLANT\",\"PLANT\",\"PLANT\",\"PLANT\"],\"mended\":[1,2,3,4,5],\"strand\":true,\"card\":\"Supper on the pier\",\"step\":\"derby\"}",
+  "PASS hopped on; at the line, TALK  {\"mode\":\"corral\",\"hop\":true,\"word\":\"TALK\",\"dH\":1.1}",
+  "PASS the Coral Derby won, the ending card  {\"race\":{\"place\":1,\"time\":127.5,\"tangle\":{\"phase\":\"free\",\"entered\":true,\"by\":\"you\",\"prog\":838.3},\"rings\":22,\"brushes\":0,\"bumps\":4,\"T\":126,\"st\":\"after\"},\"end\":{\"cards\":[\"The blue ribbon\",\"Jinx Tanner\",\"Jinx Tanner\",\"Jinx Tanner\"],\"up\":true,\"step\":\"done\",\"state\":\"done\"}}",
+  "PASS the ending card closes",
+  "PASS saved done  {\"ch3\":{\"step\":\"done\",\"seenOpening\":true,\"traded\":true,\"talked\":[\"hello\",\"hattie\",\"dusty\",\"tip-creep\",\"tip-tame\",\"tip-care\",\"fed\",\"brushed\",\"bedded\",\"saddled\",\"tip-mend\",\"rope\",\"supper\",\"tip-line\",\"ending\",\"tip-board\"],\"grapes\":0,\"trust\":1,\"snailsCarried\":[],\"mended\":5,\"helpedAbe\":true,\"derbyWon\":true,\"tries\":1,\"done\":true},\"ranch\":{\"stallion\":{\"name\":\"Marble\",\"coat\":\"coral\",\"energy\":0.634},\"snailsGiven\":[],\"wandererFound\":false,\"best\":{\"coral\":{\"place\":1,\"time\":127.5}},\"tiers\":[]}}",
+  "PASS hands only: no teleport or game API by the test  {\"tp\":[],\"api\":[]}",
+  "PASS snorkel, no air warning, never floated up  {\"lowAir\":0,\"floatUp\":0,\"minAir\":18.9,\"deepest\":-4.7,\"at\":\"arrive\"}",
+  "PASS every ranch penguin off the floor  {\"n\":2659,\"bad\":[]}",
+  "PASS one stallion  1",
+  "PASS no console errors  []"
+ ],
+ "texts": [
+  {
+   "title": "Ma Hattie Marlow",
+   "text": "\"Tom Finley sent you? Then any friend of Tom's gets a seat at my table.\"",
+   "step": "arrive"
+  },
+  {
+   "title": "Ma Hattie Marlow",
+   "text": "\"Well, look what the tide dragged in. Nice hat, stranger. Derby's coming up, the Coral Derby, biggest race on the warm water.\"",
+   "step": "arrive"
+  },
+  {
+   "title": "Ma Hattie Marlow",
+   "text": "\"You've got the saddle for it, I see. Trouble is, a saddle needs a seahorse under it, and ours are spoken for. You'll have to catch your own.\"",
+   "step": "arrive"
+  },
+  {
+   "title": "Ma Hattie Marlow",
+   "text": "\"Wild tide stallions graze the shallows west of here. Skittish as a sneeze, and who can blame 'em. Treat 'em gentle. Dusty down at the Wet Barn can tell you what they can't resist.\"",
+   "step": "arrive"
+  },
+  {
+   "title": "Dusty Reed",
+   "text": "\"Sea grapes. Little green bubbles that grow on the rocks out on the flats. Sweet and tangy, and a wild stallion'll cross the whole lagoon for a mouthful.\"",
+   "step": "grapes"
+  },
+  {
+   "title": "Dusty Reed",
+   "text": "\"Pick the plump ones and leave the little ones to grow. Drop three bunches by the tall weed, then hide in it and wait.\"",
+   "step": "grapes"
+  },
+  {
+   "title": "Dusty Reed",
+   "text": "\"Move slow as a sunbeam. You scare 'em, they're gone, and you can't hardly blame 'em.\"",
+   "step": "grapes"
+  },
+  {
+   "title": "Dusty Reed",
+   "text": "\"It ain't mad at you, it's scared of you. Ride it out soft, and give it a grape when it settles.\"\nLean against each buck. Watch its head and tail. Your right thumb leans: left, right, up and down.",
+   "step": "tame"
+  },
+  {
+   "title": "Tamed!",
+   "text": "It trusts you now. What will you call your coral tide stallion?\nTruffle\nMarble\nWaffles",
+   "step": "tame"
+  },
+  {
+   "title": "Saddle and bridle",
+   "text": "Fed, brushed and bedded down. Ma Hattie walks your stallion out to corral #1 for a good rest.\nTom's saddle and bridle fit like they were made for it.",
+   "step": "mend"
+  },
+  {
+   "title": "Dusty Reed",
+   "text": "\"Gentle hands, quiet voice.\"",
+   "step": "mend"
+  },
+  {
+   "title": "Supper on the pier",
+   "text": "Everyone at the long table under lanterns, the stallions munching at the rail below.",
+   "step": "derby"
+  },
+  {
+   "title": "Ma Hattie Marlow",
+   "text": "\"Derby's tomorrow. Tonight, we're just neighbours.\"",
+   "step": "derby"
+  },
+  {
+   "title": "The blue ribbon",
+   "text": "First across the arch! The blue ribbon is pinned on your stallion's bridle.",
+   "step": "derby"
+  },
+  {
+   "title": "Jinx Tanner",
+   "text": "Jinx Tanner rides over, squints at your hat, and goes quiet.\n\"You stopped. Middle of the derby, you stopped for Abe.\"",
+   "step": "derby"
+  },
+  {
+   "title": "Jinx Tanner",
+   "text": "A long pause.\n\"Huh. Good ride, partner.\"",
+   "step": "derby"
+  },
+  {
+   "title": "Jinx Tanner",
+   "text": "Jinx tips back that black hat.\n\"Say... where'd you get that hat?\"",
+   "step": "derby"
+  }
+ ],
+ "toasts": [
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 27.2,
+   "s": "Air pocket! Breathe easy"
+  },
+  {
+   "t": 52.3,
+   "s": "Surfaced! Tilt down to dive · rise fast and DASH to leap"
+  },
+  {
+   "t": 55.7,
+   "s": "+1 sea grapes"
+  },
+  {
+   "t": 74.5,
+   "s": "+1 sea grapes"
+  },
+  {
+   "t": 74.5,
+   "s": "+1 sea grapes"
+  },
+  {
+   "t": 88.3,
+   "s": "Creep: push the left thumb just a little."
+  },
+  {
+   "t": 93.6,
+   "s": "On its back! Coral tide stallion"
+  },
+  {
+   "t": 118.6,
+   "s": "Marble Coral tide stallion"
+  },
+  {
+   "t": 118.6,
+   "s": "Giddy-up! Left thumb: go. Right thumb: steer. DASH: gallop."
+  },
+  {
+   "t": 127.6,
+   "s": "\"Critters eat before cowpokes do.\" Feed, brush and bed down your stallion in its stall."
+  },
+  {
+   "t": 142.4,
+   "s": "Air pocket! Breathe easy"
+  },
+  {
+   "t": 143.4,
+   "s": "Sea-lettuce hay from the rack, always free."
+  },
+  {
+   "t": 148.3,
+   "s": "So shiny! It leans right into the brush."
+  },
+  {
+   "t": 148.3,
+   "s": "Fresh bedding! Soft and green."
+  },
+  {
+   "t": 154.3,
+   "s": "Mending day The whole ranch turns out."
+  },
+  {
+   "t": 182.7,
+   "s": "Hollis Quill \"A broken piece set back in place will grow again.\""
+  },
+  {
+   "t": 278.5,
+   "s": "Kelp rope Hand it to Sunny."
+  },
+  {
+   "t": 310.5,
+   "s": "Sunny Marlow A tip of the hat."
+  },
+  {
+   "t": 338.3,
+   "s": "Ma Hattie Marlow Talk to her at the line to start the race."
+  },
+  {
+   "t": 338.7,
+   "s": "The Coral Derby Ma Hattie checks every stallion at the line."
+  },
+  {
+   "t": 348.3,
+   "s": "Bubble wall Tap BUBBLE to use it"
+  },
+  {
+   "t": 404.9,
+   "s": "Bubble wall Tap BUBBLE to use it"
+  },
+  {
+   "t": 425.5,
+   "s": "Clam whistle Tap BUBBLE to use it"
+  },
+  {
+   "t": 465.8,
+   "s": "Fishing line Into your satchel, for the bin at the pier"
+  },
+  {
+   "t": 465.8,
+   "s": "Clam whistle Tap BUBBLE to use it"
+  },
+  {
+   "t": 465.8,
+   "s": "A cheer for you! Home under the arch"
+  },
+  {
+   "t": 489.7,
+   "s": "Everyone's riding home Wait by the arch a moment"
+  },
+  {
+   "t": 489.7,
+   "s": "A cheer for Jinx Tanner! Home under the arch"
+  },
+  {
+   "t": 489.7,
+   "s": "A cheer for Sunny Marlow! Home under the arch"
+  },
+  {
+   "t": 489.7,
+   "s": "A cheer for Rosa Driftwood! Home under the arch"
+  },
+  {
+   "t": 489.7,
+   "s": "A cheer for Barnaby Gale! Home under the arch"
+  },
+  {
+   "t": 490.8,
+   "s": "The derby board Harder races at the pier, with Ma Hattie"
+  }
+ ],
+ "pops": [
+  {
+   "id": "sunny",
+   "m": 1.9,
+   "from": 50,
+   "on": true,
+   "to": 48,
+   "on2": true,
+   "step": "rideback",
+   "derby": "off",
+   "card": false,
+   "t": 124.5
+  },
+  {
+   "id": "hattie",
+   "m": 84.9,
+   "from": 34,
+   "on": false,
+   "to": 57,
+   "on2": true,
+   "step": "mend",
+   "derby": "off",
+   "card": false,
+   "t": 167.5
+  },
+  {
+   "id": "hattie",
+   "m": 113.7,
+   "from": 8,
+   "on": true,
+   "to": 118,
+   "on2": false,
+   "step": "derby",
+   "derby": "line",
+   "card": true,
+   "t": 310.5
+  },
+  {
+   "id": "sunny",
+   "m": 110.1,
+   "from": 6,
+   "on": true,
+   "to": 110,
+   "on2": false,
+   "step": "derby",
+   "derby": "line",
+   "card": true,
+   "t": 310.5
+  },
+  {
+   "id": "barnaby",
+   "m": 3.6,
+   "from": 19,
+   "on": true,
+   "to": 22,
+   "on2": true,
+   "step": "derby",
+   "derby": "after",
+   "card": true,
+   "t": 489.7
+  },
+  {
+   "id": "barnaby",
+   "m": 2.7,
+   "from": 24,
+   "on": true,
+   "to": 26,
+   "on2": true,
+   "step": "derby",
+   "derby": "after",
+   "card": true,
+   "t": 490.1
+  },
+  {
+   "id": "barnaby",
+   "m": 1.7,
+   "from": 27,
+   "on": true,
+   "to": 29,
+   "on2": true,
+   "step": "done",
+   "derby": "done",
+   "card": false,
+   "t": 490.5
+  }
+ ],
+ "notes": [
+  "ride to -58,-50 not reached: 5.9 m off at -61.3,-54.1"
+ ],
+ "warnAt": []
+}

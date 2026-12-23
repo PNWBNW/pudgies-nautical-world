@@ -1,0 +1,166 @@
+{
+ "out": [
+  "PASS Dusty after it  {\"hello\":false,\"word\":\"TALK\",\"dusty\":\"Dusty Reed\",\"step\":\"grapes\"}",
+  "PASS no console errors  []"
+ ],
+ "texts": [
+  {
+   "title": "Ma Hattie Marlow",
+   "text": "\"Tom Finley sent you? Then any friend of Tom's gets a seat at my table.\"",
+   "step": "arrive"
+  },
+  {
+   "title": "Dusty Reed",
+   "text": "\"Sea grapes. Little green bubbles that grow on the rocks out on the flats. Sweet and tangy, and a wild stallion'll cross the whole lagoon for a mouthful.\"",
+   "step": "grapes"
+  },
+  {
+   "title": "Dusty Reed",
+   "text": "\"Pick the plump ones and leave the little ones to grow. Drop three bunches by the tall weed, then hide in it and wait.\"",
+   "step": "grapes"
+  },
+  {
+   "title": "Dusty Reed",
+   "text": "\"Move slow as a sunbeam. You scare 'em, they're gone, and you can't hardly blame 'em.\"",
+   "step": "grapes"
+  },
+  {
+   "title": "Tamed!",
+   "text": "It trusts you now. What will you call your kelp tide stallion?\nTaffy\nJellybean\nMarble",
+   "step": "tame"
+  }
+ ],
+ "toasts": [
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 80.7,
+   "s": "Out of air! Floating up"
+  },
+  {
+   "t": 80.7,
+   "s": "Surfaced! Tilt down to dive · rise fast and DASH to leap"
+  },
+  {
+   "t": 110.5,
+   "s": "Air pocket! Breathe easy"
+  },
+  {
+   "t": 136.5,
+   "s": "+1 sea grapes"
+  },
+  {
+   "t": 156.3,
+   "s": "+1 sea grapes"
+  },
+  {
+   "t": 156.3,
+   "s": "+1 sea grapes"
+  },
+  {
+   "t": 189.9,
+   "s": "Out of air! Floating up"
+  },
+  {
+   "t": 208.4,
+   "s": "Creep: hold C to go slowly."
+  },
+  {
+   "t": 217.7,
+   "s": "On its back! Kelp tide stallion"
+  },
+  {
+   "t": 230.4,
+   "s": "Whoa there! It wasn't ready yet. Follow the stirred sand, drop grapes there and try again."
+  },
+  {
+   "t": 244.2,
+   "s": "Too fast! Stay in the thick weed and creep."
+  },
+  {
+   "t": 247,
+   "s": "Gentle hands Hold still beside a snail: it lets go on its own"
+  },
+  {
+   "t": 247,
+   "s": "+1 sea grapes"
+  },
+  {
+   "t": 265.7,
+   "s": "+1 sea grapes"
+  },
+  {
+   "t": 265.7,
+   "s": "+1 sea grapes"
+  },
+  {
+   "t": 292.7,
+   "s": "On its back! Kelp tide stallion"
+  },
+  {
+   "t": 316.8,
+   "s": "Taffy Kelp tide stallion"
+  },
+  {
+   "t": 316.8,
+   "s": "Giddy-up! W: go. A/D or the arrows: steer. Space: gallop. Q: hop off."
+  }
+ ],
+ "pops": [],
+ "notes": [
+  "swim to -103.9,-0.5,-37.7 not reached in 0.25s: 15.6 m off, at -88.3,-0.3,-39.8",
+  "swim to -102.7,-0.5,-38.4 not reached in 0.25s: 15.3 m off, at -87.3,-0.3,-39.4",
+  "swim to -101.2,-0.5,-38.9 not reached in 0.25s: 14.6 m off, at -86.5,-0.3,-38.8",
+  "swim to -99.4,-0.5,-39.3 not reached in 0.25s: 13.4 m off, at -86.1,-0.3,-38.1",
+  "swim to -97.5,-0.5,-39.5 not reached in 0.25s: 11.8 m off, at -85.9,-0.3,-37.4",
+  "swim to -95.6,-0.5,-39.8 not reached in 0.25s: 9.9 m off, at -86.1,-0.3,-36.8",
+  "swim to -93.6,-0.5,-40.1 not reached in 0.25s: 7.9 m off, at -86.7,-0.3,-36.2",
+  "swim to -91.5,-0.5,-40.3 not reached in 0.25s: 6.0 m off, at -87.3,-0.3,-36.0",
+  "swim to -89.4,-0.5,-40.3 not reached in 0.25s: 4.7 m off, at -87.8,-0.3,-36.0",
+  "swim to -87.4,-0.5,-40.0 not reached in 0.25s: 3.9 m off, at -88.1,-0.3,-36.3",
+  "swim to -85.7,-0.5,-39.4 not reached in 0.25s: 3.8 m off, at -88.3,-0.3,-36.6",
+  "swim to -84.3,-0.5,-38.4 not reached in 0.25s: 4.2 m off, at -88.2,-0.3,-37.0",
+  "swim to -83.3,-0.5,-37.1 not reached in 0.25s: 4.6 m off, at -87.8,-0.3,-37.3",
+  "swim to -82.8,-0.5,-35.7 not reached in 0.25s: 4.8 m off, at -87.2,-0.3,-37.4",
+  "swim to -82.9,-0.5,-34.3 not reached in 0.25s: 4.7 m off, at -86.4,-0.3,-37.2",
+  "swim to -83.4,-0.5,-33.1 not reached in 0.25s: 4.4 m off, at -85.7,-0.3,-36.7",
+  "swim to -84.3,-0.5,-32.1 not reached in 0.25s: 4.1 m off, at -85.1,-0.3,-36.0",
+  "swim to -85.5,-0.5,-31.5 not reached in 0.25s: 3.8 m off, at -84.8,-0.3,-35.2",
+  "swim to -86.8,-0.5,-31.4 not reached in 0.25s: 3.7 m off, at -84.8,-0.3,-34.4",
+  "swim to -88.1,-0.5,-31.7 not reached in 0.25s: 3.7 m off, at -85.1,-0.3,-33.6",
+  "swim to -89.2,-0.5,-32.5 not reached in 0.25s: 3.7 m off, at -85.7,-0.3,-33.0",
+  "swim to -90.0,-0.5,-33.5 not reached in 0.25s: 3.7 m off, at -86.5,-0.3,-32.7",
+  "swim to -90.3,-0.5,-34.7 not reached in 0.25s: 3.7 m off, at -87.3,-0.3,-32.7",
+  "swim to -90.3,-0.5,-35.9 not reached in 0.25s: 3.7 m off, at -88.2,-0.3,-33.1",
+  "swim to -89.8,-0.5,-37.0 not reached in 0.25s: 3.5 m off, at -88.8,-0.3,-33.7",
+  "swim to -89.0,-0.5,-37.8 not reached in 0.25s: 3.5 m off, at -89.3,-0.3,-34.5",
+  "swim to -88.0,-0.5,-38.4 not reached in 0.25s: 3.4 m off, at -89.4,-0.3,-35.4",
+  "swim to -86.8,-0.5,-38.5 not reached in 0.25s: 3.4 m off, at -89.2,-0.3,-36.2",
+  "swim to -85.7,-0.5,-38.2 not reached in 0.25s: 3.3 m off, at -88.7,-0.3,-37.0",
+  "swim to -84.8,-0.5,-37.6 not reached in 0.25s: 3.3 m off, at -87.9,-0.3,-37.5",
+  "swim to -84.1,-0.5,-36.7 not reached in 0.25s: 3.2 m off, at -87.0,-0.3,-37.7",
+  "swim to -83.7,-0.5,-35.7 not reached in 0.25s: 3.2 m off, at -86.1,-0.3,-37.6",
+  "swim to -83.8,-0.5,-34.6 not reached in 0.25s: 3.2 m off, at -85.3,-0.3,-37.2",
+  "swim to -84.2,-0.5,-33.6 not reached in 0.25s: 3.1 m off, at -84.7,-0.3,-36.5",
+  "swim to -84.9,-0.5,-32.7 not reached in 0.25s: 3.0 m off, at -84.4,-0.3,-35.6",
+  "swim to -85.9,-0.5,-32.2 not reached in 0.25s: 3.1 m off, at -84.3,-0.3,-34.8",
+  "swim to -86.9,-0.5,-32.1 not reached in 0.25s: 3.1 m off, at -84.6,-0.3,-34.0",
+  "swim to -88.0,-0.5,-32.3 not reached in 0.25s: 3.1 m off, at -85.1,-0.3,-33.3",
+  "swim to -88.9,-0.5,-32.9 not reached in 0.25s: 3.2 m off, at -85.8,-0.3,-32.9",
+  "swim to -89.5,-0.5,-33.7 not reached in 0.25s: 3.1 m off, at -86.7,-0.3,-32.7"
+ ],
+ "warnAt": [
+  [
+   72.9,
+   "arrive",
+   -3.9
+  ],
+  [
+   180.8,
+   "catch",
+   -2.6
+  ]
+ ]
+}

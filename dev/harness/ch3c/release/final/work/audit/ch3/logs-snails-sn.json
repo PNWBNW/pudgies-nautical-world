@@ -1,0 +1,98 @@
+{
+ "out": [
+  "PASS snail s8  {\"id\":\"s8\",\"tries\":1,\"got\":true,\"air\":30}",
+  "PASS snail s7  {\"id\":\"s7\",\"tries\":1,\"got\":true,\"air\":28.5}",
+  "PASS snail s1  {\"id\":\"s1\",\"tries\":1,\"got\":true,\"air\":30}",
+  "PASS snail s5  {\"id\":\"s5\",\"tries\":1,\"got\":true,\"air\":30}",
+  "PASS snail s4  {\"id\":\"s4\",\"tries\":1,\"got\":true,\"air\":30}",
+  "PASS snail s2  {\"id\":\"s2\",\"tries\":1,\"got\":true,\"air\":30}",
+  "PASS snail s6  {\"id\":\"s6\",\"tries\":1,\"got\":true,\"air\":30}",
+  "PASS snail s3  {\"id\":\"s3\",\"tries\":1,\"got\":true,\"air\":30}",
+  "PASS 7 carried and the wanderer  {\"carried\":[\"s7\",\"s1\",\"s5\",\"s4\",\"s2\",\"s6\",\"s3\"],\"given\":[],\"wanderer\":true,\"paid\":{\"snails\":[],\"wanderer\":true},\"found\":1,\"target\":null,\"dwell\":0,\"leaveOK\":false,\"baby\":null,\"babyDue\":false,\"charm\":false,\"charmed\":false,\"tank\":false,\"curls\":[0,0,0,0,0,0,0,0],\"babies\":[0,0,0,0,0,0],\"wave\":-1,\"word\":null,\"shown\":[false,false,false,false,false,false,false,true],\"inTank\":[false,false,false,false,false,false,false,false],\"log\":[{\"t\":27.58,\"what\":\"take\",\"id\":\"s5\"},{\"t\":62.93,\"what\":\"take\",\"id\":\"s4\"},{\"t\":95.12,\"what\":\"take\",\"id\":\"s2\"},{\"t\":125.17,\"what\":\"take\",\"id\":\"s6\"},{\"t\":155.98,\"what\":\"take\",\"id\":\"s3\"}]}",
+  "PASS +35 shells, given 7",
+  "PASS no console errors  []"
+ ],
+ "texts": [],
+ "toasts": [
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 11.1,
+   "s": "Old Wanderer +5 pearl shells"
+  },
+  {
+   "t": 31.7,
+   "s": "Air pocket! Breathe easy"
+  },
+  {
+   "t": 40.8,
+   "s": "A sea snail Bring it to Hollis on Saddle Key"
+  },
+  {
+   "t": 54.1,
+   "s": "Surfaced! Tilt down to dive · rise fast and DASH to leap"
+  },
+  {
+   "t": 58.1,
+   "s": "A sea snail Bring it to Hollis on Saddle Key"
+  },
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 29.5,
+   "s": "A sea snail Bring it to Hollis on Saddle Key"
+  },
+  {
+   "t": 64.5,
+   "s": "A sea snail Bring it to Hollis on Saddle Key"
+  },
+  {
+   "t": 64.5,
+   "s": "Surfaced! Tilt down to dive · rise fast and DASH to leap"
+  },
+  {
+   "t": 94.9,
+   "s": "A sea snail Bring it to Hollis on Saddle Key"
+  },
+  {
+   "t": 126.4,
+   "s": "A sea snail Bring it to Hollis on Saddle Key"
+  },
+  {
+   "t": 155.9,
+   "s": "A sea snail Bring it to Hollis on Saddle Key"
+  }
+ ],
+ "pops": [
+  {
+   "id": "sunny",
+   "m": 1.7,
+   "from": 37,
+   "on": true,
+   "to": 39,
+   "on2": true,
+   "step": "done",
+   "derby": "off",
+   "card": false,
+   "t": 8.9
+  },
+  {
+   "id": "sunny",
+   "m": 1.6,
+   "from": 40,
+   "on": true,
+   "to": 41,
+   "on2": true,
+   "step": "done",
+   "derby": "off",
+   "card": false,
+   "t": 31.8
+  }
+ ],
+ "notes": [],
+ "warnAt": []
+}

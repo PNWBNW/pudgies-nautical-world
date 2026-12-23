@@ -160,3 +160,14 @@ WHEN IT PASSES, ship: also read wave 3's regression result (wf_82b2a8b4-19c); co
 
 ## 12:36 UTC Dec 23
 Both runs alive. Final run: still on its first step (integrate); game edits and docs done, now running the regression suite in final/work/suite (nearly all ok; failures so far were old test expectations that also fail on main3, mended in the suite; p8-done's ribbon check being looked at). Wave 3's full regression is triaging its failures against a pre-part-10 copy (tired look, calm talk to Jinx): read its verdict when it ends. Brinewick: still no answer.
+
+## 13:10 UTC Dec 23
+WAVE 3 IS FINISHED (wf_82b2a8b4-19c ended). Its full regression: 459 runs, no page errors, whole chapter passes on the snorkel. Verdict says pass:false for one small real thing: Ma Hattie pops 109 m in view when the supper card opens (derby.js hattieToLine). The other real item (two lines of copy missing from the docs) is already in final/repo. Rest = old tests. Written to final/work/audit/FROM_WAVE3.md and ch3c/regress/WAVE3_RESULTS.md. BEFORE SHIPPING: check the final build no longer has the Ma Hattie pop (ch3c/part7/verify1/real.js, last check); if the final run didn't fix it, fix it.
+Only the final run wf_ac17933c-bd1 is still going (integrate, nearly done).
+
+## 14:36 UTC Dec 23
+Final run wf_ac17933c-bd1: integrate DONE (notes final/work/INTEGRATE.md). Audits: reading done, play ch3 done, regression and look running, speed/shipping queued after regression; then fix and verify rounds. No blockers so far. "Should" findings the fix round will get:
+1. Ma Hattie, Sunny and Rosa vanish in view when the supper card opens (derby.js enterDerbyDay/hattieToLine).
+2. Page closed between winning the Coral Derby and Jinx's card: must race and win again (derby.js 1073/1099/1327).
+3. Stallion worn out at the finish: the "Plumb tuckered" card replaces the ribbon/result card (ride.js ~363).
+Tell Joshua at release: never galloping = 6th in both harder derbies; nobody has tried it on a real phone or by ear; no record of who made assets/stills (docs credit nobody).

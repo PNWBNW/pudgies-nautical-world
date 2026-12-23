@@ -1,0 +1,271 @@
+{
+ "out": [
+  "PASS pick reef",
+  "PASS reef finished  {\"place\":1,\"time\":120.15,\"tangle\":{\"phase\":\"free\",\"entered\":true,\"by\":\"you\",\"prog\":838.3},\"rings\":45,\"brushes\":0,\"bumps\":3,\"T\":117,\"st\":\"after\"}",
+  "PASS pick crown",
+  "PASS crown finished  {\"place\":1,\"time\":127.62,\"tangle\":{\"phase\":\"free\",\"entered\":true,\"by\":\"you\",\"prog\":838.3},\"rings\":45,\"brushes\":0,\"bumps\":8,\"T\":125,\"st\":\"after\"}",
+  "PASS pick third",
+  "PASS the third race refused, tired  {\"st\":\"line\",\"en\":0.26246657933674206,\"card\":\"×\\nMa Hattie Marlow\\n\\n\\\"Not on a tired horse, partner. Go rest that stallion a spell.\\\"\\n\\nClose\"}",
+  "PASS no console errors  []"
+ ],
+ "texts": [
+  {
+   "title": "Reef Cup",
+   "text": "First across the arch! Time 2:00.2.\nBest: 1st, 2:00.2",
+   "step": "done"
+  },
+  {
+   "title": "Tidal Crown",
+   "text": "First across the arch! Time 2:07.6.\nBest: 1st, 2:07.6",
+   "step": "done"
+  }
+ ],
+ "toasts": [
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 10.9,
+   "s": "Giddy-up! W: go. A/D or the arrows: steer. Space: gallop. Q: hop off."
+  },
+  {
+   "t": 48.4,
+   "s": "Reef Cup Ma Hattie checks every stallion at the line."
+  },
+  {
+   "t": 56.4,
+   "s": "Bubble wall BUBBLE (E) uses it"
+  },
+  {
+   "t": 91.1,
+   "s": "Bubble wall BUBBLE (E) uses it"
+  },
+  {
+   "t": 104.3,
+   "s": "Clam whistle BUBBLE (E) uses it"
+  },
+  {
+   "t": 104.3,
+   "s": "Jinx Tanner turns back Little Abe is caught in old fishing line"
+  },
+  {
+   "t": 168.8,
+   "s": "Fishing line Into your satchel, for the bin at the pier"
+  },
+  {
+   "t": 168.8,
+   "s": "Clam whistle BUBBLE (E) uses it"
+  },
+  {
+   "t": 168.8,
+   "s": "Bubble wall BUBBLE (E) uses it"
+  },
+  {
+   "t": 168.8,
+   "s": "Clam whistle BUBBLE (E) uses it"
+  },
+  {
+   "t": 168.8,
+   "s": "A cheer for you! Home under the arch"
+  },
+  {
+   "t": 177.4,
+   "s": "Tidal Crown Ma Hattie checks every stallion at the line."
+  },
+  {
+   "t": 185.3,
+   "s": "Sea grapes BUBBLE (E) uses it"
+  },
+  {
+   "t": 221.4,
+   "s": "Clam whistle BUBBLE (E) uses it"
+  },
+  {
+   "t": 236.6,
+   "s": "Clam whistle BUBBLE (E) uses it"
+  },
+  {
+   "t": 236.6,
+   "s": "Jinx Tanner turns back Little Abe is caught in old fishing line"
+  },
+  {
+   "t": 305.3,
+   "s": "Fishing line Into your satchel, for the bin at the pier"
+  },
+  {
+   "t": 305.3,
+   "s": "Clam whistle BUBBLE (E) uses it"
+  },
+  {
+   "t": 305.3,
+   "s": "Clam whistle BUBBLE (E) uses it"
+  },
+  {
+   "t": 305.3,
+   "s": "Sea grapes BUBBLE (E) uses it"
+  },
+  {
+   "t": 305.3,
+   "s": "A cheer for you! Home under the arch"
+  },
+  {
+   "t": 307.7,
+   "s": "A cheer for Sunny Marlow! Home under the arch"
+  },
+  {
+   "t": 307.7,
+   "s": "A cheer for Rosa Driftwood! Home under the arch"
+  },
+  {
+   "t": 307.7,
+   "s": "A cheer for Barnaby Gale! Home under the arch"
+  },
+  {
+   "t": 351.9,
+   "s": "Air pocket! Breathe easy"
+  },
+  {
+   "t": 352.9,
+   "s": "Sea-lettuce hay from the rack, always free."
+  },
+  {
+   "t": 357.9,
+   "s": "So shiny! It leans right into the brush."
+  },
+  {
+   "t": 357.9,
+   "s": "Fresh bedding! Soft and green."
+  },
+  {
+   "t": 357.9,
+   "s": "All done! Your stallion is rested and ready to ride."
+  }
+ ],
+ "pops": [
+  {
+   "id": "hattie",
+   "m": 30.8,
+   "from": 8,
+   "on": true,
+   "to": 23,
+   "on2": false,
+   "step": "done",
+   "derby": "lineup",
+   "card": false,
+   "t": 48.4
+  },
+  {
+   "id": "sunny",
+   "m": 6.4,
+   "from": 2,
+   "on": false,
+   "to": 6,
+   "on2": true,
+   "step": "done",
+   "derby": "race",
+   "card": false,
+   "t": 238.6
+  },
+  {
+   "id": "sunny",
+   "m": 2.3,
+   "from": 7,
+   "on": true,
+   "to": 7,
+   "on2": true,
+   "step": "done",
+   "derby": "race",
+   "card": false,
+   "t": 245.5
+  },
+  {
+   "id": "rosa",
+   "m": 3.9,
+   "from": 8,
+   "on": true,
+   "to": 11,
+   "on2": true,
+   "step": "done",
+   "derby": "race",
+   "card": false,
+   "t": 254.7
+  },
+  {
+   "id": "sunny",
+   "m": 3.2,
+   "from": 15,
+   "on": true,
+   "to": 17,
+   "on2": true,
+   "step": "done",
+   "derby": "done",
+   "card": false,
+   "t": 307.8
+  },
+  {
+   "id": "rosa",
+   "m": 3.6,
+   "from": 11,
+   "on": true,
+   "to": 13,
+   "on2": true,
+   "step": "done",
+   "derby": "done",
+   "card": false,
+   "t": 307.8
+  },
+  {
+   "id": "barnaby",
+   "m": 5.7,
+   "from": 9,
+   "on": false,
+   "to": 11,
+   "on2": true,
+   "step": "done",
+   "derby": "done",
+   "card": false,
+   "t": 307.8
+  },
+  {
+   "id": "sunny",
+   "m": 31.5,
+   "from": 23,
+   "on": false,
+   "to": 18,
+   "on2": true,
+   "step": "done",
+   "derby": "line",
+   "card": true,
+   "t": 315.1
+  },
+  {
+   "id": "rosa",
+   "m": 33.1,
+   "from": 24,
+   "on": false,
+   "to": 15,
+   "on2": true,
+   "step": "done",
+   "derby": "line",
+   "card": true,
+   "t": 315.1
+  },
+  {
+   "id": "barnaby",
+   "m": 45,
+   "from": 30,
+   "on": false,
+   "to": 21,
+   "on2": true,
+   "step": "done",
+   "derby": "line",
+   "card": true,
+   "t": 315.1
+  }
+ ],
+ "notes": [
+  "ride to -35,-54 not reached: 13.2 m off at -41.1,-42.6"
+ ],
+ "warnAt": []
+}

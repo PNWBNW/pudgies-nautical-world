@@ -1,0 +1,143 @@
+{
+ "out": [
+  "PASS grapes: reef and back changes nothing of chapter three  {\"ch3\":{\"step\":\"catch\",\"seenOpening\":true,\"traded\":true,\"talked\":[\"hello\",\"hattie\",\"dusty\",\"tip-creep\"],\"grapes\":2,\"trust\":0,\"snailsCarried\":[],\"mended\":0,\"helpedAbe\":null,\"derbyWon\":false,\"tries\":0,\"done\":false},\"shells\":9}",
+  "PASS grapes carried on  {\"count\":3,\"step\":\"catch\"}",
+  "PASS mend: rime and back changes nothing of chapter three  {\"ch3\":{\"step\":\"mend\",\"seenOpening\":true,\"traded\":true,\"talked\":[\"hello\",\"hattie\",\"dusty\",\"tip-creep\",\"tip-tame\",\"tip-care\",\"fed\",\"brushed\",\"bedded\",\"saddled\",\"tip-mend\"],\"grapes\":0,\"trust\":1,\"snailsCarried\":[],\"mended\":2,\"helpedAbe\":null,\"derbyWon\":false,\"tries\":0,\"done\":false},\"st\":{\"name\":\"Dumpli",
+  "PASS mending carried on  {\"words\":[\"PLANT\",\"PLANT\",\"PLANT\"],\"mended\":[3,4,5],\"strand\":true,\"card\":\"Supper on the pier\",\"step\":\"derby\"}",
+  "PASS derby: reef and back changes nothing of chapter three  {\"ch3\":{\"step\":\"derby\",\"seenOpening\":true,\"traded\":true,\"talked\":[\"hello\",\"hattie\",\"dusty\",\"tip-creep\",\"tip-tame\",\"tip-care\",\"fed\",\"brushed\",\"bedded\",\"saddled\",\"tip-mend\",\"rope\",\"supper\",\"tip-line\"],\"grapes\":0,\"trust\":1,\"snailsCarried\":[],\"mended\":5,\"helpedAbe\":null,\"derbyWon\":false,\"tries\":0,\"done\"",
+  "PASS derby carried on to the end  {\"cards\":[\"The blue ribbon\",\"Jinx Tanner\",\"Jinx Tanner\",\"Jinx Tanner\"],\"up\":true,\"step\":\"done\",\"state\":\"done\"}",
+  "PASS no console errors  []"
+ ],
+ "texts": [
+  {
+   "title": "The blue ribbon",
+   "text": "First across the arch! The blue ribbon is pinned on your stallion's bridle.",
+   "step": "derby"
+  },
+  {
+   "title": "Jinx Tanner",
+   "text": "Jinx Tanner rides over, squints at your hat, and goes quiet.\n\"You stopped. Middle of the derby, you stopped for Abe.\"",
+   "step": "derby"
+  },
+  {
+   "title": "Jinx Tanner",
+   "text": "A long pause.\n\"Huh. Good ride, partner.\"",
+   "step": "derby"
+  },
+  {
+   "title": "Jinx Tanner",
+   "text": "Jinx tips back that black hat.\n\"Say... where'd you get that hat?\"",
+   "step": "derby"
+  }
+ ],
+ "toasts": [
+  {
+   "t": 0,
+   "s": "Waterville Warm, bright, shallow"
+  },
+  {
+   "t": 12,
+   "s": "Giddy-up! Left thumb: go. Right thumb: steer. DASH: gallop."
+  },
+  {
+   "t": 23.1,
+   "s": "The Coral Derby Ma Hattie checks every stallion at the line."
+  },
+  {
+   "t": 152.4,
+   "s": "Bubble wall Tap BUBBLE to use it"
+  },
+  {
+   "t": 152.4,
+   "s": "Bubble wall Tap BUBBLE to use it"
+  },
+  {
+   "t": 152.4,
+   "s": "Clam whistle Tap BUBBLE to use it"
+  },
+  {
+   "t": 152.4,
+   "s": "Fishing line Into your satchel, for the bin at the pier"
+  },
+  {
+   "t": 152.4,
+   "s": "Clam whistle Tap BUBBLE to use it"
+  },
+  {
+   "t": 152.4,
+   "s": "A cheer for you! Home under the arch"
+  },
+  {
+   "t": 176.2,
+   "s": "Everyone's riding home Wait by the arch a moment"
+  },
+  {
+   "t": 176.2,
+   "s": "A cheer for Jinx Tanner! Home under the arch"
+  },
+  {
+   "t": 176.2,
+   "s": "A cheer for Sunny Marlow! Home under the arch"
+  },
+  {
+   "t": 176.2,
+   "s": "A cheer for Rosa Driftwood! Home under the arch"
+  },
+  {
+   "t": 176.2,
+   "s": "A cheer for Barnaby Gale! Home under the arch"
+  }
+ ],
+ "pops": [
+  {
+   "id": "rosa",
+   "m": 2.2,
+   "from": 21,
+   "on": true,
+   "to": 23,
+   "on2": true,
+   "step": "derby",
+   "derby": "after",
+   "card": true,
+   "t": 176.2
+  },
+  {
+   "id": "barnaby",
+   "m": 3.1,
+   "from": 10,
+   "on": true,
+   "to": 12,
+   "on2": true,
+   "step": "derby",
+   "derby": "after",
+   "card": true,
+   "t": 176.2
+  },
+  {
+   "id": "barnaby",
+   "m": 3.2,
+   "from": 13,
+   "on": true,
+   "to": 16,
+   "on2": true,
+   "step": "derby",
+   "derby": "after",
+   "card": true,
+   "t": 176.6
+  },
+  {
+   "id": "barnaby",
+   "m": 3.3,
+   "from": 17,
+   "on": true,
+   "to": 20,
+   "on2": true,
+   "step": "done",
+   "derby": "done",
+   "card": false,
+   "t": 176.9
+  }
+ ],
+ "notes": [],
+ "warnAt": []
+}
