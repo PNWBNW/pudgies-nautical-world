@@ -108,3 +108,11 @@ Preview artifact: slug c3aca7d5-7457-4cb2-a9dd-f8e9e7ed9195, version 1797983617-
 
 ## 00:35 UTC Dec 23
 All three runs still going: wave 3 building part 9 (snails), release prep on the play audit, derby fix round 1. Joshua is playing the preview on a laptop and asked how taming works (answered with keys): more evidence for the words-audit item "taming never says which control leans", so make sure the prep fixer does that one, for keyboard as well as touch.
+
+## 00:45 UTC Dec 23: squid ink change (Joshua's daughter's idea, asked by Joshua)
+"When the squid blinds you with ink, let's just have it cover some of the screen with a couple ink blobs instead of a complete screen blackout, because it makes the user think something happened to their computer." Built in its own copy: ch3c/release/ink/build (3-way base ch3c/release/ink/base = the trial merge at 00:42). Applies to all four squid, all maps. MUST be merged in the final step (hud.js, fx.js, main.js, audio.js at most).
+Ink run: **wf_ba4c31f4-fb2** (task w4g28p7z4, script ch3-release-ink-blobs-*.js, no args): build, check, fix, up to 3 checks. Decided 13 in docs/CHAPTER3.md, main at 0a29170. When it passes: send Joshua ink/work/shots/before-after.png. The final step now waits on four runs: wave 3, release prep, derby fix, ink.
+**JOSHUA ASKED (about 00:50 UTC Dec 23): as soon as the ink run passes, update the private PREVIEW with it, so he can show his daughter.** Don't wait for the other runs. Steps: 3-way the ink change (ink/base -> ink/build) into preview/build (keep preview.js and its index.html), try it at laptop and phone size with a real squid, publish_files to slug c3aca7d5-7457-4cb2-a9dd-f8e9e7ed9195 with base_version 1797983617-7135 (only the changed files; same link, the save is kept). Tell him where to find a squid quickly, and send the before-and-after picture.
+
+## Dec 23, ink PASSED, preview updated
+Ink run wf_ba4c31f4-fb2 passed check 1 (3 nits: turning the phone while inked keeps the layout; five clouds in a row still dim a fair bit; sound not heard on a real device). Preview artifact updated with it, plus a title button "Meet a squid" (preview.js only, edited by hand, NOT in make.js: don't rebuild over it). The final step must merge ink/base -> ink/build (hud, main, fx, audio). Left to finish: wave 3, release prep, derby fix.

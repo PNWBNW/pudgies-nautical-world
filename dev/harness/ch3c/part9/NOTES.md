@@ -93,7 +93,7 @@ From `/tmp/claude-0/s/926375762468/scratchpad`, with `GAME_ROOT=/home/user/ch3-b
 | `ch3c/part9/bot.js` | A thumbs-only bot from the arrival spot finds all 8 on the snorkel, including the Wet Barn through its door (a breath in the pocket), in 206 s of game time, with the lowest air at 26.6 s (no warning), then gives all 7 and names the baby with the 1 key. | 5/0 | |
 | `ch3c/part9/look.js` | Hollis, Pip, Tumble (6 sides plus the top) and Ma Hattie (4 sides), from 1.5 m deep, 7 m off: water under every pair of feet (at least 2.69 m), with screenshots. | 2/0 | |
 | `ch3c/part9/perf9.js` | The busiest views (full tank, baby, folk and ripples, slugs, pool 1, the barn): worst 297k triangles / 120 draw calls (mobile 273k / 119); no shader program built after the dive starts. | 4/0 | 4/0 |
-| `ch3c/part9/calm.js` | Reduced motion: the tank and slugs hold still; the baby still waves; the pickup works. | see logs | |
+| `ch3c/part9/calm.js` | Reduced motion: the tank and slugs hold still; the baby still waves; the pickup works. | 6/0 | |
 | `ch3c/part9/shots.js`, `shots-wild.js`, `model.js` | Stills at DPR 1 into `shots/`: the tank, the folk from above and below, Old Wanderer, slugs, each wild snail, one model from 4 sides. | | |
 
 `ch3c/part9/reg.sh "<scenario> [--mobile]" ...` runs regressions three at a time, with logs in
@@ -117,3 +117,20 @@ From `/tmp/claude-0/s/926375762468/scratchpad`, with `GAME_ROOT=/home/user/ch3-b
 - Sea slugs sit on the posts' trunks. The reef's coral meshes can't be raycast (they are placed in the shader),
   so the slugs sit at a fixed offset from each coral's centre. A few may sit partly inside a thick trunk.
 - Pip's "changes the water every morning" idle isn't animated. The picture on the first giving page carries it.
+
+## Regressions (all with this part in; logs in `logs/reg/`, status in `logs/reg/_status.txt`)
+
+| scenario | result |
+|---|---|
+| `t4.js --mobile` | completes, errors 0 (first run, no rerun needed) |
+| `vfy/title.js`, `vfy/unlock.js` | pass |
+| `STRICT=1 ch2/full.js --mobile` | ALL PASS, errors 0 |
+| `ch2/resume.js`, `ch2merge/replay/replay.js` | ALL PASS; 69/0 |
+| `vfy/perf-reef.js`, `vfy/perf-rime.js` | run clean (reef worst 313k / 128 at the shard hall; rime 457k / 171 at the ice hole: other maps, untouched) |
+| ch3b/part3: `opening`, `relics`, `replay3`, `hat`, `titlefit`, `p2/unlock`, `p2/swim`, `p2/bytes`, `p2/edge` | 27/0, 61/0, 41/0, 33/0, 19/0, all pass |
+| `ch3c/part4/talk.js` | 34/0 (the moved spots) |
+| `ch3c/part5/careful.js` | 31/0 |
+| `ch3c/part6/verify3/e2e.js` | 9/0 |
+| `ch3c/part7/mend.js`, `ch3c/part7/replay.js` | 16/0, 18/0 |
+| `ch3c/part8/full.js --mobile`, `done.js`, `perf8.js` | 10/0, 4/0, 4/0 (derby worst 388k / 134; programs steady) |
+| part 9's own: `pickup` (both), `pay`, `wanderer`, `baby` (both), `bot`, `look`, `perf9` (both), `calm` | all pass (see the table above) |

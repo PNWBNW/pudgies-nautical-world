@@ -1,15 +1,247 @@
+diff -ruN now/index.html merged/build/index.html
+--- now/index.html	2026-12-20 05:52:18.263812474 +0000
++++ merged/build/index.html	2026-12-23 01:24:50.968465272 +0000
+@@ -4,9 +4,10 @@
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+ <title>Pudgies Nautical World: a fan concept</title>
+-<meta name="claude:search" content="Pudgies Nautical World (PNW) is an unofficial fan concept: a playable 3D underwater diving prototype with a story. You follow the echoes of PNW.X, the legendary Shardbearer, down a reef, through kelp forests and caverns, into a knotted maze of glowing halls under the sand, and bring back a shard of crystal covered in a script nobody can read. You swim a cartoon penguin through a reef, chase fish and dash to catch them, blow bubble rings, and watch your air. A snorkel free-dives on 30 seconds of breath, from air vent to bubble spring; the scuba suit goes to 100 m in comfort on a 5-minute tank, for bigger, rarer fish. Pearl shells lie on the sea bed to collect. Bright toy-like 3D with touch controls; a fish-catching swim game and collection journal.">
+-<link rel="preconnect" href="https://fonts.googleapis.com">
+-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
++<meta name="claude:search" content="Pudgies Nautical World (PNW) is an unofficial fan concept: a playable 3D underwater game for kids in three chapters. Swim a cartoon penguin down a coral reef after the echoes of PNW.X, the legendary Shardbearer; meet the seal pups and an old clam with a secret on the icy Rime Coast; then catch, tame and care for your own tide stallion in warm, sunny Waterville and race it in the Coral Derby. Chase fish and dash to catch them, blow bubble rings, watch your air, collect pearl shells and fill a journal of sea creatures. A snorkel free-dives on one breath; the scuba suit goes deep on a tank. Bright toy-like 3D with touch and keyboard controls; not affiliated with or endorsed by Pudgy Penguins or Pudgy World.">
++<meta name="description" content="An unofficial fan concept: a 3D underwater adventure for kids in three chapters, with fish to catch, seal pups to outplay and a tide stallion to befriend.">
++<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%230e4f97'/%3E%3Cpath d='M4 16c3-6 14-9 20-1l5-4v10l-5-4C18 25 7 22 4 16z' fill='%23ffd23f'/%3E%3Ccircle cx='11' cy='14.5' r='1.8' fill='%23141820'/%3E%3C/svg%3E">
++<link rel="preload" href="vendor/fredoka-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+ <link rel="stylesheet" href="style.css">
+ </head>
+ <body>
+@@ -76,7 +77,7 @@
+ 
+ <div id="title" class="overlay">
+   <div class="panel">
+-    <div class="kicker">PNW &middot; unofficial fan concept</div>
++    <div class="kicker">PNW &middot; unofficial fan concept<small class="fan">Not affiliated with or endorsed by Pudgy Penguins or Pudgy World.</small></div>
+     <h1>Pudgies Nautical World</h1>
+     <p class="lede"><b>Chapter one: the Jellylight Forest.</b> Was PNW.X, the Shardbearer, myth or real? Follow his echoes down.</p>
+     <div class="outfits">
+@@ -177,9 +178,8 @@
+   </div>
+ </div>
+ 
+-<div id="fail" class="overlay hidden"><div class="panel"><h2>This needs WebGL</h2><p>Your browser couldn't start 3D graphics, so the dive can't load here. Try another browser or device.</p></div></div>
++<div id="fail" class="overlay hidden"><div class="panel"><h2>This device can't show the game</h2><p>The browser couldn't start 3D graphics (WebGL). Try another browser or device.</p></div></div>
+ 
+ <script type="module" src="js/main.js"></script>
+-<script type="module">if (/[?&]prof=1\b/.test(location.search)) import('./js/prof.js');   // prof: the frame profiler, tests only (js/prof.js)</script>
+ </body>
+ </html>
+diff -ruN now/js/care.js merged/build/js/care.js
+--- now/js/care.js	2026-12-22 12:06:43.683583765 +0000
++++ merged/build/js/care.js	2026-12-23 01:25:55.095183640 +0000
+@@ -13,12 +13,10 @@
+ // Saved (js/ch3state.js API only): talked 'fed' / 'brushed' / 'bedded' the first time (so a reload mid-way resumes),
+ // 'saddled' and the step at the end; the energy by ride.saveEnergy() after a job. Nothing here every frame.
+ import * as THREE from '../vendor/three.module.min.js';
+-import { mergeColored } from './util.js';
++import { mergeColored, clamp, damp } from './util.js';
+ import { EXTRA_SVG } from './satchel.js';
+ import { camDirector } from './ch3cam.js';
+ 
+-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+-const damp = (r, dt) => 1 - Math.exp(-r * dt);
+ const CSS = `
+ #ch3-ticks { display: inline-flex; align-items: center; gap: 2px; margin-left: 8px; }
+ #ch3-ticks.hidden { display: none; }
+@@ -147,7 +145,7 @@
+       firstEvening = false;
+       C.card?.('Saddle and bridle', `<span class="ch3-pics">${EXTRA_SVG.saddle || ''}${EXTRA_SVG.bridle || ''}</span>`
+         + '<span class="ch3-p">Fed, brushed and bedded down. Ma Hattie walks your stallion out to corral #1 for a good rest.</span>'
+-        + '<span class="ch3-p">"Tom\'s saddle and bridle? Let\'s see how they sit." They fit like they were made for it.</span>');
++        + '<span class="ch3-p">Tom\'s saddle and bridle fit like they were made for it.</span>');
+       r?.toCorral();
+     } else {
+       hud.toast('All done! <small>Your stallion is rested and ready to ride.</small>');
+diff -ruN now/js/ch2story.js merged/build/js/ch2story.js
+--- now/js/ch2story.js	2026-12-20 05:50:46.211440811 +0000
++++ merged/build/js/ch2story.js	2026-12-23 01:25:07.990931770 +0000
+@@ -19,8 +19,6 @@
+ import { treasureInline } from './treasures.js';
+ import { compassTraded, keptExtras, keptItem, keyLine } from './satchel.js';   // ch3: the satchel shared by every map (the trade, chapter three's keepsakes)
+ 
+-export const SUNSET = new THREE.Vector3(-1, 0, 0);   // where the sun goes down on the Rime Coast: the west
+-
+ export const CLUES = [
+   { id: 'floe', short: 'The sunken floe', where: 'A carving on a sunken floe', line: 'The crown never sits where the sun goes down.' },
+   { id: 'wall', short: 'The frozen lantern', where: 'A lantern frozen in the ice wall', line: 'It drifts over the deepest black.' },
+@@ -477,7 +475,7 @@
+         crownSeen = true;
+         if (['intro', 'clues'].includes(s.step)) {
+           ch2.setStep('pups');
+-          if (mode !== 'met') card('The crowned ice', '<span class="ch2-p">Overhead, the berg\'s keel hangs down in three long points, like a crown turned upside down. This is the place. Somewhere below, something chirps.</span>', 9, 'crown');
++          if (mode !== 'met') card('The crowned ice', '<span class="ch2-p">Overhead, the bottom of the berg hangs down in three long points, like a crown turned upside down. This is the place. Somewhere below, something chirps.</span>', 9, 'crown');
+         }
+       }
+       // the pups: chirps carry about 45 m; the first time you come within 15 m, they say hello
+diff -ruN now/js/ch3cam.js merged/build/js/ch3cam.js
+--- now/js/ch3cam.js	2026-12-21 19:16:17.681347482 +0000
++++ merged/build/js/ch3cam.js	2026-12-23 01:25:55.099407973 +0000
+@@ -10,8 +10,8 @@
+ //   is where it will be drawn from (js/tame.js places its calm arc there).
+ import * as THREE from '../vendor/three.module.min.js';
+ import { floorY } from './world.js';
++import { damp } from './util.js';
+ 
+-const damp = (r, dt) => 1 - Math.exp(-r * dt);
+ const smooth = (k) => k * k * (3 - 2 * k);
+ const EASE_OUT = 3;   // /s at most, easing back to main.js's camera
+ 
+diff -ruN now/js/ch3story.js merged/build/js/ch3story.js
+--- now/js/ch3story.js	2026-12-22 14:50:00.181648962 +0000
++++ merged/build/js/ch3story.js	2026-12-23 01:28:44.658312424 +0000
+@@ -56,6 +56,10 @@
+   done: 'The blue ribbon hangs on the gate of corral #1.',
+ };
+ 
++// how to lean while it bucks, and with what (the taming card, and '?' meanwhile)
++const LEAN = 'Lean against each buck. Watch its head and tail.';
++const leanWith = () => (matchMedia('(pointer: coarse)').matches ? 'Your right thumb leans: left, right, up and down.' : 'A, D, W and S lean, or the arrow keys.');
++
+ const CSS = `
+ body.map-waterville #quest.ch3 { display: flex; }
+ #story .ch3-p { display: block; margin: 0 0 5px; }
+@@ -151,8 +155,12 @@
+     const own = C.parts.mend?.pagesFor?.(id, q); if (own) return own;   // ch3 part 7: mending day's words (js/mend.js)
+     const race = C.parts.derby?.pagesFor?.(id, q); if (race !== undefined) return race;   // ch3 part 8: the derby's (null: no card, it has started the race)
+     switch (id) {
+-      case 'hattie': return step === 'derby' ? [q('hattie', LINES.supper)] : HELLO.map((t) => q('hattie', t));
+-      case 'dusty': return [...(step === 'catch' || step === 'tame' ? [q('dusty', LINES.tame)] : []), ...GRAPES.map((t) => q('dusty', t))];
++      case 'hattie': {   // (with a stallion of your own, "you'll have to catch your own" is behind you: she says one of her rules)
++        const line = step === 'derby' ? LINES.supper : step === 'done' ? RULES[4] : step === 'rideback' || step === 'care' ? RULES[0] : null;
++        return line ? [q('hattie', line)] : HELLO.map((t) => q('hattie', t));
++      }
++      case 'dusty': if (ch3.ranch?.stallion) return [q('dusty', RULES[1])];   // (nothing left to catch)
++        return [...(step === 'catch' || step === 'tame' ? [q('dusty', LINES.tame)] : []), ...GRAPES.map((t) => q('dusty', t))];
+       case 'hollis': return LINES.hollis.map((t) => q('hollis', t));
+       case 'pip': return [q('pip', LINES.pip), q('tumble', LINES.tumble)];
+       case 'tumble': return [q('tumble', LINES.kids)];
+@@ -182,6 +190,13 @@
+     audio.stare?.();
+     remember('hello', 'hattie');
+   }
++  // the first ride on a wild one: Dusty's word and how to lean (js/tame.js holds the bucks back while this is up)
++  function tameCard() {
++    if (has('tip-tame')) return false;
++    remember('tip-tame');
++    paged([{ title: PEOPLE.dusty, html: `<span class="ch3-p ch3-q">"${esc(LINES.tame)}"</span><span class="ch3-p">${LEAN} <b>${leanWith()}</b></span>` }], 'tame');
++    return true;
++  }
+   function readBoard() {
+     if (!active) return false;
+     if (up && up.kind === 'board') { hide(); return true; }
+@@ -196,6 +211,7 @@
+   function goalHtml() {
+     const step = ch3.s.step;
+     if (step === 'mend' && C.parts.mend?.goalHtml) return `<span class="ch3-p">${esc(goalText())}</span>` + C.parts.mend.goalHtml(esc);   // ch3 part 7: the jobs left
++    if (step === 'tame') return `<span class="ch3-p">${esc(goalText())}</span><span class="ch3-p">${LEAN} ${leanWith()}</span>`;
+     let h = '';
+     if (step === 'arrive' && !has('hello')) h += `<span class="ch3-p ch3-q">Tom: "${esc(LINES.tom)}"</span>`;
+     else if (step === 'arrive') h += `<span class="ch3-p ch3-q">Ma Hattie: "${esc(LINES.dustyNext)}"</span>`;
+@@ -259,7 +275,7 @@
+         if (w && (p.pos.x - w.x) ** 2 + (p.pos.z - w.z) ** 2 < TUNE.HELLO_R * TUNE.HELLO_R) hello();
+       }
+     },
+-    say, card, paged, hide, next, tip, talkTo, readBoard, goalText, goalHtml, pagesFor, inOpenAir,
++    say, card, paged, hide, next, tip, talkTo, tameCard, readBoard, goalText, goalHtml, pagesFor, inOpenAir,
+     // BUBBLE (or E) while somebody's card or the rules are up: read on, then shut (true = used; js/chapter3.js act())
+     press() { if (!active || !up || (up.kind !== 'talk' && up.kind !== 'hello' && up.kind !== 'board')) return false; next(); return true; },
+     get open() { return !!up; },
+diff -ruN now/js/chapter2.js merged/build/js/chapter2.js
+--- now/js/chapter2.js	2026-12-19 05:46:30.888863709 +0000
++++ merged/build/js/chapter2.js	2026-12-23 01:25:30.976138582 +0000
+@@ -5,8 +5,7 @@
+ //   js/ch2story.js createCh2Story(scene, world, fx, audio, hud, ch2, opts)  Brinewick's card, '?', clues, the satchel
+ //   js/clam.js     createClam(scene, world, fx, audio, ch2, opts)            the clam, its tray, the key, the ending
+ // Each is imported here only if it is really there (a file that doesn't export its create function is a placeholder),
+-// so a part that fails to load leaves the rest playable: no pups -> js/pups_stub.js stand-ins if that file is there
+-// (it was deleted at the merge: then nobody is in the water); no story -> no card; no clam -> nothing at the ledge.
++// so a part that fails to load leaves the rest playable: no pups -> nobody is in the water; no story -> no card; no clam -> nothing at the ledge.
+ // Saves: chapter two's progress in saved.ch2 and the relics in saved.relics (js/ch2state.js), the clam's own in
+ // saved.ch2clam; main.js load() calls loadSave(whole save), save() calls writeSave(save). The reef's saved story
+ // passes through untouched, so going back to the reef finds it where it was.
+@@ -29,15 +28,7 @@
+ }
+ // On the Rime Coast the parts are loaded before main.js runs (top-level await: main.js waits for this module), so
+ // createChapter2 below is synchronous, as main.js expects. The reef never loads them (see ch2Subtitle).
+-// js/pups_stub.js stands in for the pups only when the story or the clam is here and the real pups are not (the stub was
+-// deleted at the merge, once the real pups came: a missing stub means no pups, never a failed page).
+-let stubCreate = null;
+-if (MAP_ID === 'rime') {
+-  await probe(Object.keys(PART_FILES));
+-  if (!parts.pups && (parts.story || parts.clam)) {
+-    try { const m = await import('./pups_stub.js'); stubCreate = typeof m.createPups === 'function' ? m.createPups : null; } catch (_) { stubCreate = null; }
+-  }
+-}
++if (MAP_ID === 'rime') await probe(Object.keys(PART_FILES));
+ 
+ // The Rime card's subtitle on the title screen (main.js refreshMaps). (merge: chapter two is here, so no "early look";
+ // `changed` is no longer needed and the reef loads none of the parts.)
+@@ -58,14 +49,13 @@
+   const live = !!(parts.pups || parts.story || parts.clam);   // anything of chapter two at all
+   let story2 = null;
+   const say = (title, text, seconds = 0) => (story2 ? story2.say(title, text, seconds) : ownSay(title, text, seconds));
+-  const pupsOpts = { slowMo: (t) => hooks.slowMo?.(t), toast: (t, k) => hud.toast(t, k), say: (...a) => say(...a), hud, player: hooks.player };
++  const pupsOpts = { slowMo: (t) => hooks.slowMo?.(t), toast: (t, k) => hud.toast(t, k), hud, player: hooks.player };
+   let pups = noPups();
+   if (parts.pups) pups = parts.pups(scene, world, fx, audio, ch2, pupsOpts);
+-  else if (stubCreate) pups = stubCreate(scene, world, fx, audio, ch2, pupsOpts);
+   // the clam's ending counts throws caught mid-water as pups.stats.intercepted; real pups that only list their wins get it here
+   { const st = pups.stats; if (st && typeof st === 'object' && !('intercepted' in st) && Array.isArray(st.wins)) Object.defineProperty(st, 'intercepted', { get: () => st.wins.filter((w) => w.how === 'intercept').length }); }
+   story2 = parts.story ? parts.story(scene, world, fx, audio, hud, ch2, { pups, hooks }) : null;
+-  const clam = parts.clam ? parts.clam(scene, world, fx, audio, ch2, { pups, hud, pause: hooks.pause, player: hooks.player, save: hooks.save }) : null;
++  const clam = parts.clam ? parts.clam(scene, world, fx, audio, ch2, { pups, hud, pause: hooks.pause, player: hooks.player, save: hooks.save, home: hooks.home }) : null;
+   ch2.on('change', () => { if (active) hooks.save(); });   // (while loading, nothing saves: the dive's start saves it all)
+   // Replay chapter two (ch2.reset()): the pups get their objects back, the clam shuts, the story reads its state again
+   ch2.on('reset', () => { pups.resync(); clam?.sync?.(); story2?.resync?.(); });
 diff -ruN now/js/chapter3.js merged/build/js/chapter3.js
 --- now/js/chapter3.js	2026-12-22 14:50:00.181914828 +0000
-+++ merged/build/js/chapter3.js	2026-12-22 23:31:08.819613464 +0000
-@@ -29,6 +29,7 @@
++++ merged/build/js/chapter3.js	2026-12-23 01:25:21.414215181 +0000
+@@ -3,12 +3,8 @@
+ // and the ranch folk; grapes, stallions, the derby and the snails come in later parts) and hands them one shared
+ // context; its save (js/ch3state.js) is here since part 3. Only Waterville imports this file
+ // (main.js loads it with a dynamic import on that map alone), so the reef and the Rime Coast never pay for it.
+-//
+-// Also here: the top-down camera spike for the derby (CHAPTER3.md, Performance): a stand-in rider follows the course
+-// at 1 m depth while the camera looks down at it from about 12 m up and 8 m back, 55 degrees down, the sea made clear
+-// (topside.setClear). Off unless a test turns it on (window.__dive.story.spike(true)); it saves nothing.
+ import * as THREE from '../vendor/three.module.min.js';
+-import { mergeColored, clamp, damp, lerp, mulberry32 } from './util.js';
++import { mulberry32 } from './util.js';
+ import { createCh3State } from './ch3state.js';   // ch3: the save (part 3): ch3, ranch, ch3paid, and the relics the trade gives
+ 
+ // ---------- which parts are here (part 4 on; as js/chapter2.js does) ----------
+@@ -29,17 +25,13 @@
    care: ['./care.js', 'createCare'],              // part 6: the Wet Barn's three jobs, the saddle card
    mend: ['./mend.js', 'createMend'],              // part 7: mending day: corral #3's coral pieces, the kelp rope, supper
    derby: ['./derby.js', 'createDerby'],           // part 8: the Coral Derby: the line, the course, the riders, the race, the ribbon, Jinx
 +  life: ['./wvlife.js', 'createLife'],            // sea: small life and set dressing (keep it last: it stands clear of everybody else's things)
  };
  const creators = {};
- for (const id of Object.keys(PART_FILES)) {   // (this module is only ever imported on Waterville, so main.js waits here on that map alone)
-@@ -75,6 +76,7 @@
+-for (const id of Object.keys(PART_FILES)) {   // (this module is only ever imported on Waterville, so main.js waits here on that map alone)
+-  const [file, fn] = PART_FILES[id];
++// (this module is only ever imported on Waterville, so main.js waits here on that map alone; every file is asked for at once, as js/chapter2.js does)
++await Promise.all(Object.entries(PART_FILES).map(async ([id, [file, fn]]) => {
+   try { const m = await import(file); creators[id] = typeof m[fn] === 'function' ? m[fn] : null; } catch (e) { console.warn('chapter three: ' + file + ' did not load', e); creators[id] = null; }
+-}
+-
+-// The Waterville card's subtitle on the title screen (main.js refreshMaps); its lock is main.js's business.
+-export function ch3Subtitle(saved) {
+-  return saved && saved.completed && typeof saved.completed === 'object' && saved.completed.ch3 ? 'Chapter three complete' : 'Chapter three';
+-}
++}));
+ 
+ export function createChapter3(scene, world, fish, fx, audio, hud, hooks) {   // eslint-disable-line no-unused-vars
+   const el = { card: document.getElementById('story'), cardTitle: document.getElementById('story-title'), cardText: document.getElementById('story-text') };
+@@ -75,70 +67,13 @@
      if (!creators[id]) continue;
      try { C.parts[id] = creators[id](C); order.push(C.parts[id]); } catch (e) { console.warn('chapter three: the ' + id + ' part did not start', e); C.parts[id] = null; }
    }
@@ -17,6 +249,109 @@ diff -ruN now/js/chapter3.js merged/build/js/chapter3.js
    if (!C.parts.story) document.getElementById('story-x')?.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); cardT = 0; el.card.classList.add('hidden'); });   // (never two listeners on the card)
    const say = (title, text, seconds = 0) => C.say(title, text, seconds);
    const each = (fn, ...a) => { for (const p of order) { try { p[fn]?.(...a); } catch (e) { console.warn('chapter three: ' + fn, e); } } };
+   let time = 0;
+   window.__ch3 = { C, ch3, parts: C.parts };   // (for tests)
+ 
+-  // ---------- the top-down spike ----------
+-  const spikeState = { on: false, t: 0, speed: 7, rider: null, cam: new THREE.Vector3(), pos: new THREE.Vector3(), look: new THREE.Vector3(), started: false };
+-  function makeRider() {
+-    // a seahorse-and-rider sized capsule, bright and bold-outlined, about 2k triangles
+-    const parts = [
+-      { geo: new THREE.CapsuleGeometry(0.42, 1.3, 8, 18), rot: [Math.PI / 2, 0, 0], color: '#ff8a3a' },          // the seahorse's body, lying along its swim
+-      { geo: new THREE.SphereGeometry(0.36, 16, 12), pos: [0, 0.32, 0.95], color: '#ffb066' },                     // its head
+-      { geo: new THREE.CapsuleGeometry(0.24, 0.42, 6, 12), pos: [0, 0.62, -0.05], color: '#2a2a3a' },             // the rider
+-      { geo: new THREE.SphereGeometry(0.2, 12, 8), pos: [0, 1.02, 0], color: '#f4f0e6' },
+-      { geo: new THREE.CylinderGeometry(0.34, 0.34, 0.06, 16), pos: [0, 1.18, 0], color: '#c27a3a' },              // a hat brim
+-      { geo: new THREE.CylinderGeometry(0.17, 0.2, 0.2, 12), pos: [0, 1.28, 0], color: '#c27a3a' },
+-    ];
+-    const geo = mergeColored(parts);
+-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+-    const m = new THREE.Mesh(geo, mat);
+-    m.userData.inkHero = true;   // ink: bold outline, as the fish and the penguin
+-    m.visible = false;
+-    scene.add(m);
+-    return m;
+-  }
+-  const course = world.landmarks?.derby?.course || [];
+-  function along(s, out) {
+-    const n = course.length;
+-    if (!n) return out.set(0, -1, 0);
+-    const f = ((s % n) + n) % n, i = Math.floor(f), t = f - i, a = course[i], b = course[(i + 1) % n];
+-    return out.set(lerp(a.x, b.x, t), -1, lerp(a.z, b.z, t));
+-  }
+-  const pa = new THREE.Vector3(), pb = new THREE.Vector3(), dir = new THREE.Vector3();
+-  const segLen = course.length ? (world.landmarks.derby.length || 590) / course.length : 1;
+-  function spike(on, opts = {}) {
+-    spikeState.on = !!on;
+-    if (on && !spikeState.rider) spikeState.rider = makeRider();
+-    if (spikeState.rider) spikeState.rider.visible = !!on && opts.rider !== false;
+-    if (typeof opts.at === 'number') spikeState.t = opts.at;
+-    hooks.topside?.setClear?.(on ? 1 : 0);
+-    spikeState.started = false;
+-    return spikeState.on;
+-  }
+-  // after main.js has placed the camera: put the rider on the course and the camera above and behind it
+-  function spikeUpdate(dt, camera) {
+-    if (!spikeState.on || !camera) return;
+-    spikeState.t += (dt * spikeState.speed) / segLen;
+-    along(spikeState.t, pa); along(spikeState.t + 1.2, pb);
+-    dir.subVectors(pb, pa).setY(0).normalize();
+-    const r = spikeState.rider;
+-    if (r) { r.position.copy(pa); r.position.y += Math.sin(spikeState.t * 0.9) * 0.08; r.rotation.set(0, Math.atan2(dir.x, dir.z), 0); }
+-    const want = spikeState.cam.copy(pa).addScaledVector(dir, -8); want.y = pa.y + 12;
+-    // its own eased position (main.js puts the camera behind the diver every frame before this runs)
+-    if (!spikeState.started) { spikeState.pos.copy(want); spikeState.started = true; }
+-    else spikeState.pos.lerp(want, damp(4, dt));
+-    camera.position.copy(spikeState.pos);
+-    // 55 degrees down, along the swim
+-    spikeState.look.copy(camera.position).addScaledVector(dir, 1).setY(camera.position.y - Math.tan(55 * Math.PI / 180));
+-    camera.up.set(0, 1, 0);
+-    camera.lookAt(spikeState.look);
+-    camera.updateMatrixWorld();
+-  }
+-
+   return {
+     chapter: 3,
+     get step() { return 0; }, get done() { return false; },
+@@ -163,7 +98,7 @@
+     },
+     onCatch() {},
+     onRing(pt) { if (active) each('onRing', pt); },
+-    end() { active = false; spike(false); each('end'); },
++    end() { active = false; each('end'); },
+     onDash(P) { if (active) each('onDash', P); },
+     // main.js's seams (each optional there): a still hover and a held breath while a card is open; BUBBLE as its word
+     hold: () => !!C.parts.story?.open,
+@@ -178,11 +113,9 @@
+     noLock: (P) => { if (!active) return false; for (const p of order) if (p.noLock?.(P)) return true; return false; },   // no fish lock this frame (by a grazing stallion)
+     busy: () => active && (!!C.parts.story?.open || !!C.parts.talk?.any),   // somebody is in talking range, or a card is open: the idle camera stays behind you
+     say, C, parts: C.parts,
+-    spike, get spiking() { return spikeState.on; }, get rider() { return spikeState.rider; },
+     update(dt, P, camera) {
+       if (cardT > 0) { cardT -= dt; if (cardT <= 0) el.card.classList.add('hidden'); }
+       if (active) { time += dt; for (const p of order) p.update?.(dt, P, time, camera); }   // (nothing before begin(): on the title the parts sleep)
+-      if (active || spikeState.on) spikeUpdate(clamp(dt, 0, 0.05), camera);
+     },
+   };
+ }
+diff -ruN now/js/clam.js merged/build/js/clam.js
+--- now/js/clam.js	2026-12-19 05:46:30.888952008 +0000
++++ merged/build/js/clam.js	2026-12-23 01:24:50.957454697 +0000
+@@ -476,11 +476,12 @@
+   const endCard = card('ch2-ending', `<div class="panel"><div class="ck-art"><canvas width="320" height="440" role="img" aria-label="The Shardbearer's key, glowing"></canvas></div><div class="ck-text">
+     <div class="kicker">The story, told right</div><h2>Chapter two complete</h2>
+     <p class="quote">&ldquo;Tell my story under it, and the old shell will give you my key.&rdquo;</p>
+-    <p class="lede">Four treasures told in the right order, seven pups who want a rematch, and a key that fits nothing under the sea. Its door is somewhere back on shore. That's chapter three.</p>
+-    <p class="ck-stats"></p><button class="go" type="button">Keep exploring</button></div></div>`);
++    <p class="lede">Four treasures told in the right order, seven pups who want a rematch, and a key that fits nothing under the sea. Its door is somewhere back on shore. That's chapter three, and it is unlocked: pick Waterville on the title screen any time.</p>
++    <p class="ck-stats"></p><div class="end-btns"><button class="go" type="button">Keep exploring</button><button class="ck-home" type="button">Main menu</button></div></div></div>`);
+   drawKeyArt(keyCard.querySelector('canvas')); drawKeyArt(endCard.querySelector('canvas'));
+   keyCard.querySelector('.go').addEventListener('click', () => { keyCard.classList.add('hidden'); showEnding(); });
+   endCard.querySelector('.go').addEventListener('click', () => { endCard.classList.add('hidden'); opts.pause?.(false); });
++  endCard.querySelector('.ck-home').addEventListener('click', () => opts.home?.());
+ 
+   const toast = (h, k) => opts.hud?.toast?.(h, k);
+   function showKeyCard() { seen = true; keyCard.classList.remove('hidden'); opts.pause?.(true); audio.newCard?.(); opts.save?.(); }
 diff -ruN now/js/cowboys.js merged/build/js/cowboys.js
 --- now/js/cowboys.js	2026-12-22 14:49:36.015935687 +0000
 +++ merged/build/js/cowboys.js	2026-12-22 23:31:08.819712879 +0000
@@ -241,7 +576,7 @@ diff -ruN now/js/cowboys.js merged/build/js/cowboys.js
    const markAt = (f, out) => out.set(f.mesh.position.x, f.mesh.position.y + f.h * f.top + 0.2, f.mesh.position.z);
 diff -ruN now/js/fish.js merged/build/js/fish.js
 --- now/js/fish.js	2026-12-20 02:07:22.917799445 +0000
-+++ merged/build/js/fish.js	2026-12-22 23:31:08.819641518 +0000
++++ merged/build/js/fish.js	2026-12-23 01:32:33.449107603 +0000
 @@ -1,7 +1,10 @@
 -// Fish and squid: made-up creatures (fifteen on the reef, eight on the Rime Coast), how they look, how they behave, where they live.
 +// Fish and squid: made-up creatures (fifteen on the reef, eight on the Rime Coast, eleven in Waterville), how they look, how they behave, where they live.
@@ -255,7 +590,68 @@ diff -ruN now/js/fish.js merged/build/js/fish.js
  
  const TIER = {
    S: { aware: 6.5, sprintT: 1.3, tiredT: 2.4, stareT: 1.6, cruise: 1.7, catchR: 1.0 },
-@@ -92,17 +95,17 @@
+@@ -11,7 +14,6 @@
+ export const TAGS_NEEDED = 3;
+ const TAG_RESET = 14;
+ const BOLT_SPEED = 12, BOLT_TIME = 1;
+-const REGROUP = 4;
+ const RESIDENT_ROOM = { lantern: 28, ribbon: 5 };   // room for the fish that live inside the caverns
+ const NEAR_ABOVE_BELOW = 40;   // schools are only kept within this many metres of the diver's depth
+ 
+@@ -24,7 +26,7 @@
+   { id: 'pipkin', name: 'Pipkin', tier: 'S', band: [1, 6], size: 0.46, sprint: 7, tired: 4, pts: 10, rarity: 'Common', group: 10, groups: 2, quirk: 'split', main: '#9fd3ff', accent: '#ffd84d', wMin: 8, wMax: 30,
+     blurb: 'Tiny and quick. A school splits in two when startled.', habitat: 'Sunlit shallows', tip: 'Dash into the thick of the school before it splits.' },
+   { id: 'dabble', name: 'Sunny Dabble', tier: 'S', band: [2, 9], size: 0.52, sprint: 6.5, tired: 4, pts: 10, rarity: 'Common', group: 7, groups: 2, quirk: 'arc', main: '#ffb52e', accent: '#fff3c4', wMin: 40, wMax: 180,
+-    blurb: 'Flees in a big curve, right back to where it started.', habitat: 'Coral bommies', tip: 'Wait where the chase began: it curves right back to you.' },
++    blurb: 'Flees in a big curve, right back to where it started.', habitat: 'Big coral heads', tip: 'Wait where the chase began: it curves right back to you.' },
+   { id: 'zebra', name: 'Zebra Flit', tier: 'S', band: [5, 12], size: 0.58, sprint: 7.5, tired: 4, pts: 15, rarity: 'Common', group: 6, groups: 2, quirk: 'zigzag', main: '#f6f6f6', accent: '#20242e', wMin: 60, wMax: 240,
+     blurb: 'Zigzags when chased. Wait for the turn.', habitat: 'Reef tops', tip: 'Dash just as it turns.' },
+   { id: 'flapjack', name: 'Sand Flapjack', tier: 'M', band: [4, 14], size: 0.8, sprint: 9.5, tired: 3, pts: 35, rarity: 'Uncommon', group: 1, groups: 3, quirk: 'bury', main: '#ead8a4', accent: '#b08f58', wMin: 120, wMax: 950,
+@@ -39,7 +41,7 @@
+     blurb: 'Hides in kelp. Blow a bubble ring to coax it out.', habitat: 'Kelp forests', tip: 'A bubble ring coaxes it out of the kelp.' },
+   { id: 'squib', name: 'Mimic Squib', tier: 'M', band: [14, 34], size: 1.15, sprint: 13, tired: 8.5, pts: 120, rarity: 'Rare', group: 1, groups: 2, quirk: 'squid', main: '#ff8a5c', accent: '#fff0b8', wMin: 300, wMax: 1800,
+     bait: true, inks: 2, inkSize: 2.3, hug: [1.4, 4], aware: 8, cruise: 1.1, stareT: 2.2, rest: 20,
+-    blurb: 'A squid that paints itself to match whatever is behind it. Squirts ink and jets off backwards. Squid is the best bait there is for rod fishing.',
++    blurb: 'A squid that paints itself to match whatever is behind it. Squirts ink and jets off backwards.',
+     habitat: 'Twilight reef, kelp and sand', tip: 'Look for a shimmer with eyes. The headlamp or a bubble ring breaks its disguise. Dash while it glides between jets, or once its two squirts of ink are spent.' },
+   { id: 'puff', name: 'Bubblegum Puff', tier: 'M', band: [18, 38], size: 0.9, sprint: 8.5, tired: 2.5, pts: 40, rarity: 'Uncommon', group: 3, groups: 2, quirk: 'puff', main: '#ff8fc4', accent: '#ffd6ea', wMin: 250, wMax: 1400,
+     blurb: 'Puffs up to twice its size when it runs out of breath.', habitat: 'Twilight slope', tip: 'Chase it until it puffs up, out of breath.' },
+@@ -47,7 +49,7 @@
+     place: 'sand', hug: [1.7, 1.7], aware: 6.5, cruise: 1.6, flap: 0.13, wiggle: 0.03, rest: 40,
+     blurb: 'Big and gentle. Glides low over the sand in wide, slow circles.', habitat: 'Sandy slope', tip: 'Three good dashes. It always runs round the same circle: cut across and meet it.' },
+   { id: 'ribbon', name: 'Glass Ribbon', tier: 'M', band: [30, 55], size: 1.5, sprint: 9, tired: 4.5, pts: 80, rarity: 'Rare', group: 1, groups: 2, quirk: 'glass', main: '#c9f6ff', accent: '#ffffff', glow: 0.5, wMin: 700, wMax: 3200,
+-    blurb: 'Nearly invisible, until a headlamp finds it.', habitat: 'The wall and cave pools', tip: 'Sweep the headlamp across open water to find it.' },
++    blurb: 'Nearly invisible, until a headlamp finds it.', habitat: 'The wall and cave pools', tip: 'Wear the Scuba Suit: sweep its headlamp across open water to find it.' },
+   { id: 'grouper', name: 'Moon Grouper', tier: 'L', band: [50, 75], size: 2.0, sprint: 10, tired: 5, pts: 250, rarity: 'Epic', group: 1, groups: 2, quirk: 'home', main: '#f4ecc8', accent: '#bfb486', glow: 0.5, wMin: 9000, wMax: 28000,
+     blurb: 'Big, slow to trust. Takes three good dashes.', habitat: 'The dark terrace', tip: 'Three good dashes. It loops back to its rock.' },
+   { id: 'dozer', name: 'Vent Dozer', tier: 'M', band: [48, 99], size: 0.95, sprint: 9.5, tired: 3.5, pts: 90, rarity: 'Rare', group: 2, groups: 2, quirk: 'blind', main: '#f6cdbf', accent: '#f0806c', glow: 0.14, wMin: 350, wMax: 2400,
+@@ -55,8 +57,8 @@
+     blurb: 'Blind, and dozing in the warm bubbles of a vent. It feels fast water, not you.', habitat: 'Deep air vents', tip: 'Drift in slowly, then dash from close. Swim fast nearby and it is gone.' },
+   { id: 'jetter', name: 'Midnight Jetter', tier: 'M', band: [55, 94], size: 1.9, sprint: 14, tired: 9, pts: 300, rarity: 'Epic', group: 1, groups: 1, quirk: 'squid', main: '#5a2bc4', accent: '#6ff7ff', glow: 0.55, wMin: 2500, wMax: 9500,
+     bait: true, inks: 3, inkSize: 3.3, hug: [2, 6], aware: 9, cruise: 1.2, stareT: 2.2, catchR: 1.3, rest: 40,
+-    blurb: 'A big squid of the deep, black as the water until it flashes. Three squirts of ink. Squid is the best bait there is for rod fishing.',
+-    habitat: 'The dark wall and the abyssal plain', tip: 'A sudden flash of light in the dark is your squid. Go round its ink, and dash while it glides between jets or once all three squirts are spent.' },
++    blurb: 'A big squid of the deep, black as the water until it flashes. Three squirts of ink.',
++    habitat: 'The dark wall and the deep, flat sea floor', tip: 'A sudden flash of light in the dark is your squid. Go round its ink, and dash while it glides between jets or once all three squirts are spent.' },
+   { id: 'comet', name: 'Trench Comet', tier: 'L', band: [78, 98], size: 2.5, sprint: 11, tired: 5, pts: 400, rarity: 'Legendary', group: 1, groups: 1, quirk: 'comet', main: '#3a3fa0', accent: '#ffb347', glow: 0.85, wMin: 18000, wMax: 62000, rest: 45,
+     blurb: 'One at a time, down in the trench. Leaves a trail of sparks.', habitat: 'The trench', tip: 'Three good dashes, and it dives as it runs. Mind your air.' },
+ ];
+@@ -80,29 +82,29 @@
+     blurb: 'Round as a plum and just as friendly. It holds on to its rock with a sucker on its tummy and simply will not let go.', habitat: 'Boulders and trench ledges', tip: 'One dash knocks it off its rock. It bumbles straight back, slowly: catch it before it sticks on again.' },
+   { id: 'icefish', name: 'Frostglass', tier: 'M', band: [10, 40], size: 1.05, sprint: 7.5, tired: 4.5, pts: 85, rarity: 'Rare', group: 2, groups: 1, quirk: 'shy', main: '#dff3ff', accent: '#ffffff', clear: 0.5, glow: 0.18, wMin: 150, wMax: 1100,
+     place: 'ice', aware: 12, stareT: 3.4, cruise: 1.1, rest: 12, sec: 'ice',
+-    blurb: 'A see-through fish with white blood and a long duck-bill nose, at home in water too cold for anything else. Shy: it keeps its distance and watches you.', habitat: 'Iceberg keels and under the sea ice', tip: 'Chasing only pushes it away. Blow a bubble ring and it drifts in close to look: then dash.' },
++    blurb: 'A see-through fish with white blood and a long duck-bill nose, at home in water too cold for anything else. Shy: it keeps its distance and watches you.', habitat: 'Under icebergs and the sea ice', tip: 'Chasing only pushes it away. Blow a bubble ring and it drifts in close to look: then dash.' },
+   { id: 'shiver', name: 'Shiver Squid', tier: 'M', band: [18, 60], size: 1.2, sprint: 13, tired: 8.5, pts: 140, rarity: 'Rare', group: 1, groups: 2, quirk: 'squid', main: '#a9dcf2', accent: '#ff7fb0', wMin: 350, wMax: 2200,
+     bait: true, inks: 2, inkSize: 2.4, hug: [1.4, 4], aware: 8, cruise: 1.1, stareT: 2.2, rest: 20, place: 'wall', sec: 'walls',
+-    blurb: 'A frosty squid that turns as white as ice or as grey as rock to match whatever is behind it. Squirts ink and jets off backwards. Squid is the best bait there is for rod fishing.',
++    blurb: 'A frosty squid that turns as white as ice or as grey as rock to match whatever is behind it. Squirts ink and jets off backwards.',
+     habitat: 'Trench walls and ice', tip: 'Look for eyes on the ice. The headlamp or a bubble ring breaks its disguise; dash while it glides between jets, or once its two squirts of ink are spent.' },
+   { id: 'eel', name: 'Peekaboo Eel', tier: 'M', band: [40, 100], size: 1.7, sprint: 6.5, tired: 3, pts: 160, rarity: 'Epic', group: 1, groups: 2, quirk: 'peek', main: '#283a78', accent: '#7dffd6', glow: 0.42, wMin: 900, wMax: 5200,
+     place: 'burrow', wiggle: 0.24, aware: 24, rest: 20, catchR: 1.2, sec: 'deep',
+-    blurb: 'A long, glowing eel that lives in a hole by the warm vents. It loves to watch you, but only while you are not looking.', habitat: 'Deep vents and the sinkhole floor', tip: 'Look away and it creeps out to peek at you. Turn and dash at once: when your light finds it, it ducks back into its hole.' },
++    blurb: 'A long, glowing eel that lives in a hole by the warm vents. It loves to watch you, but only while you are not looking.', habitat: 'Deep vents and the sinkhole floor', tip: 'Look away and it creeps out to peek at you. Turn and dash at once: when the Scuba Suit\'s light finds it, it ducks back into its hole.' },
+   { id: 'wolf', name: 'Grumbletooth', tier: 'L', band: [36, 82], size: 2.5, sprint: 9, tired: 4.5, pts: 380, rarity: 'Legendary', group: 1, groups: 1, quirk: 'grump', main: '#6f8090', accent: '#f4ead0', wMin: 8000, wMax: 26000,
      place: 'den', hug: [1.6, 2.4], aware: 11, cruise: 1, rest: 45, sec: 'deep',
      blurb: 'An old grump with a face full of crooked teeth and a patch of trench floor it thinks it owns. It does not run from you: it charges.', habitat: 'The deep trench floor', tip: 'Let it lunge, slip aside, then dash it as it turns back home. Three good dashes.' },
  ];
@@ -279,12 +675,15 @@ diff -ruN now/js/fish.js merged/build/js/fish.js
      sec: 'ranch', blurb: 'A green-and-pink fish with a beak like a parrot, nibbling coral with a crunch you can hear. It runs in a big curve and comes right back.', habitat: 'Ranch reef and the coral corrals', tip: 'Wait where the chase began: it curves right back to you.' },
    { id: 'prickle', name: 'Prickle Puff', tier: 'M', band: [2, 8], size: 0.8, sprint: 8, tired: 2.5, pts: 40, rarity: 'Uncommon', group: 1, groups: 2, quirk: 'puff', main: '#e8c27a', accent: '#7a5a3a', wMin: 200, wMax: 1200,
      sec: 'ranch', blurb: 'A sandy porcupine fish with big kind eyes. Out of breath, it blows up round and prickly.', habitat: 'Ranch reef', tip: 'Chase it until it puffs up, out of breath.' },
-@@ -119,6 +122,15 @@
+@@ -117,8 +119,17 @@
+     blurb: 'A pale yellow shark, gentle as a summer afternoon. It cruises low over the sand in long slow loops.', habitat: 'Out by the blue edge', tip: 'Three good dashes. It runs round the same loop every time: cut across and meet it.' },
+   { id: 'wvsquid', name: 'Sunset Squid', tier: 'M', band: [3, 20], size: 1.1, sprint: 13, tired: 8.5, pts: 110, rarity: 'Rare', group: 1, groups: 2, quirk: 'squid', main: '#ff9a5c', accent: '#ffe08a', wMin: 300, wMax: 1600,
      bait: true, inks: 2, inkSize: 2.2, hug: [1, 3], aware: 8, cruise: 1.1, stareT: 2.2, rest: 20, sec: 'blue',
-     blurb: 'A squid the colours of a sunset that can paint itself to match the sand. Squirts ink and jets off backwards. Squid is the best bait there is for rod fishing.',
+-    blurb: 'A squid the colours of a sunset that can paint itself to match the sand. Squirts ink and jets off backwards. Squid is the best bait there is for rod fishing.',
++    blurb: 'A squid the colours of a sunset that can paint itself to match the sand. Squirts ink and jets off backwards.',
      habitat: 'Sand and coral near the blue', tip: 'Look for a shimmer with eyes. A bubble ring breaks its disguise. Dash while it glides between jets, or once both squirts of ink are spent.' },
 +  // sea: two more. late: added after saves were first written with the others (see saveFish)
-+  { id: 'skipper', name: 'Kite Skipper', tier: 'M', band: [0.3, 1.8], size: 0.66, sprint: 7.5, tired: 3, pts: 60, rarity: 'Rare', group: 6, groups: 2, quirk: 'flier', main: '#4a63d8', accent: '#ffb347', wMin: 110, wMax: 640,
++  { id: 'skipper', name: 'Kite Skipper', tier: 'M', band: [0.3, 1.8], size: 0.66, sprint: 7.5, tired: 3, pts: 60, rarity: 'Rare', group: 6, groups: 1, quirk: 'flier', main: '#4a63d8', accent: '#ffb347', wMin: 110, wMax: 640,
 +    place: 'skim', aware: 7.5, cruise: 1.9, sprintT: 1.4, tiredT: 2.2, wiggle: 0.09, catchR: 1.15, rest: 8, glow: 0.2, late: true, sec: 'shallows',
 +    blurb: 'A little blue fish with sunset fins as wide as kites. Startled, or just for the fun of it, the whole gang bursts out of the water and sails away over the waves.', habitat: 'Just under the surface, over open sand',
 +    tip: 'Do not chase it through the air. Follow along underneath, and dash as it splashes down: it needs a moment to catch its breath. Or leap out and meet it in the sky!' },
@@ -295,7 +694,7 @@ diff -ruN now/js/fish.js merged/build/js/fish.js
  ];
  REEF_SPECIES.forEach((s) => { s.map = 'reef'; });
  RIME_SPECIES.forEach((s) => { s.map = 'rime'; });
-@@ -128,6 +140,14 @@
+@@ -128,6 +139,14 @@
  ALL_SPECIES.forEach((s, i) => { Object.assign(s, { ...TIER[s.tier], ...s }, { index: i }); });
  export const SPECIES = ALL_SPECIES.filter((s) => s.map === MAP_ID);
  export const MAP_NAME = { reef: 'the Reef', rime: 'the Rime Coast', waterville: 'Waterville' };   // ch3: (+ waterville)
@@ -310,7 +709,7 @@ diff -ruN now/js/fish.js merged/build/js/fish.js
  // 12400 -> "12,400 g"
  export const fmtGrams = (g) => Math.round(g).toLocaleString('en-US') + ' g';
  
-@@ -138,10 +158,13 @@
+@@ -138,10 +157,13 @@
  const C = (c) => new THREE.Color(c);
  const tint = (c, to, k) => C(c).lerp(C(to), k);
  const sstep = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -325,7 +724,7 @@ diff -ruN now/js/fish.js merged/build/js/fish.js
    const pos = [], col = [], idx = [];
    // rings crowd toward the ends they round off: both, only the far one ('tip'), or neither
    const T = (i) => { const u = i / n; return t0 + (t1 - t0) * (ease === 'both' ? 0.5 - 0.5 * Math.cos(Math.PI * u) : ease === 'tip' ? Math.sin(Math.PI * 0.5 * u) : u); };
-@@ -266,17 +289,17 @@
+@@ -266,17 +288,17 @@
    }
  }
  // Eyes on the skin: white, a dark pupil looking a little forward, and a glint.
@@ -347,7 +746,7 @@ diff -ruN now/js/fish.js merged/build/js/fish.js
      if (lid) p.push({ geo: new THREE.SphereGeometry(0.5, 22, 6, 0, Math.PI * 2, 0, Math.PI * 0.36), color: lid, pos: c.toArray(), quat: new THREE.Quaternion().setFromUnitVectors(Y_AXIS, new THREE.Vector3(n.x * 0.45, 1, -0.25).normalize()), scale: r * 2.5 });
    }
  }
-@@ -557,7 +580,7 @@
+@@ -557,7 +579,7 @@
      eyes(p, B, 0.83, 0.5, 0.055, { fine: true, lid: '#4a5866', look: 0.6 });
      for (const s of [-1, 1]) p.push({ geo: S(8, 5), color: '#3b4856', pos: [s * 0.07, 0.12, 0.34], rot: [0.2, 0, s * -0.45], scale: [0.085, 0.024, 0.05] });
    },
@@ -356,7 +755,7 @@ diff -ruN now/js/fish.js merged/build/js/fish.js
    sergeant(p, sp) {
      const B = body({ z0: -0.33, z1: 0.45, w: 0.12, h: 0.26, peak: 0.58, full: 0.58, n: 14, m: 14, color: tone(sp.main, '#fff8d6', '#ffcf3a') });
      p.push({ geo: B.geo });
-@@ -645,6 +668,46 @@
+@@ -645,6 +667,46 @@
      eyes(p, B, 0.82, 0.25, 0.036, { fine: true });
    },
    wvsquid(p, sp) { squidShape(p, sp, { fins: 0.3, tent: 0.5, dots: false }); },
@@ -390,9 +789,9 @@ diff -ruN now/js/fish.js merged/build/js/fish.js
 +    p.push({ geo: band(B, 0.1, 0.18, gold, 2) });
 +    p.push({ geo: fin({ y0: 0.2, y1: 0.46, n: 6, m: 6, color: '#8a6ae0', edge: gold, lead: (u) => 0.12 - u * 0.24, trail: (u) => -0.26 - u * 0.06 }) });
 +    p.push({ geo: fin({ y0: -0.2, y1: -0.45, n: 6, m: 6, color: '#8a6ae0', edge: gold, lead: (u) => 0.06 - u * 0.2, trail: (u) => -0.26 - u * 0.05 }) });
-+    p.push({ geo: fin({ y0: 0.4, y1: 0.66, n: 6, m: 6, thick: 0.01, color: cream, edge: gold, lead: (u) => -0.09 - u * 0.36, trail: (u) => -0.15 - u * 0.33 }) });   // the streamer
++    p.push({ geo: fin({ y0: 0.36, y1: 0.62, n: 6, m: 6, thick: 0.02, color: cream, lead: (u) => -0.07 - u * 0.29, trail: (u) => -0.19 - u * 0.24 }) });   // the streamer
 +    p.push({ geo: tail(gold, cream, -0.25, 0.14, 0.17, { fork: 0.08, sweep: 0.15, n: 7, m: 6 }) });
-+    pectorals(p, B, 0.58, -0.35, 0.15, gold, cream, { n: 4, m: 6 });
++    pectorals(p, B, 0.56, -0.3, 0.17, gold, cream, { n: 4, m: 6, roll: 0.35, down: 0.15, chord: 0.75 });
 +    const heart = () => {
 +      const h = new THREE.Shape(); h.moveTo(0, -0.5); h.bezierCurveTo(-0.75, 0.05, -0.5, 0.55, 0, 0.22); h.bezierCurveTo(0.5, 0.55, 0.75, 0.05, 0, -0.5);
 +      return new THREE.ShapeGeometry(h, 7);
@@ -403,7 +802,7 @@ diff -ruN now/js/fish.js merged/build/js/fish.js
    shiver(p, sp) { squidShape(p, sp, { fins: 0.36, tent: 0.52, dots: false, frost: true }); },
    squib(p, sp) { squidShape(p, sp, { fins: 0.2, tent: 0.46, dots: false }); },
    jetter(p, sp) { squidShape(p, sp, { fins: 0.3, tent: 0.6, dots: true }); },
-@@ -805,6 +868,26 @@
+@@ -805,6 +867,26 @@
            .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (uGlow + 0.08 + vRim * 0.3);');
        };
        mat.customProgramCacheKey = () => 'fish' + (glass ? 'g' : '');
@@ -430,7 +829,7 @@ diff -ruN now/js/fish.js merged/build/js/fish.js
      }
      const mesh = new THREE.InstancedMesh(geo, mat, cap);
      mesh.userData.inkHero = true;   // ink: bold outline
-@@ -815,11 +898,18 @@
+@@ -815,11 +897,18 @@
      const live = sp.map === MAP_ID;
      if (live) scene.add(mesh);
      meshes.push({ mesh, fxAttr, camAttr, sqAttr, cap, triangles: geo.index.count / 3, live });
@@ -450,18 +849,18 @@ diff -ruN now/js/fish.js merged/build/js/fish.js
    const camFwd = new THREE.Vector3();
    let camCos = 0;
    const q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m4 = new THREE.Matrix4(), scl = new THREE.Vector3();
-@@ -827,6 +917,10 @@
+@@ -827,7 +916,9 @@
    const emit = (type, f) => { if (api.onEvent) api.onEvent(type, f); };
    const vE = new THREE.Vector3(), tA = new THREE.Vector3(), tB = new THREE.Vector3();
  
+-  function countOf(sp) { let n = 0; for (const f of fish) if (f.sp === sp) n++; return n; }
 +  // sea: Waterville's own (null on the other maps, and nothing below is any different there)
 +  const W = WVF ? WVF.createWvFish({ scene, world, fx, groups, rng: () => rng(), emit, settle: (f) => settle(f) }) : null;
 +  if (W) floorDepth = W.floor;
-+
-   function countOf(sp) { let n = 0; for (const f of fish) if (f.sp === sp) n++; return n; }
  
    function makeGroup(sp, x, depth, z, n) {
-@@ -852,6 +946,7 @@
+     const g = { sp, anchor: new THREE.Vector3(x, -depth, z), home: new THREE.Vector3(x, -depth, z), dir: rng() * 6.28, members: [], scattered: false, turn: (rng() - 0.5) * 0.6 };
+@@ -852,6 +943,7 @@
      }
      if (sp.hug) g.hug = lerp(sp.hug[0], sp.hug[1], rng());
      if (sp.quirk === 'zip') { g.legT = ZIP_LEG * (0.5 + rng() * 0.5); g.pauseT = 0; }
@@ -469,7 +868,7 @@ diff -ruN now/js/fish.js merged/build/js/fish.js
      if (sp.quirk === 'glide') g.spot = g.anchor.clone();   // a ray keeps to its own patch of sand
      groups.push(g);
      return g;
-@@ -1102,6 +1197,9 @@
+@@ -1102,6 +1194,9 @@
      if (free + sp.group > cap) return null;
      if (sp.map === 'rime') return rimeSpawn(sp, px, pz, heading, minD, maxD, arc, nearDepth);
      if (sp.place === 'vent') return spawnAtVent(sp, px, -(nearDepth ?? 60), pz);
@@ -479,7 +878,7 @@ diff -ruN now/js/fish.js merged/build/js/fish.js
      for (let k = 0; k < 6; k++) {
        const a = heading + (rng() - 0.5) * 2 * arc, d = lerp(minD, maxD, rng());
        let x = px + Math.sin(a) * d, z = pz + Math.cos(a) * d;
-@@ -1111,6 +1209,8 @@
+@@ -1111,6 +1206,8 @@
          for (const hb of world.habitats) { const q = (hb.x - x) ** 2 + (hb.z - z) ** 2; if (q < bd && -hb.y + 2 > sp.band[0]) { bd = q; best = hb; } }
          if (best) { const a2 = rng() * 6.283, r2 = best.r * (0.5 + rng() * 0.6); x = best.x + Math.cos(a2) * r2; z = best.z + Math.sin(a2) * r2; if (Math.hypot(x - px, z - pz) < minD * 0.8) continue; }
        }
@@ -488,7 +887,7 @@ diff -ruN now/js/fish.js merged/build/js/fish.js
        if (world.edge ? world.edge(x, z) < 8 : Math.hypot(x, z) > WORLD.radius - 12) continue;   // ch3: (a map with walls: inside them)
        const fd = floorDepth(x, z);
        let depth;
-@@ -1139,6 +1239,7 @@
+@@ -1139,6 +1236,7 @@
          }
        }
        if (world.solids && world.solids.dist(x, -depth, z) < 2.5 + sp.size) continue;   // never inside rock or ice
@@ -496,7 +895,7 @@ diff -ruN now/js/fish.js merged/build/js/fish.js
        const n = sp.group > 2 ? Math.max(3, Math.round(sp.group * (0.75 + rng() * 0.35))) : sp.group;
        const g = makeGroup(sp, x, depth, z, Math.min(n, sp.group));
        if (sp.hug) { g.hug = fd - depth; if (sp.place === 'sand') for (const f of g.members) { f.pos.set(x, -depth, z); f.band = [sp.band[0] - 3, WORLD.maxDepth]; } }
-@@ -1276,6 +1377,8 @@
+@@ -1276,6 +1374,8 @@
      species: SPECIES, fish, groups, meshes,
      onEvent: null,          // (type, fish): 'ink' a squid squirted, 'jet' it shot off, 'burst' a flatfish broke out of the sand
      setRandom(fn) { rng = fn; },
@@ -505,20 +904,21 @@ diff -ruN now/js/fish.js merged/build/js/fish.js
  
      reset() {
        fish.length = 0; groups.length = 0;
-@@ -1285,10 +1388,11 @@
+@@ -1285,10 +1385,12 @@
  
      // Fill the water around the diver before the first frame.
      populate(px, pz, heading) {
 +      if (W) W.shoals.ready(px, pz);   // sea:
        for (let pass = 0; pass < 4; pass++) {
          for (const sp of SPECIES) {
++          if (sp.quirk === 'flier') { rest[sp.id] ||= 40 + rng() * 40; continue; }   // (a rare one: never there as you dive in, met a minute or so on)
            const near = groups.filter((g) => g.sp === sp).length;
 -          if (near < sp.groups) trySpawn(sp, px, pz, heading, 14, 60, Math.PI);
 +          if (near < sp.groups) trySpawn(sp, px, pz, heading, W ? W.ROOM.first[0] : 14, W ? W.ROOM.first[1] : 60, Math.PI);
          }
        }
        stockCaves(null);
-@@ -1331,7 +1435,7 @@
+@@ -1331,7 +1433,7 @@
        return false;
      },
      dizzy(f, seconds) {
@@ -527,7 +927,7 @@ diff -ruN now/js/fish.js merged/build/js/fish.js
        if (f.sp.quirk === 'squid' && (f.state === 'jet' || f.state === 'alarm')) return;   // already gone
        f.state = 'dizzy'; f.t = seconds; f.spin = 0;
      },
-@@ -1351,6 +1455,7 @@
+@@ -1351,6 +1453,7 @@
      // What the aim ring says over one of the Rime Coast's creatures doing its trick (null: its name, as usual).
      label(f) {
        const q = f.sp.quirk, s = f.state;
@@ -535,7 +935,7 @@ diff -ruN now/js/fish.js merged/build/js/fish.js
        if (q === 'cling') return s === 'cling' ? 'Stuck fast: dash it loose' : s === 'tumble' || s === 'home' ? 'Loose: now!' : null;
        if (q === 'shy') return s === 'curious' ? 'Curious: now!' : s === 'shy' ? 'Shy: try a bubble' : null;
        if (q === 'peek') return s === 'out' ? 'Peeking: now!' : s === 'duck' ? 'Ducking!' : null;
-@@ -1366,7 +1471,7 @@
+@@ -1366,7 +1469,7 @@
          if (f.dead || f.state === 'stare') continue;
          if (f.pos.distanceToSquared(point) > radius * radius) continue;
          if (f.sp.quirk === 'squid') { if (f.state === 'jet') continue; f.reveal = 1; f.quietT = 0; }   // it forgets to hide
@@ -544,7 +944,7 @@ diff -ruN now/js/fish.js merged/build/js/fish.js
          f.state = 'stare'; f.t = f.sp.stareT; f.hideSpot = null; f.noHide = 6; f.alarmT = 0; n++;
        }
        return n;
-@@ -1378,6 +1483,7 @@
+@@ -1378,6 +1481,7 @@
        let best = null, bestScore = Infinity, curScore = Infinity;
        for (const f of fish) {
          if (f.dead || f.alpha < 0.3 || f.grow < 0.5) continue;
@@ -552,7 +952,7 @@ diff -ruN now/js/fish.js merged/build/js/fish.js
          if (f.camo > 0.5) continue;        // a squid that matches what is behind it is not pointed out
          v1.subVectors(f.pos, origin);
          const d = v1.length();
-@@ -1423,11 +1529,12 @@
+@@ -1423,11 +1527,12 @@
          const g = groups[i], sp = g.sp;
          if (!g.members.length) { groups.splice(i, 1); continue; }
          const hx = g.home.x - player.pos.x, hz = g.home.z - player.pos.z;
@@ -566,7 +966,7 @@ diff -ruN now/js/fish.js merged/build/js/fish.js
          if (sp.quirk === 'hop' || sp.quirk === 'cling' || sp.quirk === 'peek' || sp.quirk === 'grump') continue;   // (each keeps to its own spot)
          if (g.ball) {
            // a krill swarm balled up: the ball itself runs, jinking every second or so, and slows as it tires
-@@ -1503,7 +1610,7 @@
+@@ -1503,7 +1608,7 @@
        }
  
        // ---- each fish ----
@@ -575,7 +975,7 @@ diff -ruN now/js/fish.js merged/build/js/fish.js
        for (let i = fish.length - 1; i >= 0; i--) {
          const f = fish[i];
          if (f.dead) { fish[i] = fish[fish.length - 1]; fish.pop(); continue; }
-@@ -1519,8 +1626,10 @@
+@@ -1519,8 +1624,10 @@
          const want = v2.set(0, 0, 0);
          let face = null;
          const squid = quirk === 'squid';
@@ -587,7 +987,7 @@ diff -ruN now/js/fish.js merged/build/js/fish.js
            // ---- a squid: hover, square up, jet, glide ----
            f.quietT += dt;
            if (f.state === 'calm') {
-@@ -1841,9 +1950,13 @@
+@@ -1841,9 +1948,13 @@
          if (r > WORLD.radius - 6 && speed > 0) { want.x -= (f.pos.x / r) * 1.5; want.z -= (f.pos.z / r) * 1.5; want.normalize(); }
          if (world.edge && speed > 0 && world.edge(f.pos.x, f.pos.z, vE) < 6) { want.x += vE.x * 1.5; want.z += vE.z * 1.5; want.normalize(); }   // (a map with walls)
          if (quirk === 'glide' && speed > 0) want.y = clamp((-floorDepth(f.pos.x, f.pos.z) + g.hug - f.pos.y) * 0.5, -0.6, 0.6);   // a ray follows the bottom
@@ -602,7 +1002,7 @@ diff -ruN now/js/fish.js merged/build/js/fish.js
            // on the sand when it lies still, skimming just over it when it runs
            const lying = f.state === 'calm' || f.state === 'stare' || f.state === 'dizzy';
            f.pos.y = lerp(f.pos.y, drawnFloorY(f.pos.x, f.pos.z) + (lying ? 0.035 : 0.5), damp(lying ? 5 : 9, dt));
-@@ -1866,6 +1979,7 @@
+@@ -1866,6 +1977,7 @@
              if (f.pos.y < floorTop - 0.3) f.pos.y = floorTop - 0.3;   // (and a rock must not shove one down through the sand)
            }
          }
@@ -610,7 +1010,7 @@ diff -ruN now/js/fish.js merged/build/js/fish.js
  
          // look where it's going
          const sp1 = f.vel.length();
-@@ -1910,15 +2024,16 @@
+@@ -1910,15 +2022,16 @@
          }
  
          // draw
@@ -629,7 +1029,7 @@ diff -ruN now/js/fish.js merged/build/js/fish.js
            if ((quirk === 'bury' || (quirk === 'hop' && f.state !== 'hop')) && f.vel.lengthSq() < 4) {   // lying on the sand, it lies the way the sand slopes
              const x = f.pos.x, z = f.pos.z;
              v3.set((drawnFloorY(x - 0.4, z) - drawnFloorY(x + 0.4, z)) / 0.8, 1, (drawnFloorY(x, z - 0.4) - drawnFloorY(x, z + 0.4)) / 0.8).normalize();
-@@ -1928,16 +2043,18 @@
+@@ -1928,16 +2041,18 @@
            const s = sp.size * f.scl * f.puff * (0.2 + 0.8 * f.grow) * (f.state === 'hide' ? 0.8 : 1);
            m4.compose(f.pos, q, scl.set(s, s, s));
            md.mesh.setMatrixAt(md.n, m4);
@@ -651,8 +1051,17 @@ diff -ruN now/js/fish.js merged/build/js/fish.js
    };
 diff -ruN now/js/hud.js merged/build/js/hud.js
 --- now/js/hud.js	2026-12-21 08:56:58.648921999 +0000
-+++ merged/build/js/hud.js	2026-12-22 23:31:08.820099785 +0000
-@@ -81,7 +81,7 @@
++++ merged/build/js/hud.js	2026-12-23 01:25:55.093313583 +0000
+@@ -2,6 +2,8 @@
+ import { SPECIES, ALL_SPECIES, MAP_NAME, TAGS_NEEDED, fmtGrams } from './fish.js';
+ import { MAP_ID } from './world.js';
+ 
++const onMapName = (map) => (map === 'waterville' ? 'in ' : 'on ') + MAP_NAME[map];   // 'on the Rime Coast', 'in Waterville'
++
+ const $ = (id) => document.getElementById(id);
+ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+ 
+@@ -81,7 +83,7 @@
      + `<path d="M9 17 L33 16.400" stroke="#ffffff" stroke-width="1.500" stroke-linecap="round"/><path d="M20 19.500 L16 26 L23 20.500 Z" fill="#cfeaff"/>`
      + `<circle cx="33" cy="15.500" r="2.900" fill="#fff" ${EDGE}/><circle cx="33.500" cy="15.600" r="1.800" fill="#0b1730"/></svg>`,
    shiver: (sp) => squidIcon(sp, false, { pale: '#e8f8ff', fin: '#7fc4e6', dot: '#ffffff' }),
@@ -661,7 +1070,7 @@ diff -ruN now/js/hud.js merged/build/js/hud.js
    sergeant: (sp) => `<svg viewBox="0 0 48 34" aria-hidden="true"><path d="M12 17 L3 10 L6 17 L3 24 Z" fill="${sp.main}"/>`
      + `<ellipse cx="27" cy="17" rx="16" ry="10" fill="${sp.main}" ${EDGE}/>` + [20, 26, 32].map((x) => `<rect x="${x - 1.3}" y="8" width="2.600" height="18" rx="1.300" fill="${sp.accent}"/>`).join('')
      + `<circle cx="38" cy="15" r="2.600" fill="#fff"/><circle cx="38.500" cy="15.200" r="1.500" fill="#141820"/></svg>`,
-@@ -107,6 +107,13 @@
+@@ -107,6 +109,13 @@
      + `<path d="M5 17 C12 11 28 10 38 13 C43 14.500 47 16 47 18 C46 20 42 21.500 36 22 C26 23.500 12 22.500 5 17 Z" fill="${sp.main}" ${EDGE}/>`
      + `<path d="M24 21 L21 28 L29 21.500 Z" fill="${sp.main}"/><path d="M8 18 C18 20.500 32 20.500 45 18.500" stroke="${sp.accent}" stroke-width="2" fill="none"/><circle cx="40" cy="15.500" r="1.400" fill="#141820"/></svg>`,
    wvsquid: (sp) => squidIcon(sp, false),
@@ -675,10 +1084,92 @@ diff -ruN now/js/hud.js merged/build/js/hud.js
    // a long dark eel in a wave, a row of glowing spots, a big round eye
    eel: (sp) => `<svg viewBox="0 0 48 34" aria-hidden="true">`
      + `<path d="M2 22 C7 16 11 14 16 17 C21 20 25 22 30 18 C34 14.500 38 12 44 12.500 C47.500 13 47.500 18 44 19 C39 19.500 36 20.500 32 24 C26 29 20 27 15 23.500 C11 21 7 21 2 24 Z" fill="${sp.main}" ${EDGE}/>`
+@@ -289,8 +298,8 @@
+     const where = sp.map !== 'reef' ? z.where : 'in ' + z.where;   // ch3: (was === 'rime')
+     if (!n) {
+       // one from the other map: a shadow, and which map it lives on
+-      const away = sp.map !== MAP_ID ? `<div class="away">${MAP_PIN}Lives on ${MAP_NAME[sp.map]}</div>` : '';
+-      return `<article class="jcard unknown z-${z.id}${away ? ' elsewhere' : ''}" data-id="${sp.id}" role="button" tabindex="0" aria-label="Not found yet: something ${esc(where)}${away ? ', on ' + MAP_NAME[sp.map] : ''}">`
++      const away = sp.map !== MAP_ID ? `<div class="away">${MAP_PIN}Lives ${onMapName(sp.map)}</div>` : '';
++      return `<article class="jcard unknown z-${z.id}${away ? ' elsewhere' : ''}" data-id="${sp.id}" role="button" tabindex="0" aria-label="Not found yet: something ${esc(where)}${away ? ', ' + onMapName(sp.map) : ''}">`
+         + `<div class="jport">${picture(sp)}</div>`
+         + `<div class="jbody"><div class="n">???</div>${away}<div class="m">Somewhere ${where}, ${z.from} to ${z.to} m</div></div></article>`;
+     }
+@@ -329,7 +338,7 @@
+       + '<p><b>Every squid you catch is kept as bait, one each.</b> They paint themselves to match the water: watch for a shimmer with eyes, break the disguise with the headlamp or a bubble ring, and mind the ink.</p></div>';
+     const here = onMap(J.map);
+     const note = here.some(found) ? '' : J.map === MAP_ID
+-      ? `<div class="jnote"><b>No pages yet.</b> Every kind of creature you catch ${J.map === 'reef' ? '' : 'on ' + MAP_NAME[J.map] + ' '}gets a page here, with your heaviest catch. Chase one down and DASH into it.</div>`
++      ? `<div class="jnote"><b>No pages yet.</b> Every kind of creature you catch ${J.map === 'reef' ? '' : onMapName(J.map) + ' '}gets a page here, with your heaviest catch. Chase one down and DASH into it.</div>`
+       : `<div class="jnote away"><b>${MAP_NAME[J.map].replace(/^the/, 'The')}</b> has creatures of its own, and none of them have been caught yet. Pick it on the title screen to dive there.</div>`;
+     el.jgrid.innerHTML = note + bait + list.map(cardHTML).join('');
+   }
+@@ -372,9 +381,9 @@
+     const back = '<button type="button" id="jdback" class="pill">All pages</button>';
+     let info;
+     if (!n) {
+-      info = `<div class="dhead"><div><h3>???</h3><div class="m">${away ? `<span class="away">${MAP_PIN}Lives on ${MAP_NAME[sp.map]}</span>` : 'Not found yet'}</div></div>${back}</div>`
+-        + `<p class="d lead">${away ? `Something lives ${sp.map !== 'reef' ? z.where : 'in ' + z.where} on ${MAP_NAME[sp.map]}, ${z.from} to ${z.to} m down. Dive there to find it.`
+-          : `Something lives ${sp.map !== 'reef' ? z.where : 'in ' + z.where}, ${z.from} to ${z.to} m down, that you have not caught yet.`}</p>`
++      info = `<div class="dhead"><div><h3>???</h3><div class="m">${away ? `<span class="away">${MAP_PIN}Lives ${onMapName(sp.map)}</span>` : 'Not found yet'}</div></div>${back}</div>`
++        + `<p class="d lead">${away ? `Something lives ${sp.map !== 'reef' ? z.where : 'in ' + z.where} ${onMapName(sp.map)}, ${z.from} to ${z.to} m down. Dive there to find it.`
++          : `Something lives ${sp.map !== 'reef' ? z.where : 'in ' + z.where}, ${z.from} to ${z.to} m down, that you have not ${sp.tagOnly ? 'met' : 'caught'} yet.`}</p>`
+         + `<div class="dep"><div class="rtop">${GAUGE}<span class="lbl">Look in</span><b>${z.name}</b></div><div class="zbar">${ZBAR}<u style="left:${z.from}%;width:${z.to - z.from}%"></u></div><div class="ends"><span>surface</span><span>100 m</span></div></div>`
+         + (z.from >= 12 && !away ? '<div class="tipbox"><b>Deep water</b><p>On a snorkel, breathe at the bubbling vents and springs on the way down. The Scuba Suit\'s tank lasts far longer.</p></div>' : '');
+     } else {
+@@ -385,7 +394,7 @@
+         + `<div class="jfacts">${recordBlock(sp)}${depthBlock(sp)}</div>`
+         + `<div class="dtiles">${tiles.map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('')}</div>`
+         + `<p class="d lead">${esc(sp.blurb)}</p>`
+-        + `<div class="tipbox"><b>How to catch it</b><p>${esc(sp.tip)}</p></div>`;
++        + `<div class="tipbox"><b>How to ${sp.tagOnly ? 'tag' : 'catch'} it</b><p>${esc(sp.tip)}</p></div>`;
+     }
+     el.jdetail.innerHTML = stageHTML + `<div class="dinfo">${info}</div>`;
+     el.jdetail.classList.remove('hidden');
+@@ -402,7 +411,10 @@
+     const t = e.target.closest('[data-tab], [data-jmap], #jsort, .jcard, #jdback, .dnav');
+     if (!t) return;
+     if (t.dataset.jmap) { if (t.dataset.jmap !== J.map) { J.map = t.dataset.jmap; J.tab = 'all'; renderHead(); renderTabs(); renderList(); el.jscroll.scrollTop = 0; el.jtabs.scrollLeft = 0; moreTabs(); } }
+-    else if (t.dataset.tab) { const x = el.jtabs.scrollLeft; J.tab = t.dataset.tab; renderTabs(); renderList(); el.jscroll.scrollTop = 0; el.jtabs.scrollLeft = x; moreTabs(); }
++    else if (t.dataset.tab) { const x = el.jtabs.scrollLeft; J.tab = t.dataset.tab; renderTabs(); renderList(); el.jscroll.scrollTop = 0; el.jtabs.scrollLeft = x;
++      const on = el.jtabs.querySelector('.on'), a = on?.getBoundingClientRect(), b = el.jtabs.getBoundingClientRect();   // (the tab you chose comes all the way into view)
++      if (on) el.jtabs.scrollLeft += a.right > b.right - 30 ? a.right - b.right + 30 : a.left < b.left ? a.left - b.left - 8 : 0;
++      moreTabs(); }
+     else if (t.id === 'jsort') { const k = Object.keys(SORTS); J.sort = k[(k.indexOf(J.sort) + 1) % k.length]; renderList(); }
+     else if (t.id === 'jdback') closeDetail();
+     else if (t.classList.contains('dnav')) { const i = J.list.indexOf(J.detail), n = J.list.length; openDetail(J.list[(i + +t.dataset.go + n) % n]); }
+@@ -499,7 +511,10 @@
+       t.innerHTML = html;
+       el.toasts.appendChild(t);
+       while (el.toasts.children.length > 3) el.toasts.firstChild.remove();
+-      setTimeout(() => t.remove(), 1500);
++      // long enough to be read: a second and a half, and more for each letter past the first few (style.css: it fades out at --t)
++      const life = Math.min(9, 1.5 + Math.max(0, t.textContent.length - 14) * 0.075);
++      t.style.setProperty('--t', (life - 0.4).toFixed(2) + 's');
++      setTimeout(() => t.remove(), life * 1000);
+     },
+ 
+     // The strip of cards, one per creature. counts = { speciesId: number }
+diff -ruN now/js/inkstyle.js merged/build/js/inkstyle.js
+--- now/js/inkstyle.js	2026-12-19 05:46:30.888825559 +0000
++++ merged/build/js/inkstyle.js	2026-12-23 01:25:07.985211036 +0000
+@@ -66,8 +66,7 @@
+ const readSwitch = () => {
+   try {
+     const q = new URLSearchParams(location.search).get('ink');
+-    if (q === '0' || q === '1') localStorage.setItem('ink', q);
+-    const v = localStorage.getItem('ink');
++    const v = q === '0' || q === '1' ? q : localStorage.getItem('ink');
+     return v === null ? DEFAULT_ON : v !== '0';
+   } catch (_) { return DEFAULT_ON; }
+ };
 diff -ruN now/js/main.js merged/build/js/main.js
 --- now/js/main.js	2026-12-21 19:30:16.761119735 +0000
-+++ merged/build/js/main.js	2026-12-22 23:31:08.820394870 +0000
-@@ -3,7 +3,7 @@
++++ merged/build/js/main.js	2026-12-23 01:25:55.093978365 +0000
+@@ -1,9 +1,9 @@
+-// Deep Breath: the game loop. Rules and tuning numbers live in the block below.
++// Pudgies Nautical World: the game loop. Rules and tuning numbers live in the block below.
+ import * as THREE from '../vendor/three.module.min.js';
  import { clamp, lerp, damp, smoothstep } from './util.js';
  import { createWorld, floorY, WORLD, ZONES, zoneAt, MAP_ID, MAP_KEY, MAPS, SAVE_KEY, chapterOneDone, chapterOneOpen, chapterTwoOpen } from './world.js';   // replay: chapterOneOpen; ch3: chapterTwoOpen
  import { createPenguin } from './penguin.js';
@@ -687,7 +1178,15 @@ diff -ruN now/js/main.js merged/build/js/main.js
  import { createFx } from './fx.js';
  import { createInput } from './input.js';
  import { createAudio } from './audio.js';
-@@ -145,7 +145,7 @@
+@@ -63,7 +63,6 @@
+ // ---------- renderer ----------
+ const canvas = document.getElementById('game');
+ let renderer;
+-const COARSE = window.matchMedia?.('(pointer: coarse)').matches;
+ try {
+   renderer = new THREE.WebGLRenderer({ canvas, antialias: !INK_ON, powerPreference: 'high-performance' });   // ink: its own target does the antialiasing
+ } catch (err) {
+@@ -145,7 +144,7 @@
    for (const sp of ALL_SPECIES) { G.counts[sp.id] = G.counts[sp.id] || 0; G.records[sp.id] = G.records[sp.id] || 0; }
  }
  function snapshot() {   // replay: the save as save() writes it (save() and Replay chapter build on it)
@@ -696,7 +1195,7 @@ diff -ruN now/js/main.js merged/build/js/main.js
    s[SHELL_FIELD] = world.shellSystem.takenIds();
    story.writeSave?.(s);   // ch2: chapter two writes saved.ch2, saved.relics, saved.ch2clam; on the reef they pass through in ...saved
    markCompleted(s);   // replay
-@@ -322,6 +322,7 @@
+@@ -322,6 +321,7 @@
      if (f.dead || f.state === 'hide' || f.grow < 0.5) continue;
      if (!fish.catchable(f)) continue;   // (a squid that is jetting off is not there to be caught)
      const sp = f.sp, d = f.pos.distanceTo(beak);
@@ -704,7 +1203,7 @@ diff -ruN now/js/main.js merged/build/js/main.js
      if (P.dashing) {
        if (f === P.dashTarget) P.dashMin = Math.min(P.dashMin, d);
        if (d < sp.catchR + sp.size * 0.2 * f.puff) {
-@@ -681,6 +682,7 @@
+@@ -681,6 +681,7 @@
    if (type === 'ink') audio.inkPuff(near);
    else if (type === 'jet') audio.squidJet(near);
    else if (type === 'burst') audio.sandPuff(near);
@@ -712,6 +1211,41 @@ diff -ruN now/js/main.js merged/build/js/main.js
    else if (type === 'bump' || type === 'knock') audio.tag();
    else if (type === 'growl' || type === 'duck') audio.miss();
  };
+@@ -1108,7 +1109,7 @@
+     c.addEventListener('click', () => {
+       const id = c.dataset.map;
+       if ((id === 'rime' && !G.chapterOne) || (id === 'waterville' && !G.chapterTwo)) { /* ch3: (+ waterville) */ c.classList.remove('nope'); void c.offsetWidth; c.classList.add('nope'); audio.start(); audio.miss?.(); return; }
+-      if (id !== MAP_ID) switchMap(id);
++      if (id !== MAP_ID) { if (G.chosen !== (saved.outfit || 'snorkel')) saveFromTitle(); switchMap(id); }   // (the outfit just picked comes along)
+     });
+   }
+   if (MAP_ID === 'rime') document.querySelector('#title .lede').innerHTML = '<b>The Rime Coast.</b> A cold shore, a deep trench, and some pups who should know better.';
+@@ -1175,7 +1176,7 @@
+ // (it has been seen through the trade before). The game stands still behind it (frame() returns early).
+ const ch3s = () => (MAP_ID === 'waterville' ? story.ch3 : null);
+ let stills = null;
+-// ch3: a picture story is on screen (the opening: G.mode; the dev entry plays over the title: its overlay is in the page).
++// ch3: a picture story is on screen (the opening: G.mode, or its overlay is in the page).
+ // While one is, nothing draws with WebGL: frame() stands still, and so do the title's warm-up drawing and the portraits.
+ const stillsUp = () => G.mode === 'cutscene' || !!document.querySelector('#stills:not([hidden]):not(.st-gone)');
+ const loadStills = () => Promise.all([import('./stills.js'), import('./blubberbay.js')]);
+@@ -1261,7 +1262,7 @@
+ // written at once and the page loads afresh on the title screen of that chapter's map, so everything is rebuilt.
+ const CHAPTERS = {
+   1: { map: 'reef', key: 'ch1', label: 'Replay chapter one', confirm: 'Tap again to replay chapter one: its story and the reef\'s fish start over' },
+-  2: { map: 'rime', key: 'ch2', label: 'Replay chapter two', confirm: 'Tap again to replay chapter two: its story and the Rime Coast\'s fish start over (relics stay, as keepsakes)' },
++  2: { map: 'rime', key: 'ch2', label: 'Replay chapter two', confirm: 'Tap again to replay chapter two: its story and the Rime Coast\'s fish start over (your treasures stay)' },
+   3: { map: 'waterville', key: 'ch3', label: 'Replay chapter three', confirm: 'Tap again to replay chapter three: its story, your stallion and Waterville\'s fish start over (the hat, saddle, bridle and ribbon stay)' },   // ch3:
+ };
+ const CHAPTER_HERE = { reef: '1', rime: '2', waterville: '3' };   // ch3: each map's chapter (the journal's replay button)
+@@ -1294,6 +1295,7 @@
+ function replayChapter(n) {
+   if (G.leaving || G.replayed) return;
+   const ch = CHAPTERS[n];
++  if (G.mode === 'title') P.outfit = G.chosen;   // (nobody has dived yet: the outfit to keep is the one picked)
+   if (n === 2) story.ch2?.reset?.();   // the contract's reset: the pups get their objects back, the clam shuts, the story reads its state again
+   const s = snapshot();
+   s.counts = { ...G.counts }; s.records = { ...G.records }; s.firstDepth = { ...G.firstDepth }; s.seen = { ...G.seen };
 @@ -1304,6 +1306,7 @@
    // back in the satchel for Tom), the stallion and the ranch's records go; the hat, saddle, bridle, ribbon (relics), the
    // look, the snails already paid (ch3paid) and Waterville's shells stay, as do shells, bait, points and other maps' fish
@@ -720,17 +1254,61 @@ diff -ruN now/js/main.js merged/build/js/main.js
    G.replayed = true; saved = s;
    try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (_) { /* storage unavailable: nothing to replay from */ }
    audio.swap?.();
+@@ -1355,7 +1358,7 @@
+ const touch = matchMedia('(pointer: coarse)').matches;
+ document.getElementById('how').textContent = touch
+   ? 'Left thumb swims forward and back. Right thumb steers: side to side, up and down. Tap DASH, or hold it to charge.'
+-  : 'W swims, A and D turn, drag the mouse (or arrow keys) to look. Space dashes: tap, or hold to charge. Shift blows a bubble ring.';
++  : 'W swims, A and D turn, drag the mouse (or arrow keys) to look. Space dashes: tap, or hold to charge. Shift or E is the BUBBLE button: rings, talking, feeding and more.';
+ 
+ story = (MAP_ID === 'rime' ? createChapter2 : MAP_ID === 'waterville' ? CH3.createChapter3 : createStory)(scene, world, fish, fx, audio, hud, {   // ch3: (+ waterville)
+   addScore(n) { G.score += n; }, save, player: P, shells: () => G.shells,
+@@ -1367,8 +1370,9 @@
+     hud.toast(`Stung! <small>Stunned for ${TUNE.STUN_TIME} seconds</small>`, 'warn');
+   },
+   pause(on) { G.paused = on; input.state.enabled = !on; if (on) { input.reset(); P.charging = false; } },
++  home: goHome,   // (chapter two's ending offers Main menu, as chapter one's does)
+   slowMo(t) { G.slowT = Math.max(G.slowT, t); },   // ch2: pups (an intercepted pass: a moment of slow motion)
+-  topside: MAP_ID === 'waterville' ? topside : undefined,   // ch3: the derby spike clears the sea (topside.setClear)
++  topside: MAP_ID === 'waterville' ? topside : undefined,   // ch3: the derby clears the sea, seen from above (topside.setClear)
+   input: input.state, time: () => G.time, playing: () => G.mode === 'play' && !G.paused && !rotateUp(),   // ch3: for the story's parts (talking: the marks hide when the game stands still)
+   penguin, renderer, rewarm: () => warmShaders(renderer, scene, camera, inkStyle, penguin.root),   // ch3: (part 5: the rider's seat; a mesh made mid-dive is built at once)
+ });
+@@ -1407,10 +1411,3 @@
+ // For tests and tuning from the console.
+ window.__dive = { penguin, applyHat, replayChapter, armReplay, stills: () => stills, ink: inkStyle, story, P, G, TUNE, fish, fx, hud, portraits, audio, input, world, camera, renderer, scene, step, startDive, setOutfit, SPECIES, ALL_SPECIES, fmtGrams, save, mapId: MAP_ID, showBrinewick, BERG, airStops,
+   topside, surface: { at: surfaceNow, onStill: onSurfaceStill }, tryLeap, leapClear };
+-
+-// ch3: a dev entry for the still-picture cutscenes, before the map exists: ?stills=blubber plays the Blubber Bay opening
+-// over the title (&skip=1 allows Skip). It stores nothing; nothing of it loads without the parameter.
+-{
+-  const q = new URLSearchParams(location.search);
+-  if (q.get('stills')) import('./stills.js').then((m) => m.devPlay(q.get('stills'), { skippable: q.get('skip') === '1' }));
+-}
 diff -ruN now/js/penguin.js merged/build/js/penguin.js
 --- now/js/penguin.js	2026-12-21 03:05:43.037346931 +0000
-+++ merged/build/js/penguin.js	2026-12-22 23:31:08.820065455 +0000
-@@ -107,15 +107,21 @@
++++ merged/build/js/penguin.js	2026-12-23 01:25:07.989432300 +0000
+@@ -15,7 +15,6 @@
+ 
+ const TAU = Math.PI * 2;
+ const lerpN = (a, b, t) => a + (b - a) * t;
+-const lerpRot = (r, x, y, z, t) => r.set(lerpN(r.x, x, t), lerpN(r.y, y, t), lerpN(r.z, z, t));
+ 
+ // ---------- geometry helpers ----------
+ 
+@@ -102,20 +101,25 @@
+ }
+ 
+ const clampN = (v, a, b) => Math.min(b, Math.max(a, v));
+-const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * 0.25; };
+ const sstep = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
  
  // ---------- the body's silhouette: one tall egg, widest low at the belly, a round ball of a head on top ----------
  const Z0 = -0.86, ZC = -0.38;                     // underside, the widest ring
 -const RH = 0.47, ZH = 0.355, CV = 0.44;            // the head dome: radius RH about (0, 0, ZH), its top flattened to CV
 -const Z1 = ZH + CV;                               // the crown (height : width about 1.48)
 -const RX = 0.56, RF = 0.57, RB = 0.51;             // belly: half-width, depth of the belly side, depth of the back
-+// (release: Joshua's pick of three weights, "C": a fifth less volume than the first pudgy egg, a tenth less width, at the
++// (release: the pick of three weights, "C": a fifth less volume than the first pudgy egg, a tenth less width, at the
 +// same height, docs "Decided" 11. Most of it came off the belly and the hips, less off the head, so it is still a ball
 +// of a head running into a round belly. The first egg's girths, RH0 and RX0, are what the face and belly paint were
 +// drawn for: the shader stretches by the difference.)
@@ -750,7 +1328,7 @@ diff -ruN now/js/penguin.js merged/build/js/penguin.js
  }
  // A point on the skin: a = angle round the long axis (0 = the +X side, -PI/2 = the belly, +PI/2 = the back).
  function surf(a, z, out) {
-@@ -204,6 +210,7 @@
+@@ -204,6 +208,7 @@
        .replace('#include <opaque_fragment>', 'vec3 pgFlat = outgoingLight;\n#include <opaque_fragment>\ngl_FragColor.rgb = pgFlat;');
    };
    m.customProgramCacheKey = () => 'pg-skin4-' + key;
@@ -758,7 +1336,7 @@ diff -ruN now/js/penguin.js merged/build/js/penguin.js
    return m;
  }
  
-@@ -216,16 +223,21 @@
+@@ -216,16 +221,21 @@
  uniform mat3 pgHead;
  uniform vec2 pgSl;
  vec3 pgMask(vec3 p) {
@@ -783,7 +1361,7 @@ diff -ruN now/js/penguin.js merged/build/js/penguin.js
    float hx = sqrt(h.x * h.x + 0.0009), k = pgSl.y;
    float f = length(vec2(hx, h.z) - vec2(0.14, 0.065 - 0.1 * k)) - (0.265 - 0.03 * k);   // the face's sides, one lobe per eye
    float q = clamp(1.0 - hx / 0.16, 0.0, 1.0), o = max(hx - 0.16, 0.0);           // its top: the soft M, round shoulders
-@@ -320,7 +332,7 @@
+@@ -320,7 +330,7 @@
      const t = (o.y + 1) / 2, w = Math.sqrt(Math.max(0, Math.sin(Math.PI * Math.pow(t, 1.35)))) * wid;
      const x = o.x * w, y = o.z * w * 0.62, z = len * t;
      const a = lean * (0.55 + 0.5 * t), c = Math.cos(a), s = Math.sin(a);
@@ -792,7 +1370,7 @@ diff -ruN now/js/penguin.js merged/build/js/penguin.js
    });
    const tuft = add(mergeGeos([feather(0, 0.25, 0.085), feather(0.95, 0.21, 0.075), feather(-0.95, 0.21, 0.075)]), flipperSkin, null, null, null, head);
    const tuftOn = opts.tuft !== false;
-@@ -340,15 +352,15 @@
+@@ -340,15 +350,15 @@
    }
  
    // eyes: solid black ovals set wide and fairly high, one small highlight each (both eyes are one mesh)
@@ -811,7 +1389,7 @@ diff -ruN now/js/penguin.js merged/build/js/penguin.js
        parts.push(part(ball, shine, [v3.x - 0.012, v3.y, v3.z + 0.044], [0.036, 0.014, 0.042], q));
      }
      bake(parts, head);
-@@ -359,7 +371,7 @@
+@@ -359,7 +369,7 @@
    const flippers = [];
    for (const s of [-1, 1]) {
      const pivot = new THREE.Group();
@@ -820,7 +1398,7 @@ diff -ruN now/js/penguin.js merged/build/js/penguin.js
      pivot.rotation.order = 'YZX';
      body.add(pivot);
      add(blob(12, 18, (o) => {
-@@ -370,7 +382,7 @@
+@@ -370,7 +380,7 @@
    }
    // feet: big soft orange ovals. Built with the toes pointing to the belly side (-Y), as it stands.
    const feet = [];
@@ -829,7 +1407,7 @@ diff -ruN now/js/penguin.js merged/build/js/penguin.js
    const feetMat = mat(opts.feet ?? 0xffa238, lift(opts.feet ?? 0xff9422, 0.66));
    const footGeo = blob(12, 16, (o) => {
      const f = o.z, k = f * 0.5 + 0.5;
-@@ -495,12 +507,12 @@
+@@ -495,12 +505,12 @@
    const lens = mat(0x7fe3ff, { ...lensProps, opacity: 0.36, emissive: 0x2a8fb5, emissiveIntensity: 0.4 });
    const pink = mat(0xff5fa2, { roughness: 0.42, ...lift(0xff2f86, 0.25) });
    {
@@ -845,7 +1423,7 @@ diff -ruN now/js/penguin.js merged/build/js/penguin.js
      findLive(bake(parts, snorkel), strap);
    }
  
-@@ -513,25 +525,25 @@
+@@ -513,25 +523,25 @@
    const lens2 = mat(0x9ff0ff, { ...lensProps, opacity: 0.36, emissive: 0x2a8fb5, emissiveIntensity: 0.5 });
    let lampGlow;
    {
@@ -877,7 +1455,7 @@ diff -ruN now/js/penguin.js merged/build/js/penguin.js
      const hose = liveBand(32, 8, 0.024, 0.024, black, (() => {
        const P = [[0.07, mouth[1] + 0.005, mouth[2]], HS(0.5, -0.4, 0.04), HS(1.2, -0.34, 0.045), HS(2.0, -0.28, 0.05), HS(2.75, -0.2, 0.06)].map((q) => new THREE.Vector3(...q));
        const K = [1, 1, 0.8, 0.55, 0.35], W = [...P.map(() => new THREE.Vector3()), new THREE.Vector3(0.05, TY - 0.02, TZ + 0.38)];
-@@ -545,9 +557,9 @@
+@@ -545,9 +555,9 @@
      hp.push(part(sphere, grey, mouth, [0.16, 0.1, 0.105]));                         // regulator
      hp.push(part(sphere, black, [mouth[0], mouth[1] - 0.05, mouth[2]], [0.075, 0.026, 0.06]));
      // headlamp on the brow
@@ -889,7 +1467,7 @@ diff -ruN now/js/penguin.js merged/build/js/penguin.js
      hp.push(part(lathe([[0, -0.07], [0.06, -0.06], [0.075, -0.02], [0.088, 0.05], [0.08, 0.065], [0.06, 0.06]], 18), grey, [0, ly, LZ], null, [Math.PI / 2 - tilt, 0, 0]));
      const hm = bake(hp, scubaHead);
      findLive(hm, strap); findLive(hm, hose);
-@@ -581,9 +593,9 @@
+@@ -581,9 +591,9 @@
      const rot = [e.x, e.y, e.z];
      const m = new THREE.Mesh(mergeColored([
        { geo: strap, color: 0x8a5630 },
@@ -902,7 +1480,7 @@ diff -ruN now/js/penguin.js merged/build/js/penguin.js
      ]), leather);
      body.add(m);
      return m;
-@@ -633,7 +645,7 @@
+@@ -633,7 +643,7 @@
      }
      shell.dispose();
      const m = new THREE.Mesh(mergeColored(parts), leather);
@@ -911,7 +1489,7 @@ diff -ruN now/js/penguin.js merged/build/js/penguin.js
      m.rotation.set(Math.PI / 2 - 0.06, 0, 0, 'YXZ'); m.rotateZ(0.06);   // its top to the crown (+Z), its front to the face; tipped back and a touch to one side
      m.position.set(0, 0.03, HAT_Z.snorkel);
      m.visible = false;
-@@ -752,12 +764,12 @@
+@@ -752,12 +762,12 @@
      for (const f of flippers) {
        const ph = flap + (f.s > 0 ? 0 : Math.PI * (1 - sync));
        if (dashing) { fl[0] = 0.15; fl[1] = 1.0; fl[2] = 0.14; }   // (swept back along the sides, an edge still showing)
@@ -926,7 +1504,7 @@ diff -ruN now/js/penguin.js merged/build/js/penguin.js
        f.pivot.rotation.set(fl[0], fl[1] * f.s, fl[2] * f.s);
      }
      // feet: trailing behind and kicking when it swims, flat under it with the toes forward when it stands or treads,
-@@ -770,7 +782,7 @@
+@@ -770,7 +780,7 @@
        if (leap > 0.001) mix3(ft, 1.6, 0.4, 0, leap);
        if (rideK > 0.001) mix3(ft, -0.95 - 0.06 * post, 0, 0.62, rideK);
        f.pivot.rotation.set(ft[0], ft[1] * f.s, ft[2] * f.s);
@@ -947,9 +1525,563 @@ diff -ruN now/js/portrait.js merged/build/js/portrait.js
  const DEFAULT_POSE = [1.06, 0.2];
  const ROOM = { shiver: 1.2, eel: 1.12, lump: 1.32, squib: 1.2, jetter: 1.2, ray: 1.14, flapjack: 1.1 };   // squid arms and wings move outside the still shape
  
+diff -ruN now/js/prof.js merged/build/js/prof.js
+--- now/js/prof.js	2026-12-19 05:46:30.889320367 +0000
++++ merged/build/js/prof.js	1970-01-01 00:00:00.000000000 +0000
+@@ -1,196 +0,0 @@
+-// Frame profiler (tests only): loaded by index.html when the URL has ?prof=1, never otherwise. It changes nothing in
+-// the game: it wraps functions from the outside and records, per frame, how long the frame took and what happened in
+-// it (first-time shader programs, texture/geometry uploads, GC, long tasks, saves, DOM churn, audio nodes, story
+-// events), so a frame over 2x the median can be explained. window.__prof.report() returns the hitches.
+-import * as THREE from '../vendor/three.module.min.js';
+-
+-const now = () => performance.now();
+-const heap = () => (performance.memory ? performance.memory.usedJSHeapSize : 0);
+-const P = window.__prof = { frames: [], cur: null, on: true, events: [], longtasks: [] };
+-let cur = null;
+-const newFrame = () => ({
+-  t0: 0, iv: 0, work: 0, parts: {}, n: {}, ev: [], progs: [], heap0: 0, heap1: 0, gt: 0,
+-});
+-const part = (k, ms) => { if (cur) cur.parts[k] = (cur.parts[k] || 0) + ms; };
+-const cnt = (k, v = 1) => { if (cur) cur.n[k] = (cur.n[k] || 0) + v; };
+-const ev = (s) => { if (cur) cur.ev.push(s); else P.events.push([now(), s]); };
+-P.ev = ev; P.cnt = cnt;
+-
+-// time a method on an object (part name k); wraps once
+-function timeIt(obj, name, k) {
+-  if (!obj || typeof obj[name] !== 'function' || obj[name].__prof) return;
+-  const f = obj[name];
+-  const w = function (...a) { const t = now(), h0 = P.heapParts ? heap() : 0; try { return f.apply(this, a); } finally { part(k, now() - t); if (P.heapParts) { const dh = heap() - h0; if (dh > 0) cnt(k + '.KB', Math.round(dh / 1024)); } } };
+-  w.__prof = true; obj[name] = w;
+-}
+-
+-// ---- WebGL: compiles, links, the sync status reads (where a compile stall lands), uploads ----
+-{
+-  const G = WebGL2RenderingContext.prototype;
+-  const wrapGL = (name, k, size) => {
+-    const f = G[name]; if (!f) return;
+-    G[name] = function (...a) {
+-      const t = now();
+-      try { return f.apply(this, a); } finally { const ms = now() - t; cnt(k); part('gl.' + k, ms); if (size) cnt(k + 'B', size(a)); }
+-    };
+-  };
+-  wrapGL('compileShader', 'compile'); wrapGL('linkProgram', 'link');
+-  wrapGL('getProgramParameter', 'progParam'); wrapGL('getShaderParameter', 'shaderParam');
+-  wrapGL('getProgramInfoLog', 'progLog'); wrapGL('getShaderInfoLog', 'shaderLog');
+-  const bytes = (a) => { const v = a.find((x) => x && x.byteLength !== undefined); return v ? v.byteLength : (a.find((x) => x && x.width) ? a.find((x) => x && x.width).width * a.find((x) => x && x.width).height * 4 : 0); };
+-  wrapGL('texImage2D', 'texImg', bytes); wrapGL('texSubImage2D', 'texSub', bytes); wrapGL('texStorage2D', 'texStore');
+-  wrapGL('texImage3D', 'texImg3'); wrapGL('generateMipmap', 'mipmap');
+-  wrapGL('bufferData', 'buf', (a) => (typeof a[1] === 'number' ? a[1] : a[1] ? a[1].byteLength : 0));
+-  wrapGL('bufferSubData', 'bufSub', (a) => (a[2] ? a[2].byteLength : 0));
+-  wrapGL('readPixels', 'readPx'); wrapGL('renderbufferStorageMultisample', 'rbMS'); wrapGL('framebufferTexture2D', 'fbTex');
+-  wrapGL('createFramebuffer', 'newFB'); wrapGL('createTexture', 'newTex'); wrapGL('createBuffer', 'newBuf');
+-}
+-
+-// ---- three: runtime geometry, object clones, materials compiled ----
+-{
+-  const wrapCount = (proto, name, k) => { const f = proto[name]; proto[name] = function (...a) { cnt(k); return f.apply(this, a); }; };
+-  wrapCount(THREE.BufferGeometry.prototype, 'setAttribute', 'geoAttr');
+-  wrapCount(THREE.BufferGeometry.prototype, 'setIndex', 'geoIndex');
+-  wrapCount(THREE.Vector3.prototype, 'clone', 'v3clone');
+-  wrapCount(THREE.Quaternion.prototype, 'clone', 'qclone');
+-  wrapCount(THREE.Color.prototype, 'clone', 'colclone');
+-  wrapCount(THREE.Matrix4.prototype, 'clone', 'm4clone');
+-  wrapCount(THREE.Material.prototype, 'clone', 'matclone');
+-  wrapCount(THREE.Object3D.prototype, 'add', 'objAdd');
+-  wrapCount(THREE.Object3D.prototype, 'remove', 'objRemove');
+-}
+-
+-// ---- storage, DOM, audio ----
+-{
+-  const si = Storage.prototype.setItem;
+-  Storage.prototype.setItem = function (k, v) { const t = now(); try { return si.call(this, k, v); } finally { cnt('save'); cnt('saveB', String(v).length); part('localStorage', now() - t); ev('save ' + k + ' ' + String(v).length + 'B'); } };
+-  const gb = Element.prototype.getBoundingClientRect;
+-  Element.prototype.getBoundingClientRect = function () { cnt('layoutRead'); return gb.call(this); };
+-  for (const p of ['offsetWidth', 'offsetHeight', 'offsetTop', 'offsetLeft']) {
+-    const d = Object.getOwnPropertyDescriptor(HTMLElement.prototype, p);
+-    if (d && d.get) Object.defineProperty(HTMLElement.prototype, p, { ...d, get() { cnt('layoutRead'); return d.get.call(this); } });
+-  }
+-  const ih = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+-  Object.defineProperty(Element.prototype, 'innerHTML', { ...ih, set(v) { cnt('innerHTML'); return ih.set.call(this, v); } });
+-  P.mo = new MutationObserver((recs) => cnt('domMut', recs.length));
+-  P.mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+-  const AC = window.AudioContext || window.webkitAudioContext;
+-  if (AC) for (const k of Object.getOwnPropertyNames(BaseAudioContext.prototype)) {
+-    if (!k.startsWith('create')) continue;
+-    const f = BaseAudioContext.prototype[k];
+-    BaseAudioContext.prototype[k] = function (...a) { cnt('audioNode'); return f.apply(this, a); };
+-  }
+-}
+-
+-// ---- long tasks ----
+-try { new PerformanceObserver((l) => { for (const e of l.getEntries()) P.longtasks.push([e.startTime, e.duration]); }).observe({ type: 'longtask', buffered: true }); } catch (_) { /* not here */ }
+-
+-// ---- the frame: main.js asks for requestAnimationFrame(frame) every frame; wrap that one ----
+-const raf = window.requestAnimationFrame.bind(window);
+-let lastStart = 0;
+-let lightsWas = -1, d = null, progN = 0, texN = 0, geoN = 0, inkRt = null, slowWas = 0, hitWas = 0, cardWas = null, lastHeap = 0;
+-function begin() {
+-  const f = cur = newFrame();
+-  f.t0 = now(); f.iv = lastStart ? f.t0 - lastStart : 0; lastStart = f.t0;
+-  f.heap0 = heap();
+-  if (lastHeap && f.heap0 < lastHeap - 512 * 1024) f.ev.push('GC(between) -' + ((lastHeap - f.heap0) / 1048576).toFixed(1) + 'MB');
+-  return f;
+-}
+-function end(f) {
+-  f.work = now() - f.t0;
+-  cnt('domMut', P.mo.takeRecords().length);
+-  f.heap1 = heap(); lastHeap = f.heap1;
+-  if (f.heap1 > f.heap0) f.n.allocKB = Math.round((f.heap1 - f.heap0) / 1024);
+-  if (f.heap1 < f.heap0 - 512 * 1024) f.ev.push('GC(in frame) -' + ((f.heap0 - f.heap1) / 1048576).toFixed(1) + 'MB');
+-  if (d) after(f);
+-  P.frames.push(f); cur = null;
+-}
+-window.requestAnimationFrame = function (cb) {
+-  if (cb && cb.name === 'frame' && P.on) {
+-    return raf((ts) => { const f = begin(); try { cb(ts); } finally { end(f); } });
+-  }
+-  return raf(cb);
+-};
+-// a frame driven by a test (the game's own loop held: G.journal): fn() steps and draws; iv is then the frame's own time
+-P.frame = (fn) => { const f = begin(); try { return fn(); } finally { end(f); f.iv = f.work; } };
+-
+-function after(f) {
+-  const r = d.renderer, info = r.info;
+-  f.gt = +d.G.time.toFixed(2);
+-  f.calls = info.render.calls; f.tris = info.render.triangles;
+-  const progs = info.programs || [];
+-  if (progs.length !== progN) {
+-    if (progs.length > progN) {
+-      // which materials use the new programs (and on what objects): the scene's, then the ink pass's own
+-      const fresh = new Set(progs.slice(progN)), who = new Map();
+-      const look = (o) => { const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; for (const m of ms) { const pr = r.properties.get(m).currentProgram; if (pr && fresh.has(pr)) { const k = pr.id; const nm = (o.name || (o.parent && o.parent.name) || o.type) + ':' + m.type + (m.name ? '(' + m.name + ')' : '') + (m.userData && m.userData.ink ? '+ink' : ''); if (!who.has(k)) who.set(k, new Set()); if (who.get(k).size < 3) who.get(k).add(nm); } } };
+-      d.scene.traverse(look);
+-      for (const p of fresh) f.progs.push('#' + p.id + '[' + (who.has(p.id) ? [...who.get(p.id)].join('|') : '?') + ']');
+-    }
+-    else f.ev.push('programs ' + progN + '->' + progs.length);
+-    progN = progs.length;
+-  }
+-  // (three keeps programs in an array, newest last; a released one shrinks it: record the names now present but new)
+-  if (info.memory.textures !== texN) { f.ev.push('textures ' + texN + '->' + info.memory.textures); texN = info.memory.textures; }
+-  if (info.memory.geometries !== geoN) { f.ev.push('geometries ' + geoN + '->' + info.memory.geometries); geoN = info.memory.geometries; }
+-  const ink = window.__ink;
+-  if (ink && ink.target !== inkRt) { f.ev.push('ink target ' + (ink.target ? ink.target.width + 'x' + ink.target.height : 'none')); inkRt = ink.target; }
+-  if (d.G.slowT > 0 && !(slowWas > 0)) f.ev.push('slowMo ' + d.G.slowT.toFixed(2));
+-  slowWas = d.G.slowT;
+-  if (d.G.hitStop > 0 && !(hitWas > 0)) f.ev.push('hitStop');
+-  hitWas = d.G.hitStop;
+-  const card = document.getElementById('story');
+-  const title = card && !card.classList.contains('hidden') ? (document.getElementById('story-title') || {}).textContent : null;
+-  if (title !== cardWas) { f.ev.push('card ' + (title || 'closed')); cardWas = title; }
+-  // the lights three will count this frame (a light under a hidden parent drops out, and every lit program changes)
+-  let nl = 0; d.scene.traverseVisible((o) => { if (o.isLight) nl++; });
+-  if (nl !== lightsWas) { f.ev.push('visible lights ' + lightsWas + '->' + nl); lightsWas = nl; }
+-  f.pos = [d.P.pos.x, d.P.pos.y, d.P.pos.z].map((v) => +v.toFixed(1));
+-}
+-
+-function hook() {
+-  d = window.__dive;
+-  const s = d.story || {};
+-  timeIt(d.fish, 'update', 'fish'); timeIt(d.fx, 'update', 'fx'); timeIt(d.story, 'update', 'story(all)');
+-  timeIt(s.pups, 'update', 'pups'); timeIt(s.clam, 'update', 'clam'); timeIt(s.story2, 'update', 'ch2story');
+-  timeIt(d.world, 'update', 'world'); timeIt(d.world.shellSystem, 'update', 'shells'); timeIt(d.topside, 'update', 'topside');
+-  timeIt(d.airStops, 'update', 'airStops'); timeIt(d.input, 'poll', 'poll(+bot)');
+-  timeIt(d.renderer, 'render', 'render'); timeIt(d.renderer, 'compile', 'compile');
+-  for (const k of Object.keys(d.hud)) if (typeof d.hud[k] === 'function') timeIt(d.hud, k, 'hud');
+-  if (window.__ink) timeIt(window.__ink, 'render', 'ink');
+-  const sol = d.world.solids;
+-  if (sol) {
+-    const dist = sol.dist; sol.dist = function (x, y, z, h) { cnt('dist'); return dist.call(this, x, y, z, h); };
+-    timeIt(sol, 'clearTo', 'clearTo'); timeIt(sol, 'push', 'push'); timeIt(sol, 'roofOver', 'roofOver');
+-    const ct = sol.clearTo; sol.clearTo = function (...a) { cnt('clearTo'); return ct.apply(this, a); };
+-  }
+-  const ch2 = s.ch2 || (window.__ch2 && window.__ch2.ch2);
+-  if (ch2 && ch2.on) for (const e of ['clue', 'met', 'win', 'scatter', 'key', 'reset', 'change']) ch2.on(e, (a) => ev('ch2:' + e + (a !== undefined ? ' ' + a : '')));
+-  const toast = d.hud.toast; d.hud.toast = function (html, k) { ev('toast ' + String(html).replace(/<[^>]+>/g, ' ').slice(0, 40)); return toast.call(this, html, k); };
+-  const say = s.story2 && s.story2.say; if (say) s.story2.say = function (title, ...a) { ev('say ' + title); return say.call(this, title, ...a); };
+-  progN = (d.renderer.info.programs || []).length; texN = d.renderer.info.memory.textures; geoN = d.renderer.info.memory.geometries;
+-  P.hooked = true;
+-}
+-(function wait() { if (window.__dive && window.__dive.renderer) hook(); else setTimeout(wait, 50); })();
+-
+-// ---- the report: frames over k x the median interval, with what happened in them ----
+-P.reset = () => { P.frames.length = 0; P.longtasks.length = 0; };
+-P.report = (k = 2, from = 0) => {
+-  const fr = P.frames.filter((f) => f.t0 >= from && f.iv > 0);
+-  if (!fr.length) return null;
+-  const ivs = fr.map((f) => f.iv).sort((a, b) => a - b), works = fr.map((f) => f.work).sort((a, b) => a - b);
+-  const q = (a, p) => a[Math.min(a.length - 1, Math.floor(a.length * p))];
+-  const med = q(ivs, 0.5), medW = q(works, 0.5);
+-  const partMed = {};
+-  for (const f of fr) for (const [kk, v] of Object.entries(f.parts)) (partMed[kk] ||= []).push(v);
+-  for (const kk in partMed) { const a = partMed[kk].sort((x, y) => x - y); partMed[kk] = +q(a, 0.5).toFixed(2); }
+-  const hitches = [];
+-  for (let i = 0; i < fr.length; i++) {
+-    const f = fr[i];
+-    if (f.iv <= k * med && f.work <= k * medW) continue;
+-    const lt = P.longtasks.filter(([s, du]) => s < f.t0 + f.work && s + du > f.t0 - f.iv).map(([s, du]) => +du.toFixed(0));
+-    const over = Object.entries(f.parts).map(([kk, v]) => [kk, +v.toFixed(1), +(v - (partMed[kk] || 0)).toFixed(1)]).filter((x) => x[2] > 2).sort((a, b) => b[2] - a[2]);
+-    hitches.push({ i, t: +(f.t0 / 1000).toFixed(2), gt: f.gt, iv: +f.iv.toFixed(1), work: +f.work.toFixed(1), over, progs: f.progs, ev: f.ev, n: f.n, longtasks: lt, pos: f.pos, heapMB: +(f.heap1 / 1048576).toFixed(1) });
+-  }
+-  return { frames: fr.length, medIv: +med.toFixed(1), p90Iv: +q(ivs, 0.9).toFixed(1), p99Iv: +q(ivs, 0.99).toFixed(1), maxIv: +ivs[ivs.length - 1].toFixed(1), medWork: +medW.toFixed(1), p99Work: +q(works, 0.99).toFixed(1), partMed, hitches };
+-};
+diff -ruN now/js/pups.js merged/build/js/pups.js
+--- now/js/pups.js	2026-12-19 05:46:30.889016522 +0000
++++ merged/build/js/pups.js	2026-12-23 01:25:07.987434813 +0000
+@@ -354,7 +354,6 @@
+   const home = HOME.clone();
+   const RAD = 23;
+   let outfit = 'snorkel', T = 0, clamBias = 0;
+-  const say = opts.say || null;
+ 
+   // ---- sound ----
+   const synth = audio && audio.synth;
+@@ -462,15 +461,6 @@
+       bubbles.push({ p: at.clone().add(tmp.set(Math.cos(a) * r * 0.55, b * r * 0.45, Math.sin(a) * r * 0.55)), v: new THREE.Vector3(Math.cos(a) * r * 1.5 + dir.x * 1.1, 0.25 + rand() * 0.4 + b * r * 0.9 + dir.y * 0.5, Math.sin(a) * r * 1.5 + dir.z * 1.1), s: 0.26 + rand() * 0.5, age: 0, life: 3.6 + rand() * 1.6 });   // (billowing round, up and down as well as out: a cloud, not a stream)
+     }
+   }
+-  // how much of Fizz's cloud lies between two points (0 clear .. 1 hidden): the brain uses it to pick its moments
+-  function cloudBetween(a, b) {
+-    let k = 0;
+-    for (const q of bubbles) {
+-      tmp3.subVectors(b, a); const L2 = tmp3.lengthSq() || 1, t = clamp(tmp.subVectors(q.p, a).dot(tmp3) / L2, 0, 1);
+-      if (tmp.copy(a).addScaledVector(tmp3, t).distanceToSquared(q.p) < 1.2) k += 0.08;
+-    }
+-    return Math.min(1, k);
+-  }
+ 
+   // ---------- helpers ----------
+   const band = (p) => {
+diff -ruN now/js/reef.js merged/build/js/reef.js
+--- now/js/reef.js	2026-12-21 22:53:03.547115728 +0000
++++ merged/build/js/reef.js	2026-12-23 01:25:21.398037148 +0000
+@@ -968,7 +968,6 @@
+   // ---------- the near pool and the far copies ----------
+   const cells = new Map(), built = [];
+   const ckey = (i, k) => (i + 64) * 128 + (k + 64);
+-  let nearMeshes = 0;
+   function build() {
+     for (let ti = 0; ti < types.length; ti++) {
+       const t = types[ti];
+@@ -999,7 +998,7 @@
+       mesh.setColorAt(0, _c.set(0xffffff));
+       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+       mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; t.cap = mesh.instanceMatrix.count;
+-      group.add(mesh); nearMeshes++;
++      group.add(mesh);
+     }
+     // far copies: one mesh per 80 m square for leafy things and one for the rest
+     const buckets = new Map(), fk = (v) => Math.floor(v / FAR_CELL + 8);
+diff -ruN now/js/ride.js merged/build/js/ride.js
+--- now/js/ride.js	2026-12-22 15:17:54.134910618 +0000
++++ merged/build/js/ride.js	2026-12-23 01:25:55.106953159 +0000
+@@ -17,12 +17,11 @@
+ import * as THREE from '../vendor/three.module.min.js';
+ import { RIDE_SEAT } from './penguin.js';
+ import { floorY } from './world.js';
++import { clamp, damp } from './util.js';
+ import { COAT_NAMES } from './stallion.js';
+ import { camDirector } from './ch3cam.js';
+ 
+-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+ const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+-const damp = (r, dt) => 1 - Math.exp(-r * dt);
+ const STEPS = ['arrive', 'grapes', 'catch', 'tame', 'rideback', 'care', 'mend', 'derby', 'done'];
+ const at = (s) => STEPS.indexOf(s);
+ const COARSE = !!window.matchMedia?.('(pointer: coarse)').matches;   // (touch first; the keys are named on a keyboard)
+diff -ruN now/js/sneak.js merged/build/js/sneak.js
+--- now/js/sneak.js	2026-12-22 03:33:38.007152964 +0000
++++ merged/build/js/sneak.js	2026-12-23 01:28:44.655919266 +0000
+@@ -18,6 +18,7 @@
+ import * as THREE from '../vendor/three.module.min.js';
+ import { RIDE_SEAT } from './penguin.js';
+ import { floorY } from './world.js';
++import { clamp } from './util.js';
+ import { COATS } from './stallion.js';
+ 
+ const CSS = `
+@@ -26,7 +27,6 @@
+ @keyframes ch3creep { 50% { box-shadow: 0 0 16px rgba(160, 240, 140, 0.6), inset 0 0 10px rgba(160, 240, 140, 0.35); } }
+ @media (prefers-reduced-motion: reduce) { #stick.ch3-creeping .ch3-creep { animation: none; } }
+ `;
+-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+ const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+ 
+ export function createSneak(C) {
+@@ -341,6 +341,7 @@
+       if (v.inReach) { v.ringAt = time; ring(h, camera); }
+     } else v.inReach = false;
+   }
++  const noteRing = (off, x, y, r) => { const s = api.ringSeen ||= {}; s.off = off; s.x = x; s.y = y; s.r = r; };   // (for tests)
+   function ring(h, camera) {
+     v1.copy(h.pos).addScaledVector(fwd, 0.6).applyMatrix4(camera.matrixWorldInverse);
+     const W = window.innerWidth, H = window.innerHeight, focal = H / (2 * Math.tan((camera.fov * Math.PI) / 360));
+@@ -352,13 +353,13 @@
+       const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+       const k = Math.min((W / 2 - m) / Math.abs(dx || 1e-6), (H / 2 - m - 30) / Math.abs(dy || 1e-6));
+       hud.setLock({ offscreen: true, x: W / 2 + dx * k, y: H / 2 + dy * k, angle: Math.atan2(dx, -dy) });
+-      api.ringSeen = { off: true, x: +x.toFixed(0), y: +y.toFixed(0) };
++      noteRing(true, x, y, 0);
+       return;
+     }
+     const r = clamp((1.6 / -v1.z) * focal, 15, 110);
+     // (the coat's name goes above the ring when under it would leave the screen)
+     hud.setLock({ x, y, r, state: '', name: label(h), pips: -1, nameUp: y + Math.round(r) + 26 > H - 4 });
+-    api.ringSeen = { off: false, x: +x.toFixed(0), y: +y.toFixed(0), r: +r.toFixed(0) };   // (for tests)
++    noteRing(false, x, y, r);
+   }
+   function land(time) {
+     const v = visit; v.state = 'onback'; v.t = 0;
+@@ -532,7 +533,7 @@
+       if (shimT > 0) { shimT -= dt; shimmer.material.opacity = clamp(shimT / 2.2, 0, 1) * 0.85 * (C.calm() ? 0.85 : 0.75 + 0.25 * Math.sin(time * 9)); if (shimT <= 0) shimmer.visible = false; }   // (no flicker with reduced motion)
+       // the first time in a patch with grapes down: how to creep
+       const zone = creepZone(P);
+-      if (zone && dt > 0) C.tip?.('tip-creep', 'Creep: push the left thumb just a little.' + (matchMedia('(pointer: coarse)').matches ? '' : ' <small>Keyboard: hold C to creep.</small>'));
++      if (zone && dt > 0) C.tip?.('tip-creep', matchMedia('(pointer: coarse)').matches ? 'Creep: push the left thumb just a little.' : 'Creep: hold C to go slowly.');
+       stickEl?.classList.toggle('ch3-creeping', zone);
+       // the fronds: a soft rustle creeping through the weed, a louder crackle going too fast through it near grapes down
+       sndT -= dt;
+diff -ruN now/js/stallion.js merged/build/js/stallion.js
+--- now/js/stallion.js	2026-12-21 05:53:17.371905878 +0000
++++ merged/build/js/stallion.js	2026-12-23 01:25:21.395716684 +0000
+@@ -123,7 +123,6 @@
+   spooked: { lean: 0.3, neck: 0.36, head: -0.32, tilt: 0, crest: -0.9, flop: 0, ears: 0.9, pin: 0.3, lidU: 0, lidD: 0, wide: 1, mouth: 0.6, blush: -1.6, curl: 1.5, fins: 1.3, finRate: 30, glow: 0.15, bob: 0.02, bobRate: 5, wig: 0, drop: 0.05, gasp: 1 },
+ };
+ const ALERT = { lean: 0.18, neck: 0.26, head: -0.2, tilt: 0, crest: 1, flop: 0, ears: 1, pin: 0, lidU: 0, lidD: 0, wide: 0.55, mouth: 0.5, blush: 0, curl: 0.15, fins: 0.7, finRate: 9, glow: 0.3, bob: 0.015, bobRate: 1.5, wig: 0, drop: 0.02, gasp: 0 };
+-export const MOOD_NAMES = Object.keys(MOODS);
+ // taming tells (CHAPTER3.md, Taming): drawn on the body for a moment before a buck
+ const RIDE_LIE = [1.1, 1, 0.8, 0.45, 0, 0];   // (ridden: the plumes between the ears lie back down the neck and do not stand up when it is happy or alert, so head-on they are not in front of the rider's face; see the mane in update)
+ const RIDE_CARRY = 0.9;   // (ridden and standing: how much lower and further forward the head is carried; see the neck in update)
+@@ -334,24 +333,6 @@
+     const rim = Array.from({ length: n }, (_, k) => { const th = (k / n) * TAU; const d = V3.add(V3.mul(t1, Math.cos(th) * r * sq), V3.mul(t2, Math.sin(th) * r)); return { p: V3.add(rim0.p, d), n: V3.norm(V3.add(c.n, V3.mul(V3.norm(d), 0.7))), bw: w, puff: ch != null ? V3.mul(d, grow) : null, ch }; });
+     for (let k = 0; k < n; k++) tri(b, cv, rim[k], rim[(k + 1) % n], SLOTID(slot), glow, 0, ink);
+   };
+-  // the outer half of an ellipsoid (eyes and their highlights). ax: out, up, forward axes (unit); rad: along each
+-  const dome = (b, c, ax, rad, seg, lat, slot, bw, cst = 0, c0 = c, widen = 0.24) => {
+-    const pt = (th, ph) => {   // ph: 0 at the pole (out) .. 90 deg at the rim
+-      const l = [Math.cos(ph), Math.sin(ph) * Math.sin(th), Math.sin(ph) * Math.cos(th)];
+-      const p = V3.add(c, V3.add(V3.add(V3.mul(ax[0], l[0] * rad[0]), V3.mul(ax[1], l[1] * rad[1])), V3.mul(ax[2], l[2] * rad[2])));
+-      const n = V3.norm(V3.add(V3.add(V3.mul(ax[0], l[0] / rad[0]), V3.mul(ax[1], l[1] / rad[1])), V3.mul(ax[2], l[2] / rad[2])));
+-      return { p, n, bw, puff: V3.mul(V3.sub(p, c0), widen), ch: CH.eye };
+-    };
+-    const pole = pt(0, 0);
+-    for (let i = 0; i < lat; i++) {
+-      const p0 = ((i) / lat) * 1.75, p1 = ((i + 1) / lat) * 1.75;   // a little past the equator, into the head
+-      for (let j = 0; j < seg; j++) {
+-        const t0 = (j / seg) * TAU, t1 = ((j + 1) / seg) * TAU;
+-        if (i === 0) tri(b, pole, pt(t0, p1), pt(t1, p1), SLOTID(slot), 0, cst);
+-        else quad(b, pt(t0, p0), pt(t0, p1), pt(t1, p1), pt(t1, p0), SLOTID(slot), 0, cst);
+-      }
+-    }
+-  };
+   // a fan of ribs (the shoulder fins, the back fin): the ribs are valleys and keep an ink line, the ridges between do
+   // not. Seen from both sides.
+   const fan = (b, base, d, nrm, R, span, wedges, bone, pleat = 0.035) => {
+diff -ruN now/js/stallions.js merged/build/js/stallions.js
+--- now/js/stallions.js	2026-12-22 03:18:46.012001967 +0000
++++ merged/build/js/stallions.js	2026-12-23 01:25:55.108844364 +0000
+@@ -19,7 +19,7 @@
+ import * as THREE from '../vendor/three.module.min.js';
+ import { createStallion, COAT_NAMES } from './stallion.js';
+ import { floorY } from './world.js';
+-import { mulberry32 } from './util.js';
++import { clamp, mulberry32 } from './util.js';
+ 
+ // what the coats are called on screen (the lock ring's name, the toast when one notices you, the catch)
+ export const COAT_LABEL = {
+@@ -28,7 +28,6 @@
+ };
+ const TAU = Math.PI * 2;
+ const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+ 
+ export function createStallions(C) {
+   const { scene, world } = C;
+@@ -52,7 +51,7 @@
+   };
+   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), camDir = new THREE.Vector3(), eul = new THREE.Euler(0, 0, 0, 'YXZ');
+   const all = [];
+-  let favT = 0, favToastAt = -99, seedN = 0, cam = null;
++  let favToastAt = -99, seedN = 0, cam = null;
+ 
+   // ---------- the bands' homes: between each Whisper Weed patch and its grape flat, a little out to open water ----------
+   const homes = (L.weeds || []).map((w, i) => {
+@@ -276,7 +275,7 @@
+       if (aimed) { best = aimed; bs = aimed.seen; }
+       // a favourite: the one that has looked back at you longest just now (it stays yours until another one does)
+       if (best && bs >= TUNE.FAV_AFTER && best !== api.fav) {
+-        api.fav = best; favT = time;
++        api.fav = best;
+         if (time - favToastAt > 6 && C.ch3 && ['grapes', 'catch', 'tame'].includes(C.ch3.s.step)) { favToastAt = time; C.hud?.toast?.(`${api.label(best.coat)} <small>tide stallion</small>`); }
+       }
+       for (const h of all) drive(h, dt, camera);
+diff -ruN now/js/stills.js merged/build/js/stills.js
+--- now/js/stills.js	2026-12-20 08:53:34.174385880 +0000
++++ merged/build/js/stills.js	2026-12-23 01:25:21.424727137 +0000
+@@ -623,22 +623,3 @@
+   };
+   return api;
+ }
+-
+-// ---------- the dev entry (?stills=blubber, &skip=1 to allow Skip): plays a scene over the title, stores nothing ----------
+-// It stands still the game's drawing while it plays (as the journal does), the way the real opening will.
+-export async function devPlay(name, { skippable = false } = {}) {
+-  const SCENES = { blubber: async () => (await import('./blubberbay.js')).BLUBBER_BAY };
+-  const get = SCENES[name];
+-  if (!get) { console.warn('stills: no scene called', name); return null; }
+-  const panels = await get();
+-  await preload(panels, { decode: 3 }).catch(() => {});   // (as the real opening does behind the title: the first panels' pictures are decoded before panel 1 shows, not during it)
+-  const G = window.__dive && window.__dive.G;
+-  const log = window.__stills = { grants: [], done: 0, playing: true };
+-  if (G) G.journal = true;
+-  if (window.__stillsPlayer) window.__stillsPlayer.destroy();   // one overlay on the page at a time
+-  const s = window.__stillsPlayer = createStills();
+-  const r = await s.play(panels, { skippable, onGrant: (i) => log.grants.push(i), onDone: () => { log.done++; } });
+-  log.playing = false;
+-  if (G && window.__stillsPlayer === s) { G.journal = false; G.redraw = true; }   // (not if a newer play took over)
+-  return r;
+-}
+diff -ruN now/js/tame.js merged/build/js/tame.js
+--- now/js/tame.js	2026-12-21 18:34:06.584566125 +0000
++++ merged/build/js/tame.js	2026-12-23 01:29:07.541046817 +0000
+@@ -19,12 +19,12 @@
+ import * as THREE from '../vendor/three.module.min.js';
+ import { RIDE_SEAT } from './penguin.js';
+ import { floorY } from './world.js';
++import { clamp } from './util.js';
+ import { camDirector } from './ch3cam.js';
+ 
+-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+ const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+ // names to choose from (the design's "Sunpatch", "Pickle", "Marble" and similar; nothing typed, so nothing typed is kept)
+-export const NAMES = ['Sunpatch', 'Pickle', 'Marble', 'Biscuit', 'Pebble', 'Clover', 'Dumpling', 'Sprout', 'Puddle', 'Noodle', 'Button', 'Jellybean', 'Maple', 'Barnacle', 'Breezy', 'Scallop', 'Taffy', 'Bubbles'];
++export const NAMES = ['Sunpatch', 'Pickle', 'Marble', 'Waffles', 'Peaches', 'Clover', 'Dumpling', 'Sprout', 'Truffle', 'Noodle', 'Button', 'Jellybean', 'Maple', 'Barnacle', 'Breezy', 'Scallop', 'Taffy', 'Bubbles'];
+ // which way to lean against each buck (x: right +, y: forward +)
+ const LEAN = { left: [1, 0], right: [-1, 0], breach: [0, 1], dive: [0, -1] };
+ 
+@@ -54,6 +54,7 @@
+   const { hooks, hud, audio, fx, ch3 } = C;
+   const TUNE = {
+     RISE: 1.4,          // seconds to come up to the surface before the first buck
++    READ: 25,           // ... and at most this long more, the first time, while Dusty's card is up
+     TELL: 0.6,          // the tell, drawn on its body (the design's 0.6 s window: a gentle first stallion)
+     STRIKE: 0.6,        // the buck itself
+     GAP: 0.3,           // between bucks
+@@ -147,7 +148,8 @@
+     camAt.set(base.x - Math.sin(yaw) * TUNE.CAM_BACK - Math.cos(yaw) * TUNE.CAM_SIDE, T.ySurf + 1 + TUNE.CAM_UP, base.z - Math.cos(yaw) * TUNE.CAM_BACK + Math.sin(yaw) * TUNE.CAM_SIDE);
+     camLook.set(base.x + Math.sin(yaw) * 1.8, base.y + 0.7, base.z + Math.cos(yaw) * 1.8);
+     // Dusty's word, before the first try (once ever)
+-    C.tip?.('tip-tame', '"It ain\'t mad at you, it\'s scared of you. Ride it out soft, and give it a grape when it settles." <small>Lean against each buck. Watch its head and tail.</small>');
++    // (on a card, and it only bobs there until the card is shut: a toast was gone before it could be read)
++    if (C.parts.story?.tameCard?.()) T.reading = TUNE.READ;
+     arcEl.classList.remove('hidden', 'edge');
+     say('start', { trust: +tr.toFixed(3), offBalance: !!opts.offBalance });
+     whinny();
+@@ -180,7 +182,7 @@
+     if (!T) return null;
+     readLean(inp, dt);
+     // BUBBLE: the context word (FEED in a breather); main.js doesn't read it while the story steers
+-    if (inp.b.pressed) C.act.press?.(P, inp);
++    if (inp.b.pressed) { if (C.parts.story?.kind === 'tame') C.parts.story.hide(); else C.act.press?.(P, inp); }
+     step(dt, P);
+     if (!T) return null;   // (slid off this frame: you swim again)
+     // the rider sits the seat: where it will be, from its last pose (the stallion part draws it after this)
+@@ -205,6 +207,12 @@
+         T.yaw0 = T.yawS + angDiff(T.pyaw, T.yawS) * s;   // (wheeling round to your heading)
+         yawOff = 0;
+         spd = 0.3;
++        if (T.reading > 0) {
++          const up = C.parts.story?.kind === 'tame';
++          T.reading = up ? T.reading - dt : Math.min(T.reading - dt, 0.6);   // (shut: a moment more, then the first buck)
++          if (up && T.reading <= 0.6) C.parts.story.hide();
++          T.t = Math.min(T.t, TUNE.RISE - 0.001);
++        }
+         if (T.t >= TUNE.RISE) { T.yaw0 = T.pyaw; newBurst(); }
+         break;
+       }
+diff -ruN now/js/waterville.js merged/build/js/waterville.js
+--- now/js/waterville.js	2026-12-22 06:36:35.866406329 +0000
++++ merged/build/js/waterville.js	2026-12-23 01:26:02.041428520 +0000
+@@ -761,6 +761,7 @@
+     airStops: [{ name: 'Weed spring', x: -150, z: 64 }, { name: 'Dip spring', x: WV.dip.x, z: WV.dip.z }],
+   };
+ 
++  const WARM = new THREE.Color(1, 0.97, 0.88), buoyM = new THREE.Matrix4();
+   // lamp: { pos, dir, k } for the diver's headlamp (none is needed this shallow)
+   function update(dt, camera, viewHeight, lamp, diver, ring) {
+     time.value += dt;
+@@ -781,7 +782,7 @@
+     sun.intensity = ramp(depth, SUN) * dim * dim;
+     dome.position.copy(cp);
+     domeMat.uniforms.uMid.value.copy(fogCol);
+-    wvWaterColor(Math.max(0, depth - 10), domeMat.uniforms.uUp.value).lerp(new THREE.Color(1, 0.97, 0.88), 0.25).multiplyScalar(1 - shade01 * 0.6);
++    wvWaterColor(Math.max(0, depth - 10), domeMat.uniforms.uUp.value).lerp(WARM, 0.25).multiplyScalar(1 - shade01 * 0.6);
+     wvWaterColor(depth + 14, domeMat.uniforms.uDown.value);
+     // the sun's rays follow the camera on a grid; none in the barn
+     const rayFade = (1 - smoothstep(14, 24, depth)) * (1 - shade01);
+@@ -800,8 +801,7 @@
+     }
+     // the buoys bob on the swell
+     if (camera.position.distanceToSquared(arch) < 1e9) {
+-      const m4 = new THREE.Matrix4();
+-      for (let i = 0; i < buoys.length; i++) { const b = buoys[i]; m4.makeTranslation(b.x, Math.sin(time.value * 1.3 + b.x * 0.3 + b.z * 0.2) * 0.07, b.z); buoyMesh.setMatrixAt(i, m4); }
++      for (let i = 0; i < buoys.length; i++) { const b = buoys[i]; buoyM.makeTranslation(b.x, Math.sin(time.value * 1.3 + b.x * 0.3 + b.z * 0.2) * 0.07, b.z); buoyMesh.setMatrixAt(i, buoyM); }
+       buoyMesh.instanceMatrix.needsUpdate = true;
+     }
+     // scenery the fog has swallowed is not drawn
+diff -ruN now/js/world.js merged/build/js/world.js
+--- now/js/world.js	2026-12-20 02:04:24.723842505 +0000
++++ merged/build/js/world.js	2026-12-23 01:25:07.986332943 +0000
+@@ -134,23 +134,6 @@
+   group.add(dome);
+ 
+   // ---------- geometry helpers (look only; they never draw from `rand`) ----------
+-  // Join coincident vertices and smooth the normals across them.
+-  function weld(geo) {
+-    const g = geo.index ? geo.toNonIndexed() : geo;
+-    const p = g.attributes.position, seen = new Map(), pos = [], idx = [];
+-    for (let i = 0; i < p.count; i++) {
+-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+-      const k = Math.round(x * 1e4) + ',' + Math.round(y * 1e4) + ',' + Math.round(z * 1e4);
+-      let j = seen.get(k);
+-      if (j === undefined) { j = pos.length / 3; pos.push(x, y, z); seen.set(k, j); }
+-      idx.push(j);
+-    }
+-    const out = new THREE.BufferGeometry();
+-    out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+-    out.setIndex(idx);
+-    out.computeVertexNormals();
+-    return out;
+-  }
+   // Multiply the baked colour of every vertex by fn(x, y, z) -> [r, g, b].
+   function shade(geo, fn) {
+     const p = geo.attributes.position, cA = geo.attributes.color;
+@@ -180,22 +163,6 @@
+     g.computeVertexNormals();
+     return g;
+   }
+-  // A round limb that follows `pts` with radius `radii`, closed by a rounded tip.
+-  function limb(pts, radii, side, radial, tip = 0.75) {
+-    const rings = [], T = new THREE.Vector3(), V = new THREE.Vector3();
+-    for (let i = 0; i < pts.length; i++) {
+-      T.copy(pts[Math.min(i + 1, pts.length - 1)]).sub(pts[Math.max(i - 1, 0)]).normalize();
+-      V.crossVectors(T, side).normalize();
+-      const ring = [];
+-      for (let j = 0; j < radial; j++) {
+-        const a = (j / radial) * Math.PI * 2;
+-        ring.push(pts[i].clone().addScaledVector(side, Math.cos(a) * radii[i]).addScaledVector(V, Math.sin(a) * radii[i]));
+-      }
+-      rings.push(ring);
+-    }
+-    const last = pts.length - 1;
+-    return ringMesh(rings, radial, pts[last].clone().addScaledVector(T, radii[last] * tip));
+-  }
+ 
+   // ---------- caves, arches and icebergs: the shapes (meshed further down) ----------
+   // Each is a rounded mass with air carved out of it (js/solid.js). `caves` is the list other code uses.
 diff -ruN now/js/wvfish.js merged/build/js/wvfish.js
 --- now/js/wvfish.js	1970-01-01 00:00:00.000000000 +0000
-+++ merged/build/js/wvfish.js	2026-12-22 23:31:08.822002934 +0000
++++ merged/build/js/wvfish.js	2026-12-23 01:32:27.415625944 +0000
 @@ -0,0 +1,303 @@
 +// Waterville's fish tricks (js/fish.js loads this on Waterville and nowhere else): the Kite Skippers' flights over the
 +// waves, the Sweetheart Flutters' pairs, where the lagoon's fish may not swim (the coral corrals, the Wet Barn, the ranch
@@ -1104,10 +2236,10 @@ diff -ruN now/js/wvfish.js merged/build/js/wvfish.js
 +  // now and then, left in peace, a gang goes for the fun of it, one after another
 +  function school(g, dt, player) {
 +    if (g.sp.quirk !== 'flier') return;
-+    if (g.funT === undefined) g.funT = 2 + rng() * 6;
++    if (g.funT === undefined) g.funT = 8 + rng() * 25;
 +    g.funT -= dt;
 +    if (g.funT > 0) return;
-+    g.funT = 7 + rng() * 8;
++    g.funT = 35 + rng() * 35;
 +    if (g.scattered || (calmQ && calmQ.matches) || g.members.length < 2) return;
 +    for (const m of g.members) if (m.state !== 'calm') return;
 +    // (across the diver's view rather than straight at them or away, when there is a diver near)
@@ -1256,7 +2388,7 @@ diff -ruN now/js/wvfish.js merged/build/js/wvfish.js
 +}
 diff -ruN now/js/wvlife.js merged/build/js/wvlife.js
 --- now/js/wvlife.js	1970-01-01 00:00:00.000000000 +0000
-+++ merged/build/js/wvlife.js	2026-12-22 23:31:08.823652144 +0000
++++ merged/build/js/wvlife.js	2026-12-23 01:31:40.175963461 +0000
 @@ -0,0 +1,811 @@
 +// Waterville's small life and set dressing (the "sea" lane): things that make the lagoon and the ranch look lived in.
 +//   dressing: tack, lanterns, crates, barrels, nets, painted picture signs and a long table round the ranch, pier, barn,
@@ -1285,7 +2417,7 @@ diff -ruN now/js/wvlife.js merged/build/js/wvlife.js
 +  if (!L.pier || !L.wetBarn || !L.derby) return Object.assign(api, { begin() {}, end() {}, update() {} });
 +  // (each place and each kind of creature throws its own dice, so a change to one doesn't move the others)
 +  let dice = mulberry32(90210); const r = () => dice(), roll = (name) => { let h = 90210; for (let i = 0; i < name.length; i++) h = Math.imul(h ^ name.charCodeAt(i), 16777619); dice = mulberry32(h >>> 0); };
-+  const pick = (l) => l[(r() * l.length) | 0], span = (a, b) => a + (b - a) * r();
++  const pick = (l) => l[(r() * l.length) | 0];
 +  const v = new THREE.Vector3(), v2 = new THREE.Vector3(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e3 = new THREE.Euler(), s3 = new THREE.Vector3(1, 1, 1), m4 = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
 +
 +  // ---------- the ground: exactly as it is drawn ----------
@@ -1529,8 +2661,8 @@ diff -ruN now/js/wvlife.js merged/build/js/wvlife.js
 +    leaf: (K, c, x, y, z, s = 1) => { K.flat([[0, -0.16], [0.08, -0.04], [0.07, 0.08], [0, 0.18], [-0.07, 0.08], [-0.08, -0.04]], c, [x, y, z], [0, 0, -0.35], { s }); K.box(0.012 * s, 0.3 * s, 0.006, CREAM, [x, y - 0.02 * s, z + 0.004], [0, 0, -0.35]); },
 +    // a white windmill with a red cap, its four sails turning, on a round of blue sky
 +    mill: (K, x, y, z, s = 1) => {
-+      const f = (pts, c, d) => K.flat(pts, c, [x, y, z + d], null, { s }); f(poly(14, 0.3), '#4fa9d6', 0); f([[-0.24, -0.18], [-0.12, -0.275], [0.12, -0.275], [0.24, -0.18]], '#8fc45c', 0.004); f([[-0.125, -0.23], [0.125, -0.23], [0.065, 0.08], [-0.065, 0.08]], '#ffffff', 0.008); f([[-0.09, 0.07], [0.09, 0.07], [0, 0.2]], RED, 0.011); f([[-0.032, -0.23], [0.032, -0.23], [0.032, -0.13], [-0.032, -0.13]], NAVY, 0.011);
-+      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.2, cs = Math.cos(a), sn = Math.sin(a), at = (u, w) => [cs * u - sn * w, 0.08 + sn * u + cs * w], bar = (u0, u1, w0, w1) => [at(u0, w0), at(u1, w0), at(u1, w1), at(u0, w1)]; f(bar(0, 0.2, -0.012, 0.012), NAVY, 0.015); f(bar(0.055, 0.2, 0, 0.062), NAVY, 0.015); f(bar(0.068, 0.188, 0.014, 0.05), '#fff3c8', 0.019); }
++      const f = (pts, c, d) => K.flat(pts, c, [x, y, z + d], null, { s }); f(poly(14, 0.3), '#4fa9d6', 0); f([[-0.24, -0.18], [-0.12, -0.275], [0.12, -0.275], [0.24, -0.18]], '#8fc45c', 0.004); f([[-0.125, -0.23], [0.125, -0.23], [0.065, 0.08], [-0.065, 0.08]], '#ffffff', 0.008); f([[-0.09, 0.07], [0.09, 0.07], [0, 0.2]], '#b8664a', 0.011); f([[-0.032, -0.23], [0.032, -0.23], [0.032, -0.13], [-0.032, -0.13]], NAVY, 0.011);
++      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.2, cs = Math.cos(a), sn = Math.sin(a), at = (u, w) => [cs * u - sn * w, 0.08 + sn * u + cs * w], bar = (u0, u1, w0, w1) => [at(u0, w0), at(u1, w0), at(u1, w1), at(u0, w1)]; f(bar(0, 0.205, -0.01, 0.01), NAVY, 0.015); f(bar(0.045, 0.205, 0, 0.088), NAVY, 0.015); f(bar(0.055, 0.195, 0.01, 0.078), '#fffbe8', 0.019); }
 +      f(poly(8, 0.028), GOLD, 0.022);
 +    },
 +    hat: (K, c, x, y, z, s = 1) => { K.flat([[-0.24, -0.02], [-0.12, -0.06], [0.12, -0.06], [0.24, -0.02], [0.12, 0], [-0.12, 0]], c, [x, y, z], null, { s }); K.flat([[-0.12, -0.02], [0.12, -0.02], [0.1, 0.13], [0.03, 0.1], [-0.04, 0.14], [-0.1, 0.12]], c, [x, y, z + 0.003], null, { s }); K.box(0.23 * s, 0.03 * s, 0.006, GOLD, [x, y + 0.01 * s, z + 0.006]); },
@@ -2250,3 +3382,156 @@ diff -ruN now/js/wvshoals.js merged/build/js/wvshoals.js
 +    each(fn) { for (const s of shoals) if (s.on && s.route && s.route.length) for (const f of s.fish) fn(f.x, f.y, f.z, f.size, f.seen); },
 +  };
 +}
+diff -ruN now/style.css merged/build/style.css
+--- now/style.css	2026-12-20 22:38:25.317643491 +0000
++++ merged/build/style.css	2026-12-23 01:32:33.450015828 +0000
+@@ -1,3 +1,4 @@
++@font-face { font-family: "Fredoka"; font-weight: 300 700; font-display: swap; src: url(vendor/fredoka-latin-wght-normal.woff2) format("woff2"); }
+ :root {
+   --ink: #06224a;
+   --panel: rgba(6, 30, 72, 0.58);
+@@ -91,13 +92,14 @@
+ 
+ #toasts { position: absolute; left: 0; right: 0; top: 40%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+ .toast { background: rgba(255, 255, 255, 0.95); color: var(--ink); border-radius: 999px; padding: 5px 16px; font-weight: 700; font-size: 18px;
+-  animation: toast 1.5s ease-out forwards; display: flex; gap: 8px; align-items: center; box-shadow: 0 4px 0 rgba(6, 34, 74, 0.25); }
++  animation: toast 0.3s ease-out, toast-out 0.4s ease-in var(--t, 1.1s) forwards; display: flex; gap: 8px; align-items: center; box-shadow: 0 4px 0 rgba(6, 34, 74, 0.25); }
+ .toast small { font-weight: 600; font-size: 14px; opacity: 0.75; }
+ .toast.new { background: var(--sun); }
+ .toast.warn { background: #ffe1e1; }
+ .toast.air { background: #b8f7ff; }
+ .toast.big { font-size: 24px; background: linear-gradient(90deg, #ffd23f, #ff9a2e); }
+-@keyframes toast { 0% { transform: translateY(14px) scale(0.7); opacity: 0; } 12% { transform: translateY(0) scale(1.08); opacity: 1; } 20% { transform: scale(1); } 75% { opacity: 1; } 100% { transform: translateY(-26px); opacity: 0; } }
++@keyframes toast { 0% { transform: translateY(14px) scale(0.7); opacity: 0; } 60% { transform: translateY(0) scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
++@keyframes toast-out { to { transform: translateY(-26px); opacity: 0; } }
+ 
+ #hint { position: absolute; left: 50%; bottom: calc(270px + var(--sab)); transform: translateX(-50%); background: var(--panel); border: 2px solid var(--line);
+   border-radius: 999px; padding: 8px 18px; font-size: 16px; white-space: nowrap; transition: opacity 0.6s; max-width: calc(100% - 24px); }
+@@ -124,6 +126,7 @@
+   background: radial-gradient(ellipse at 50% 30%, rgba(6, 34, 74, 0.15), rgba(4, 19, 58, 0.72)); overflow: auto; touch-action: pan-y; }
+ .panel { width: min(440px, 100%); background: rgba(6, 30, 72, 0.72); border: 2px solid var(--line); border-radius: 28px; padding: 22px 20px 18px;
+   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); text-align: center; box-shadow: 0 14px 40px rgba(0, 10, 40, 0.45); }
++.kicker .fan { display: block; margin-top: 1px; font-size: 10.5px; letter-spacing: 0; text-transform: none; font-weight: 500; opacity: 0.85; }
+ .kicker { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--aqua); font-weight: 600; }
+ h1 { margin: 4px 0 4px; font-size: clamp(40px, 12vw, 58px); line-height: 1; font-weight: 700; text-wrap: balance; text-shadow: 0 4px 0 rgba(6, 34, 74, 0.5); }
+ h2 { margin: 0; font-size: 24px; font-weight: 700; }
+@@ -271,9 +274,9 @@
+ #end-stats b { color: var(--sun); }
+ .end-btns { display: flex; gap: 10px; align-items: flex-end; }
+ .end-btns .go { flex: 1 1 auto; width: auto; }
+-#ending-home { flex: none; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 2px solid rgba(255, 255, 255, 0.34); background: rgba(255, 255, 255, 0.08);
++#ending-home, .ck-home { flex: none; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 2px solid rgba(255, 255, 255, 0.34); background: rgba(255, 255, 255, 0.08);
+   color: #fff; font: 700 15px/1.1 inherit; font-family: inherit; white-space: nowrap; cursor: pointer; touch-action: manipulation; }
+-#ending-home:active { transform: translateY(2px); background: rgba(255, 255, 255, 0.16); }
++#ending-home:active, .ck-home:active { transform: translateY(2px); background: rgba(255, 255, 255, 0.16); }
+ @media (prefers-reduced-motion: reduce) { #ending .shard-art canvas { animation: none; } }
+ @media (max-height: 520px) and (orientation: landscape) {
+   #ending .panel { width: min(740px, 100%); grid-template-columns: auto 1fr; column-gap: 18px; align-items: center; text-align: left; padding: 10px 18px 10px 14px; }
+@@ -680,3 +683,9 @@
+   .maps .map-card { padding: 7px 2px 4px 6px; } .maps .map-card .mico { display: none; } .maps .map-card .mname { grid-column: 1 / -1; font-size: 12.5px; }
+   .map-card .mlock, .map-card .mdone { top: -10px; left: -9px; }
+ }
++/* a phone on its side: "Replay three" (the whole of it ran out of its button), and the sound button clear of the Waterville tab */
++@media (max-height: 520px) and (orientation: landscape) { #jreplay .rch { display: none; } #jtools #sound { top: 4px; right: 6px; width: 36px; height: 36px; } }
++@media (min-height: 521px) { #jreplay.armed { border-radius: 18px; } }
++/* the derby on a phone held upright: its panel under the air bar */
++@media (max-width: 560px) and (orientation: portrait) { body.ch3-race #ch3-race { top: calc(62px + var(--sat, 0px)); } body.ch3-race #ch3-back { top: calc(106px + var(--sat, 0px)); } }
++body.ch3-race #air { width: auto; }
+diff -ruN now/vendor/FREDOKA-LICENSE merged/build/vendor/FREDOKA-LICENSE
+--- now/vendor/FREDOKA-LICENSE	1970-01-01 00:00:00.000000000 +0000
++++ merged/build/vendor/FREDOKA-LICENSE	2026-12-23 01:25:07.982408498 +0000
+@@ -0,0 +1,93 @@
++Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One)
++
++This Font Software is licensed under the SIL Open Font License, Version 1.1.
++This license is copied below, and is also available with a FAQ at:
++http://scripts.sil.org/OFL
++
++
++-----------------------------------------------------------
++SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
++-----------------------------------------------------------
++
++PREAMBLE
++The goals of the Open Font License (OFL) are to stimulate worldwide
++development of collaborative font projects, to support the font creation
++efforts of academic and linguistic communities, and to provide a free and
++open framework in which fonts may be shared and improved in partnership
++with others.
++
++The OFL allows the licensed fonts to be used, studied, modified and
++redistributed freely as long as they are not sold by themselves. The
++fonts, including any derivative works, can be bundled, embedded,
++redistributed and/or sold with any software provided that any reserved
++names are not used by derivative works. The fonts and derivatives,
++however, cannot be released under any other type of license. The
++requirement for fonts to remain under this license does not apply
++to any document created using the fonts or their derivatives.
++
++DEFINITIONS
++"Font Software" refers to the set of files released by the Copyright
++Holder(s) under this license and clearly marked as such. This may
++include source files, build scripts and documentation.
++
++"Reserved Font Name" refers to any names specified as such after the
++copyright statement(s).
++
++"Original Version" refers to the collection of Font Software components as
++distributed by the Copyright Holder(s).
++
++"Modified Version" refers to any derivative made by adding to, deleting,
++or substituting -- in part or in whole -- any of the components of the
++Original Version, by changing formats or by porting the Font Software to a
++new environment.
++
++"Author" refers to any designer, engineer, programmer, technical
++writer or other person who contributed to the Font Software.
++
++PERMISSION & CONDITIONS
++Permission is hereby granted, free of charge, to any person obtaining
++a copy of the Font Software, to use, study, copy, merge, embed, modify,
++redistribute, and sell modified and unmodified copies of the Font
++Software, subject to the following conditions:
++
++1) Neither the Font Software nor any of its individual components,
++in Original or Modified Versions, may be sold by itself.
++
++2) Original or Modified Versions of the Font Software may be bundled,
++redistributed and/or sold with any software, provided that each copy
++contains the above copyright notice and this license. These can be
++included either as stand-alone text files, human-readable headers or
++in the appropriate machine-readable metadata fields within text or
++binary files as long as those fields can be easily viewed by the user.
++
++3) No Modified Version of the Font Software may use the Reserved Font
++Name(s) unless explicit written permission is granted by the corresponding
++Copyright Holder. This restriction only applies to the primary font name as
++presented to the users.
++
++4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
++Software shall not be used to promote, endorse or advertise any
++Modified Version, except to acknowledge the contribution(s) of the
++Copyright Holder(s) and the Author(s) or with their explicit written
++permission.
++
++5) The Font Software, modified or unmodified, in part or in whole,
++must be distributed entirely under this license, and must not be
++distributed under any other license. The requirement for fonts to
++remain under this license does not apply to any document created
++using the Font Software.
++
++TERMINATION
++This license becomes null and void if any of the above conditions are
++not met.
++
++DISCLAIMER
++THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
++EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
++MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
++OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
++COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
++INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
++DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
++FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
++OTHER DEALINGS IN THE FONT SOFTWARE.
+Binary files now/vendor/fredoka-latin-wght-normal.woff2 and merged/build/vendor/fredoka-latin-wght-normal.woff2 differ
