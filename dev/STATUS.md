@@ -171,3 +171,11 @@ Final run wf_ac17933c-bd1: integrate DONE (notes final/work/INTEGRATE.md). Audit
 2. Page closed between winning the Coral Derby and Jinx's card: must race and win again (derby.js 1073/1099/1327).
 3. Stallion worn out at the finish: the "Plumb tuckered" card replaces the ribbon/result card (ride.js ~363).
 Tell Joshua at release: never galloping = 6th in both harder derbies; nobody has tried it on a real phone or by ear; no record of who made assets/stills (docs credit nobody).
+
+## 16:36 UTC Dec 23
+Final run wf_ac17933c-bd1 alive. Audits: reading, play ch3 and look DONE (no blockers). Regression still running (second batch of old verify tests, q-v2.txt, 135 left at 16:26, about 16 per 10 min); speed/shipping audit queued behind it, then fix and verify rounds. New "should" findings from the look audit, on top of 1 to 3 above:
+4. The three Coral Derby sandbars look like half a shape (unseen from the riders' side, grey cut face at the ends).
+5. Opening cutscene, upright phone, panels 11 and 14: second line of Tom's bubble is cut off.
+6. Reef: treading water shows a headless penguin (live game too); riders' hats vanish at a low angle at Waterville.
+7. White words on orange buttons too faint (1.6 to 2.1:1).
+Joshua was told all of this at about 15:15 with an estimate of 4 to 8 more hours. Brinewick's line: asked again then, no answer yet.
