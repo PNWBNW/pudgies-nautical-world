@@ -102,7 +102,7 @@ body.ch3-race #air .label, body.ch3-race #air .bar, body.ch3-race #airnum, body.
 #ch3-strip i svg { display: block; width: 100%; height: 100%; }
 #ch3-strip i.you::after { content: ''; position: absolute; inset: -3px; border-radius: 50%; border: 3px solid #ffd766; }
 #ch3-strip i.done { opacity: 0.85; }
-#ch3-count { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); pointer-events: none; font: 900 96px/1 inherit; font-family: inherit; color: #fff; -webkit-text-stroke: 3px #10283c; text-shadow: 0 5px 0 rgba(6, 34, 74, 0.45); z-index: 4; }
+#ch3-count { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); pointer-events: none; font-weight: 900; font-size: 96px; line-height: 1; font-family: inherit; color: #fff; -webkit-text-stroke: 3px #10283c; text-shadow: 0 5px 0 rgba(6, 34, 74, 0.45); z-index: 4; }
 #ch3-count.ch3-go { color: #ffd766; }
 #ch3-count.pop { animation: ch3pop 0.5s ease-out; }
 @keyframes ch3pop { from { transform: translate(-50%, -50%) scale(1.6); opacity: 0.2; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }

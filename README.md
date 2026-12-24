@@ -59,7 +59,7 @@ Then open the address it prints. On a phone, turn it sideways.
 
 ## Putting out a new version
 
-`index.html` asks for every script and the style sheet with a version number (`?v=4`), so a browser that has the last release cached fetches the new one. For each release, raise the number everywhere in `index.html` (the import map, the style sheet and `js/main.js`), and give any new file in `js/` its own line in the import map.
+`index.html` asks for every script and the style sheet with a version number (`?v=5`), so a browser that has the last release cached fetches the new one. For each release, raise the number everywhere in `index.html` (the import map, the style sheet and `js/main.js`), and give any new file in `js/` its own line in the import map.
 
 ## Credits and licences
 
