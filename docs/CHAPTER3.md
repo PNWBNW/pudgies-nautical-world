@@ -135,11 +135,11 @@ Joshua and his daughter's rules: drop the grapes near a patch of tall seaweed in
 
 **The wait** *(proposed)*: a wild stallion arrives **6 to 12 s** later from open water (a shimmer first, then the silhouette). It grazes **10 s per bunch** and stays until the pile is eaten. Every 3 to 5 s it lifts its head for 1 s to look round: those glances are when it can see you.
 
-**Creeping** *(proposed)*
-- Inside a patch while a pile is down, the left stick's inner **60%** is **creep** (0 to 1.2 m/s), with a little give so you don't flicker in and out of it.
+**Sneaking** *(proposed)*
+- Inside a patch while a pile is down, the left stick's inner **60%** is **sneak** (0 to 1.2 m/s), with a little give so you don't flicker in and out of it.
 - Normal swimming needs the thumb pushed past 85%.
-- A faint ripple ring round the stick shows the creep zone.
-- Keyboard: hold **C** to creep.
+- A faint ripple ring round the stick shows the sneak zone.
+- Keyboard: hold **C** to sneak.
 - The penguin's pose shows it: flippers tucked, low and careful.
 
 **Hidden or seen** *(proposed numbers)*
@@ -157,7 +157,7 @@ Joshua and his daughter's rules: drop the grapes near a patch of tall seaweed in
 
 **The jump** *(proposed)*: within **3.5 m** the lock ring (the one fish get) settles on it, and **DASH** throws you onto its back. Dashing from further is a miss. Dashing mid-glance still lands, but taming starts off balance.
 
-**Tips** *(proposed)*: first time in a patch with a pile down: "Creep: push the left thumb just a little." First spook: "Too fast! Stay in the thick weed and creep."
+**Tips** *(proposed)*: first time in a patch with a pile down: "Sneak: push the left thumb just a little." First spook: "Too fast! Stay in the thick weed and sneak."
 
 ## 5. Taming
 Inspired by breaking a wild horse in open-world westerns, but our own mechanic, and the Waterville way: **you don't break a tide stallion, you make a friend of it.** A wild stallion bucks because it's **scared**. The rider's job is to stay calm and steady until the fear runs out and trust comes in. No spurs, no whip, no shouting.
@@ -408,7 +408,7 @@ All original. Tom's look is from Joshua's daughter's drawing; other looks and li
 | **Jinx Tanner** | The derby | Lean, black hat, silver spurs (never used on a stallion: "They jingle. That's all they're for."), a reed in the beak. The rival who learns something; the chapter 4 hook |
 | **Sunny, Barnaby, Rosa, Little Abe** | Derby, corrals, out riding | Racers, each with a colour and a stallion. Little Abe: "I'm gonna win next year. Or the one after." |
 
-Each cowboy has a few tap lines *(proposed)*: tips on creeping, the derby, the corrals and caring for a stallion, and one that hints the Shardbearer was here long ago ("That hat... nah. Couldn't be."). Rosa: "Comet gets the first brush, I get the second. That's ranch law." Barnaby: "Old Molasses is slow 'cause she's old. And she's earned it."
+Each cowboy has a few tap lines *(proposed)*: tips on sneaking, the derby, the corrals and caring for a stallion, and one that hints the Shardbearer was here long ago ("That hat... nah. Couldn't be."). Rosa: "Comet gets the first brush, I get the second. That's ranch law." Barnaby: "Old Molasses is slow 'cause she's old. And she's earned it."
 
 **Tide stallions** *(name canon; look proposed until Joshua's daughter draws one)*: a seahorse breed big enough to ride (about a penguin and a half tall): curled tail, long snout, a crest fin like a mane, bony bands. They move like real seahorses (upright, the dorsal fin fluttering, the tail curling to anchor or whip) but lean forward to gallop: a special, fast breed. Wild ones are grey-green and skittish; tamed ones are brighter and wear tack. Mood shows on the body: crest, eyes, tail.
 
@@ -464,7 +464,7 @@ watervilleShellIds: [...]               // pearl shells picked here
 | The Blubber Bay cutscene | **Plays again in full** (decided), the original story as a new player would see it; Skip is offered |
 | The compass | Back in the satchel; you trade it to Tom again at panel 13 (decided) |
 | Hat, saddle, bridle, ribbon | Stay in the satchel; the cutscene grants them again harmlessly. The hat stays on |
-| Your stallion | Starts over (decided): the old one is gone from the save, and you gather grapes, creep, catch and tame a new wild one, exactly as the first time. Still one stallion per player |
+| Your stallion | Starts over (decided): the old one is gone from the save, and you gather grapes, sneak, catch and tame a new wild one, exactly as the first time. Still one stallion per player |
 | Mending day | Plays again (a new swell); the corral looks mended between replays |
 | Derby | Starts over: the story derby, best times and harder tiers reset; the tangle comes back. The blue ribbon relic stays in the satchel (like the completed badge); the one on the gate comes back when the derby is won again |
 | Sea snails | All back in their spots and the tank is empty; you find and bring them again, but pearl shells already paid (`ch3paid`) aren't paid twice. Old Wanderer is there again; finding her pays only the first time |
@@ -558,7 +558,7 @@ Each tier keeps your best time and place. Higher tiers' riders take smarter line
 ## Audio *(proposed; all synthesized, as now)*
 - Waterville: plucked strings and a soft reed chord, slow, muffled underwater.
 - Stallions: a bright bubbly squeal-whinny, grazing clicks, a hard snort when alarmed, a soft contented hum when brushed.
-- Sneaking: a soft rustle creeping; a louder crackle when too fast.
+- Sneaking: a soft rustle going slowly; a louder crackle when too fast.
 - Taming: a creak and splash per buck, softening as trust grows; a rising chime as trust fills.
 - Care and chores: a brush swish, a crunchy munch, a little tock as a coral piece settles.
 - Derby: starter's bell, 3-2-1 beeps, a gallop rhythm that speeds up, ring whoosh, crowd cheer (for every finisher).
@@ -576,7 +576,7 @@ All ten parts are built. Each part's tests passed before the next started.
 4. **Cowboys and talking**: speech marks, the BUBBLE context word, Ma Hattie, Dusty, Hollis, the kids, the riders out training, the rules board.
    *Exit*: one thumb can talk; no card opens untapped except Ma Hattie's first hello; talking never moves the camera or the penguin.
 5. **Grapes, stallions, sneak and catch**.
-   *Exit*: a careful player catches one in under 3 minutes; swimming in at full speed always spooks it; a hidden, creeping player can always reach it; unripe clusters can't be picked and the flats never run dry; done on the snorkel without an air warning.
+   *Exit*: a careful player catches one in under 3 minutes; swimming in at full speed always spooks it; a hidden, sneaking player can always reach it; unripe clusters can't be picked and the flats never run dry; done on the snorkel without an air warning.
 6. **Taming, riding and care**.
    *Exit*: first-time testers tame within three tries; riding feels faster than swimming; two-finger controls only (and the keyboard keys above); the three stall jobs work one-handed; a tired stallion is visibly slower and a cared-for one is back to full speed.
 7. **Mending day**.

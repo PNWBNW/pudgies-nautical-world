@@ -27,7 +27,7 @@ Then open the address it prints. On a phone, turn it sideways.
 ## Controls
 
 - **Phone:** left thumb swims forward and back, right thumb steers. Tap DASH to catch, or hold it to charge. BUBBLE blows a ring.
-- **Keyboard and mouse:** W/S swim, A/D turn, drag the mouse (or the arrow keys, or R/F) to look, Space dashes, Shift or E is BUBBLE. In chapter three, Q hops on and off your stallion and C (held) creeps.
+- **Keyboard and mouse:** W/S swim, A/D turn, drag the mouse (or the arrow keys, or R/F) to look, Space dashes, Shift or E is BUBBLE. In chapter three, Q hops on and off your stallion and C (held) sneaks.
 - **BUBBLE changes its word** when there is something to do: TALK, FEED, BRUSH, HELP and more.
 - **Riding:** the same thumbs steer your stallion, and DASH is a gallop.
 
@@ -59,7 +59,7 @@ Then open the address it prints. On a phone, turn it sideways.
 
 ## Putting out a new version
 
-`index.html` asks for every script and the style sheet with a version number (`?v=3`), so a browser that has the last release cached fetches the new one. For each release, raise the number everywhere in `index.html` (the import map, the style sheet and `js/main.js`), and give any new file in `js/` its own line in the import map.
+`index.html` asks for every script and the style sheet with a version number (`?v=4`), so a browser that has the last release cached fetches the new one. For each release, raise the number everywhere in `index.html` (the import map, the style sheet and `js/main.js`), and give any new file in `js/` its own line in the import map.
 
 ## Credits and licences
 

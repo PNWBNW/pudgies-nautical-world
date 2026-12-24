@@ -238,8 +238,8 @@ export function createSneak(C) {
     // a word on what startled it: the design's first-spook tip for being seen, heard or too fast; a dash or a bubble ring
     // has its own gentle line (a toast, once a dive each: nothing new is saved)
     if (why === 'dash' || why === 'ring') {
-      if (!said.has(why)) { said.add(why); hud.toast(why === 'dash' ? 'Splash! <small>Creep in close through the weed. DASH when the ring is on it.</small>' : 'Your bubbles made it jump. <small>It will be back soon.</small>'); }
-    } else C.tip?.('tip-spook', 'Too fast! <small>Stay in the thick weed and creep.</small>');   // (once ever)
+      if (!said.has(why)) { said.add(why); hud.toast(why === 'dash' ? 'Splash! <small>Sneak in close through the weed. DASH when the ring is on it.</small>' : 'Your bubbles made it jump. <small>It will be back soon.</small>'); }
+    } else C.tip?.('tip-spook', 'Too fast! <small>Stay in the thick weed and sneak.</small>');   // (once ever)
     api.log.push({ ev: 'bolt', t: +time.toFixed(2), why });
   }
 
@@ -533,7 +533,7 @@ export function createSneak(C) {
       if (shimT > 0) { shimT -= dt; shimmer.material.opacity = clamp(shimT / 2.2, 0, 1) * 0.85 * (C.calm() ? 0.85 : 0.75 + 0.25 * Math.sin(time * 9)); if (shimT <= 0) shimmer.visible = false; }   // (no flicker with reduced motion)
       // the first time in a patch with grapes down: how to creep
       const zone = creepZone(P);
-      if (zone && dt > 0) C.tip?.('tip-creep', matchMedia('(pointer: coarse)').matches ? 'Creep: push the left thumb just a little.' : 'Creep: hold C to go slowly.');
+      if (zone && dt > 0) C.tip?.('tip-creep', matchMedia('(pointer: coarse)').matches ? 'Sneak: push the left thumb just a little.' : 'Sneak: hold C to go slowly.');
       stickEl?.classList.toggle('ch3-creeping', zone);
       // the fronds: a soft rustle creeping through the weed, a louder crackle going too fast through it near grapes down
       sndT -= dt;

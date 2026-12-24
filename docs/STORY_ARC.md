@@ -47,7 +47,7 @@ Small, optional retro-touches *(proposed; text only)*:
 Cowboys are about more than racing. A good rancher looks after the animals first, the land second, and the town third, and only then gets to show off at the derby. The full design is in `CHAPTER3.md`, **The heart of chapter 3**; in short:
 
 - **Ma Hattie's five ranch rules** on a board at the pier, each one a mechanic: critters eat before cowpokes do; gentle hands, quiet voice; take some, leave some; everybody helps, everybody eats; win fair, lose kind.
-- **Earning trust, not breaking a spirit.** Catching a tide stallion is about patience: creep slowly, never spook it. Taming fills a **trust ring**, and a grape in the breather helps. Dusty: "It ain't mad at you, it's scared of you." Taming ends with a nuzzle, not a trophy.
+- **Earning trust, not breaking a spirit.** Catching a tide stallion is about patience: sneak slowly, never spook it. Taming fills a **trust ring**, and a grape in the breather helps. Dusty: "It ain't mad at you, it's scared of you." Taming ends with a nuzzle, not a trophy.
 - **The grape flats.** Ma's rule 3, "Take some, leave some", is the mechanic: the little pale clusters can't be picked, and every plump one grows back. Nobody scolds, and nobody runs out.
 - **The Wet Barn.** Feed, brush and fresh bedding every evening. A stallion has energy: a cared-for one runs at full speed, a tired one at 90%, and Ma Hattie won't start a tired one in the derby.
 - **Mending day.** The whole ranch fixes a corral after a swell, Jinx too; then supper on the pier: "Tonight, we're just neighbours."
@@ -93,7 +93,7 @@ PNW.X is the thread through every chapter, and the famous rider who rode into th
 ## 4. Show, don't tell: rules for writing the lesson
 
 1. **No lectures.** No character explains the moral. One short line now and then, said the way that character would say it, is the most it gets.
-2. **The player learns by doing.** Creeping slowly catches the stallion; picking gently keeps the grapes coming; helping the salmon fills the river. The lesson is the thing that works.
+2. **The player learns by doing.** Sneaking slowly catches the stallion; picking gently keeps the grapes coming; helping the salmon fills the river. The lesson is the thing that works.
 3. **Kindness pays off in play,** never with a scolding. Careful players get small bonuses; careless ones just get fewer, and a friendly tip.
 4. **Characters are kind and a little flawed.** Tom forgets; Jinx is cocky; Little Abe is always last; PNW.X needed a note to himself. Nobody is a villain for living differently.
 5. **Every community is shown with respect.** Each is the hero of its own place. Never make a people the joke, and never make one "better" than another.

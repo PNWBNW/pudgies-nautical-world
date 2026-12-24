@@ -89,7 +89,7 @@ const RIME_SPECIES = [
     habitat: 'Trench walls and ice', tip: 'Look for eyes on the ice. The headlamp or a bubble ring breaks its disguise; dash while it glides between jets, or once its two squirts of ink are spent.' },
   { id: 'eel', name: 'Peekaboo Eel', tier: 'M', band: [40, 100], size: 1.7, sprint: 6.5, tired: 3, pts: 160, rarity: 'Epic', group: 1, groups: 2, quirk: 'peek', main: '#283a78', accent: '#7dffd6', glow: 0.42, wMin: 900, wMax: 5200,
     place: 'burrow', wiggle: 0.24, aware: 24, rest: 20, catchR: 1.2, sec: 'deep',
-    blurb: 'A long, glowing eel that lives in a hole by the warm vents. It loves to watch you, but only while you are not looking.', habitat: 'Deep vents and the sinkhole floor', tip: 'Look away and it creeps out to peek at you. Turn and dash at once: when the Scuba Suit\'s light finds it, it ducks back into its hole.' },
+    blurb: 'A long, glowing eel that lives in a hole by the warm vents. It loves to watch you, but only while you are not looking.', habitat: 'Deep vents and the sinkhole floor', tip: 'Look away and it sneaks out to peek at you. Turn and dash at once: when the Scuba Suit\'s light finds it, it ducks back into its hole.' },
   { id: 'wolf', name: 'Grumbletooth', tier: 'L', band: [36, 82], size: 2.5, sprint: 9, tired: 4.5, pts: 380, rarity: 'Legendary', group: 1, groups: 1, quirk: 'grump', main: '#6f8090', accent: '#f4ead0', wMin: 8000, wMax: 26000,
     place: 'den', hug: [1.6, 2.4], aware: 11, cruise: 1, rest: 45, sec: 'deep',
     blurb: 'An old grump with a face full of crooked teeth and a patch of trench floor it thinks it owns. It does not run from you: it charges.', habitat: 'The deep trench floor', tip: 'Let it lunge, slip aside, then dash it as it turns back home. Three good dashes.' },
