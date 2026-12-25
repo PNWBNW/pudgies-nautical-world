@@ -25,7 +25,7 @@
 // relics.ribbon through ch3state's write), ranch.best.coral { place, time }, the step 'derby' -> 'done' after Jinx has
 // spoken. Nothing of a race in progress is saved: a reload is back at the line.
 import * as THREE from '../vendor/three.module.min.js';
-import { mergeColored, mulberry32 } from './util.js';
+import { mergeColored, mulberry32, addNoise } from './util.js';
 import { floorY } from './world.js';
 import { EXTRA_SVG } from './satchel.js';
 
@@ -306,7 +306,8 @@ export function createDerby(C) {
         parts.push({ geo: new THREE.SphereGeometry(0.22, 6, 4), pos: [Q.x + Q.tz * off + Q.tx * fwd, fy + h * r * up + 0.02, Q.z - Q.tx * off + Q.tz * fwd], scale: [1, 0.45, 1], color: k % 2 ? '#ffd3a8' : '#f6f0e2' });
       }
     }
-    return add(new THREE.Mesh(mergeColored(parts), lit()), 'soft');
+    // (the sand of the floor round it: js/waterville.js; it stands still, and so does its noise)
+    return add(new THREE.Mesh(mergeColored(parts), addNoise(lit(), 'diffuseColor.rgb = nzSand(diffuseColor.rgb, nzP.xz, length(vViewPosition), vec3(1.09, 0.97, 0.82), 0.8 - 0.36 * smoothstep(11.0, 20.0, length(vViewPosition)), 0.7);')), 'soft');
   })();
   dressing.push(barMesh);
   // the kelp: tall ribbon-leaved stalks either side of each lane, and small yellow floats marking its clear middle
@@ -1308,10 +1309,11 @@ export function createDerby(C) {
   }
 
   // ---------- ch3 part 10: the Tidal Crown's night (js/waterville.js and js/surface.js setNight), lanterns on ----------
-  let nightK = 0, nightSet = -1;
+  let nightK = 0, nightSet = -1, raceK = 0;
   let lineFarT = 0;   // (a derby picked but not ridden: how long you have been well away from the line)
   function nightStep(dt) {
-    const want = TIER.night && (state === 'lineup' || state === 'count' || state === 'race' || state === 'after') ? 1 : 0;
+    const on = state === 'lineup' || state === 'count' || state === 'race' || state === 'after', want = TIER.night && on ? 1 : 0;
+    if (raceK !== (on ? 1 : 0)) { raceK = clamp(raceK + (on ? dt : -dt), 0, 1); C.world?.setRace?.(raceK); }   // (the sand's ripples)
     if (want && state === 'lineup' && fadeT >= 0.3) nightK = 1;   // (under the lining-up fade: night at once)
     else nightK = clamp(nightK + (want ? 1 : -1) * dt * (want ? 1.5 : 0.5), 0, 1);
     if (Math.abs(nightK - nightSet) > 1e-3 || (nightK === 0 && nightSet !== 0)) { nightSet = nightK; C.world?.setNight?.(nightK); hooks.topside?.setNight?.(nightK); lampLit(nightK); }

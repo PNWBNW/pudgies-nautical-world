@@ -6,7 +6,7 @@
 // The map ends in walls: the shore to the south, an ice cliff to the north, rock to east and west.
 // y = 0 is the surface; depth in metres is -y. x runs east, z runs north (out from the shore).
 import * as THREE from '../vendor/three.module.min.js';
-import { clamp, lerp, damp, smoothstep, fbm2, noise2, mulberry32, mergeColored, addCaustics, CAUSTIC_GLSL } from './util.js';
+import { clamp, lerp, damp, smoothstep, fbm2, noise2, mulberry32, mergeColored, addCaustics, addNoise, useNoise, CAUSTIC_GLSL } from './util.js';
 import { makeMass, meshMass, createSolids, gradient, noise3 } from './solid.js';
 import { createReef, createShells, COLD_KINDS } from './reef.js';
 
@@ -204,6 +204,18 @@ const ramp = (depth, stops) => {
   return stops[stops.length - 1][1];
 };
 export const RIME_INTERNAL = { clamAt, CROWN_X, PLAY_X, PIT, GULLIES, trenchAcross };
+
+// ---------- painted surfaces (GLSL, for addNoise and useNoise; P: metres, N: the normal) ----------
+// The slate.
+// Broad patches, layers that wander and dip a little, a pit here and there; warm where it is light, blue where it is dark.
+const SLATE = (P, N) => `{
+    vec4 sa = nzTri(${P} * 0.12, ${N});
+    vec4 sb = nz(vec2(${P}.x * 0.08 + ${P}.z * 0.06, ${P}.y * 0.62 + ${P}.x * 0.03) + 0.21);   // (one reading: long flat layers can stretch)
+    float pit = smoothstep(0.3, 0.38, sb.b) * smoothstep(0.05, 0.25, sa.g);
+    float up = (smoothstep(-0.2, 0.2, sb.g + sa.g * 0.3) - 0.5) * 0.2 + sa.g * 0.36 + sb.g * 0.16 + sb.r * 0.1 - pit * 0.16;
+    up *= 1.0 - 0.6 * smoothstep(-0.1, 0.6, ${P}.y);   // (frosted white above the water)
+    c *= (1.0 + up) * mix(vec3(1.0), up > 0.0 ? vec3(1.05, 1.0, 0.93) : vec3(0.94, 0.98, 1.06), min(1.0, abs(up) * 5.0));
+  }`;
 
 // ---------- geometry helpers (look only) ----------
 // A grid of rings (each ring `seg` vertices, wrapping) with smooth normals.
@@ -719,7 +731,7 @@ export function createRimeWorld(scene) {
           vec2 off = vec2(fract(h * 7.13), fract(h * 3.71)) - 0.5;
           float stone = 1.0 - smoothstep(0.18, 0.34, length(gf - off * 0.3));
           float fade = 1.0 - smoothstep(0.25, 0.9, fwidth(gp.x) + fwidth(gp.y));
-          diffuseColor.rgb *= 1.0 + (stone * (h - 0.45) * 0.22) * fade * smoothstep(-40.0, -2.0, vCausticPos.y);
+          diffuseColor.rgb *= 1.0 + (stone * (h - 0.45) * 0.3) * fade * smoothstep(-40.0, -2.0, vCausticPos.y) * (1.0 - smoothstep(-0.1, 0.5, vCausticPos.y));
           // the trench walls: layered slate, in bands that wander a little, darker in the cracks between them
           vec3 fn = normalize(cross(dFdx(vCausticPos), dFdy(vCausticPos)));
           float steep = smoothstep(0.3, 0.75, 1.0 - abs(fn.y));
@@ -728,12 +740,31 @@ export function createRimeWorld(scene) {
           diffuseColor.rgb *= 1.0 + steep * (band * 0.12 - 0.1 - crack * 0.3);
           // crags: broken faces and dark cracks in any steep rock, stronger in the deep
           vec3 cp3 = vCausticPos * vec3(0.55, 0.32, 0.55);
-          float cr = vn3(cp3) * 0.65 + vn3(cp3 * 2.3 + 7.1) * 0.35;
+          float cr = steep > 0.0 && vCausticPos.y < -6.0 ? vn3(cp3) * 0.65 + vn3(cp3 * 2.3 + 7.1) * 0.35 : 0.0;   // (only where it shows)
           float facet = abs(fract(cr * 3.0) - 0.5);
           cragK = steep * smoothstep(-6.0, -22.0, vCausticPos.y) * (1.0 - smoothstep(0.08, 0.3, fwidth(cr) * 3.0));
           cragH = (cr + facet * 0.35) * cragK;
           diffuseColor.rgb *= 1.0 - cragK * (smoothstep(0.1, 0.02, facet) * 0.28 + (0.5 - cr) * 0.22);
         }`);
+      // and over it all, drifts, faint ripples and grain, with rounded pebbles in warm and cool shades lying between; above the water, snow
+      useNoise(shader, `float up = smoothstep(-46.0, -8.0, vCausticPos.y), air = smoothstep(-0.1, 0.5, vCausticPos.y);
+        vec2 p = vCausticPos.xz;
+        // (steep: slate instead, painted from the side)
+        vec3 wn = normalize((vec4(vNormal, 0.0) * viewMatrix).xyz), c = diffuseColor.rgb, slate = c;
+        float wall = smoothstep(0.4, 0.65, 1.0 - abs(wn.y)) * (1.0 - air);
+        if (wall > 0.0) { ${SLATE('vCausticPos', 'wn')} slate = c; }
+        c = diffuseColor.rgb * vec3(1.07, 1.05, 1.02);
+        if (air < 1.0 && wall < 1.0) {
+          c = nzSand(c, p, length(vViewPosition), vec3(0.95, 0.99, 1.05), up * 0.7, 0.0);
+          float seen = 1.0 - smoothstep(6.0, 26.0, length(vViewPosition));
+          if (nzBare > 0.12 && seen * up > 0.0) {
+            vec4 a = nz(p * 0.21);
+            float peb = smoothstep(0.02, 0.1, a.b) * smoothstep(0.3, 0.6, nzBare + a.g * 0.36) * up * seen;
+            c = mix(c * (1.0 + a.r * 0.14 * seen), diffuseColor.rgb * mix(vec3(0.95, 1.0, 1.12), vec3(1.28, 1.14, 1.0), smoothstep(-0.16, 0.16, a.g + a.r * 0.15)) * (0.98 + a.b * 0.6), peb * 0.75);
+          }
+        }
+        if (air > 0.0) c = mix(c, nzSnow(diffuseColor.rgb, p, 0.8), air);
+        diffuseColor.rgb = mix(c, slate, wall);`);
       shader.fragmentShader = shader.fragmentShader.replace('void main() {', `float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
         float vn3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y),
@@ -765,7 +796,7 @@ export function createRimeWorld(scene) {
       for (let iz = tz * per; iz <= (tz + 1) * per; iz += 2) for (let ix = tx * per; ix <= (tx + 1) * per; ix += 2) { const y = fp.getY(iz * (SEG + 1) + ix); lo = Math.min(lo, y); hi = Math.max(hi, y); }
       const mid = (lo + hi) / 2, rad = Math.hypot(span * 0.7072, (hi - lo) / 2 + 1);
       tile.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, mid, cz), rad);
-      const m = new THREE.Mesh(tile, floorMat);
+      const m = new THREE.Mesh(tile, floorMat); m.renderOrder = 1;   // (after the other solid things: what they hide is never painted)
       group.add(m);
       chunks.push({ mesh: m, x: cx, y: mid, z: cz, r: rad, big: true });
     }
@@ -812,6 +843,26 @@ export function createRimeWorld(scene) {
   const sheetMat = addCaustics(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), time, 0.3, 0.78);   // sea ice glows blue from below
   const rockMat = addCaustics(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), time, 0.5, 0.08);
   rockMat.userData.inkFlat = true;   // ink: faceted
+  // the painted look of both, close by. Ice: tall streaks of cloudy and clear, the faint bands of old winters, tiny
+  // bubbles; above the water, snow with blue in its hollows
+  addNoise(rockMat, `vec3 c = diffuseColor.rgb;\n${SLATE('nzP', 'nzN')}\ndiffuseColor.rgb = c;`);
+  addNoise(iceMat, `vec3 c = diffuseColor.rgb;
+    vec3 an = abs(nzN);
+    vec4 a = nzTri(nzP * vec3(0.12, 0.03, 0.12), nzN);
+    vec4 b = nz((an.y > max(an.x, an.z) ? nzP.xz : an.x > an.z ? nzP.zy : nzP.xy) * 0.29 + 0.3);   // (one side only: it is faint)
+    float air = smoothstep(-0.1, 0.5, nzP.y), cloud = a.g + b.g * 0.3, k = 1.0 - 0.45 * smoothstep(9.0, 28.0, length(vViewPosition));
+    k *= smoothstep(2.5, 6.0, nzP.z > 150.0 ? distance(nzP.xy, vec2(58.0, -12.0)) : distance(nzP.xz, vec2(-152.0, -78.0)));   // (plain round the two ice carvings of js/ch2story.js: if one moves, move its point here)
+    vec3 wet = c * (1.0 + (cloud * 0.4 + b.r * 0.05) * k);
+    wet = mix(wet, vec3(0.74, 0.94, 1.0), smoothstep(-0.02, 0.4, cloud) * 0.4 * k);
+    wet += vec3(0.05, 0.07, 0.07) * smoothstep(-0.1, 0.3, a.a) * (1.0 - nzN.y * nzN.y) * k;
+    wet += vec3(0.2, 0.24, 0.26) * smoothstep(0.34, 0.4, b.b) * smoothstep(-0.05, 0.15, a.g) * k;
+    vec3 dry = c * mix(vec3(0.72, 0.87, 1.03), vec3(1.05), smoothstep(-0.2, 0.14, cloud)) + vec3(0.12) * smoothstep(0.36, 0.42, b.b);
+    diffuseColor.rgb = mix(wet, dry, air);`);
+  // (the sheet, from below: only ever lighter, so it never looks dirty; the frost faint: it must not read as sky,
+  // and bubbles caught under it)
+  addNoise(sheetMat, `vec4 a = nz(nzP.xz * 0.05), b = nz(nzTurn(nzP.xz) * 0.23 + 0.4);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.86, 1.0), smoothstep(-0.1, 0.35, a.g + b.g * 0.6) * 0.15);
+    diffuseColor.rgb += vec3(0.11, 0.15, 0.15) * smoothstep(0.32, 0.38, b.b) * smoothstep(-0.12, 0.12, a.g);`);
   {
     const white = new THREE.Color('#f6fcff'), aqua = new THREE.Color('#a6e0f2'), blue = new THREE.Color('#3f9fd6'), deepIce = new THREE.Color('#2f78b8'), glass = new THREE.Color('#8fdcf4');
     const old = new THREE.Color('#d9eef0'), algae = new THREE.Color('#9fb88a');
@@ -1315,14 +1366,15 @@ export function createRimeWorld(scene) {
     // the sign: three planks on the shore-side post, facing the shore
     const face = Math.atan2(-a.nx, -a.nz);
     parts.push({ geo: new THREE.BoxGeometry(1.7, 1.0, 0.1), color: dark, pos: [a.x - a.nx * 0.25, ya + SY - 0.2, a.z - a.nz * 0.25], rot: [0, face, 0.06] });
-    const geo = mergeColored([...parts, ...tubes, ...floats]);
-    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+    for (const p of [...tubes, ...floats, ...parts.filter((q) => q.color === rope)]) p.grain = false;   // (rope and floats stay smooth)
+    const geo = mergeColored([...parts, ...tubes, ...floats], true);
+    const mesh = new THREE.Mesh(geo, addNoise(new THREE.MeshLambertMaterial({ vertexColors: true }), 'diffuseColor.rgb = nzWood(diffuseColor.rgb, nzP, nzG, 0.9);', 'world', true));
     group.add(mesh);
     const board = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 1.86), new THREE.MeshLambertMaterial({ map: signTexture(), emissive: 0x3a2a1a, emissiveIntensity: 0.6, alphaTest: 0.5, side: THREE.DoubleSide }));
     board.position.set(a.x - a.nx * 0.31, ya + SY, a.z - a.nz * 0.31); board.rotation.set(0, face, 0.06, 'YXZ');
     group.add(board);
     // the float on its line above the post, bobbing
-    const bob = new THREE.Mesh(mergeColored([{ geo: new THREE.SphereGeometry(0.42, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), color: '#e8452e' }, { geo: new THREE.SphereGeometry(0.42, 14, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), color: '#fbf3e6' }, { geo: new THREE.CylinderGeometry(0.05, 0.05, 0.25, 6), pos: [0, -0.5, 0], color: '#9a9a9a' }]), mesh.material);
+    const bob = new THREE.Mesh(mergeColored([{ geo: new THREE.SphereGeometry(0.42, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), color: '#e8452e', grain: false }, { geo: new THREE.SphereGeometry(0.42, 14, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), color: '#fbf3e6', grain: false }, { geo: new THREE.CylinderGeometry(0.05, 0.05, 0.25, 6), pos: [0, -0.5, 0], color: '#9a9a9a', grain: false }], true), mesh.material);
     group.add(bob);
     const line = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1, 4).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: rope }));
     group.add(line);

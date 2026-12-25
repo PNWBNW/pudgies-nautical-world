@@ -1,11 +1,11 @@
 // The reef: sea floor, surface, light, plants, rocks and drifting particles.
 // y = 0 is the surface; depth in metres is -y.
 import * as THREE from '../vendor/three.module.min.js';
-import { clamp, lerp, damp, smoothstep, fbm2, noise2, mulberry32, mergeColored, addCaustics, CAUSTIC_GLSL } from './util.js';
+import { clamp, lerp, damp, smoothstep, fbm2, noise2, mulberry32, mergeColored, addCaustics, addNoise, useNoise, CAUSTIC_GLSL } from './util.js';
 import { makeMass, meshMass, createSolids, gradient, noise3 } from './solid.js';
 import { buildCave, caveDefs, meshCave, castToWall } from './cave.js';
 import { dressMaze } from './maze.js';
-import { createReef, createShells, forestAt, meadowAt, gardenAt, rubbleAt } from './reef.js';
+import { stoneSkin, createReef, createShells, forestAt, meadowAt, gardenAt, rubbleAt } from './reef.js';
 import { RIME_WORLD, RIME_ZONES, RIME_SHEET, rimeFloorDepth, rimeWaterColor, createRimeWorld } from './rime.js';
 import { WV_WORLD, WV_ZONES, WV_SHEET, wvFloorDepth, wvWaterColor, createWatervilleWorld } from './waterville.js';   // ch3: Waterville (its module does nothing as it loads)
 
@@ -438,21 +438,15 @@ export function createWorld(scene) {
     mat.onBeforeCompile = (shader) => {
       caustics(shader);
       if (holed) Object.assign(shader.uniforms, { uHoleA: { value: holes.map((h) => h.a) }, uHoleB: { value: holes.map((h) => h.b) }, uHoleR: { value: holes.map((h) => h.r + 0.4) } });
-      // soft sand ripples, drawn per pixel so they stay smooth; they fade with distance and depth
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>\n${holed ? `uniform vec3 uHoleA[${holes.length}]; uniform vec3 uHoleB[${holes.length}]; uniform float uHoleR[${holes.length}];` : ''}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
         ${holed ? `for (int i = 0; i < ${holes.length}; i++) {
           vec3 pa = vCausticPos - uHoleA[i], ba = uHoleB[i] - uHoleA[i];
           if (length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)) < uHoleR[i]) discard;
-        }` : ''}
-        {
-          vec2 rp = vCausticPos.xz;
-          float rWarp = sin(rp.x * 0.23 + rp.y * 0.11) * 1.7 + sin(rp.y * 0.31 - rp.x * 0.17) * 1.3;
-          float rPh = (rp.x * 0.62 + rp.y * 0.78) * 3.6 + rWarp * 2.2;
-          float rip = sin(rPh) * (1.0 - smoothstep(0.35, 1.3, fwidth(rPh)));
-          diffuseColor.rgb *= 1.0 + rip * 0.06 * smoothstep(-34.0, -14.0, vCausticPos.y);
-        }`);
+        }` : ''}`);
+      // the sand's drifts, ripples, grain and specks; they fade with depth
+      useNoise(shader, 'float up = smoothstep(-34.0, -14.0, vCausticPos.y);\ndiffuseColor.rgb = nzSand(diffuseColor.rgb, vCausticPos.xz, length(vViewPosition), vec3(1.08, 0.98, 0.84), up * 1.15, up) * (1.0 + 0.03 * up);');
     };
     mat.customProgramCacheKey = () => 'floor-ripples' + (holed ? '-holes' : '');
     return mat;
@@ -480,7 +474,7 @@ export function createWorld(scene) {
       const mid = (lo + hi) / 2, rad = Math.hypot(span * 0.7072, (hi - lo) / 2 + 1);
       tile.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, mid, cz), rad);
       const holed = holes.some((h) => Math.hypot(h.at.x - cx, h.at.z - cz) < span * 0.7072 + 9);
-      const m = new THREE.Mesh(tile, holed ? floorMatHoled : floorMat);
+      const m = new THREE.Mesh(tile, holed ? floorMatHoled : floorMat); m.renderOrder = 1;   // (after the other solid things: what they hide is never painted)
       group.add(m);
       chunks.push({ mesh: m, x: cx, y: mid, z: cz, r: rad, big: true });
     }
@@ -657,6 +651,8 @@ export function createWorld(scene) {
 
   const rockMat = addCaustics(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), time, 0.5, 0.07);
   rockMat.userData.inkFlat = true;   // ink: faceted
+  const ROCK = stoneSkin(1, 1.3, 0.26);   // drifts of colour, beds, dimples
+  addNoise(rockMat, ROCK);
 
   // ---------- the caves themselves ----------
   // Glowing crystals for the two caverns: found by walking out from the middle of each room to its wall or floor.
@@ -689,6 +685,7 @@ export function createWorld(scene) {
     // tunnels and caverns carry a little more of their own light, so the crystals' glow shows on the rock around them
     const caveMat = addCaustics(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), time, 0.5, 0.11);
     caveMat.userData.inkFlat = true;   // ink: faceted
+    addNoise(caveMat, ROCK);
     for (const cave of [...caves.filter((cv) => cv.kind !== 'system'), ...ledges.map((mass) => ({ mass, kind: 'arch' }))]) {
       const m = cave.mass, lit = cave.crystals || [];
       const geo = meshMass(m, m.cell, (x, y, z, n, out) => {
@@ -737,9 +734,13 @@ export function createWorld(scene) {
     caveWallMat.userData.inkFlat = true;   // ink: faceted
     caveWallMat.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aGlow; varying vec3 vGlowC;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlowC = aGlow;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGlowC;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlowC + diffuseColor.rgb * 0.06;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGlowC; float wallTone = 1.0;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlowC * wallTone + diffuseColor.rgb * 0.06;');
     };
     caveWallMat.customProgramCacheKey = () => 'cave-wall';
+    // inside: bedded stone, its drifts drawn out into long damp runs down the wall (the crystals' baked glow takes the same tone)
+    addNoise(caveWallMat, `vec3 dry = diffuseColor.rgb;
+      ${stoneSkin(0.9, 1, 0.17, 'vec2((q.x + q.z) * 0.09, q.y * 0.022 + (q.x - q.z) * 0.03)')}
+      wallTone = dot(diffuseColor.rgb, vec3(1.0)) / max(dot(dry, vec3(1.0)), 0.001);`);
     const LC = 7, lk = (i, j, k) => (i + 200) + (j + 200) * 400 + (k + 200) * 160000, grid = new Map();
     for (const l of caveLights) { const key = lk(Math.floor(l.x / LC), Math.floor(l.y / LC), Math.floor(l.z / LC)); let cell = grid.get(key); if (!cell) grid.set(key, cell = []); cell.push(l); }
     const inner = new THREE.Color('#6b7088'), innerDeep = new THREE.Color('#474a66'), outer = new THREE.Color('#5a6680'), outerDeep = new THREE.Color('#272c47');
@@ -991,6 +992,7 @@ export function createWorld(scene) {
     stoneMat.userData.inkFlat = true;   // ink: faceted
     stoneMat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.3;'); };
     stoneMat.customProgramCacheKey = () => 'maze-stone';
+    addNoise(stoneMat, stoneSkin(0.6, 0.6));
     for (const [geo, mat] of [[mazeArt.solid, stoneMat], [mazeArt.glow, glowFog(new THREE.MeshBasicMaterial({ vertexColors: true }), 'maze')]]) {
       if (!geo) continue;
       const mesh = new THREE.Mesh(geo, mat), sp = geo.boundingSphere;

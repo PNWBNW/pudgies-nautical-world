@@ -7,7 +7,7 @@
 // (topside); their rocky footings below it are solid here, as rock is on every map.
 // y = 0 is the surface; depth in metres is -y. x runs east, z runs north.
 import * as THREE from '../vendor/three.module.min.js';
-import { clamp, lerp, damp, smoothstep, fbm2, noise2, mulberry32, mergeColored, addCaustics, CAUSTIC_GLSL } from './util.js';
+import { clamp, lerp, damp, smoothstep, fbm2, noise2, mulberry32, mergeColored, addCaustics, addNoise, useNoise, CAUSTIC_GLSL } from './util.js';
 import { makeMass, meshMass, createSolids, gradient, noise3 } from './solid.js';
 import { createReef, createShells } from './reef.js';
 
@@ -254,21 +254,17 @@ export function createWatervilleWorld(scene) {
   }
   fgeo.setAttribute('color', new THREE.BufferAttribute(fcol, 3));
   const nightU = { value: 0 };   // ch3 part 10: the night race (setNight): the sun's caustics on the sand fade, the surface darkens
+  const raceU = { value: 0 };   // a race is on (setRace): the ripples a little softer, seen from its high camera
   const floorMat = (() => {
     const mat = addCaustics(new THREE.MeshLambertMaterial({ vertexColors: true }), time, 0.8, 0.04), caustics = mat.onBeforeCompile;
     mat.onBeforeCompile = (shader) => {
       caustics(shader);
-      shader.uniforms.uNightK = nightU;   // ch3 part 10
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNightK;').replace('#include <aomap_fragment>', 'totalEmissiveRadiance *= 1.0 - uNightK * 0.85;\n#include <aomap_fragment>');
-      // ripples in the sand, drawn per pixel, fading out where they would shimmer
-      shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-        {
-          vec2 rp = vCausticPos.xz;
-          float w = sin(rp.x * 1.7 + sin(rp.y * 0.35) * 2.2 + rp.y * 0.4);
-          float fade = 1.0 - smoothstep(0.3, 1.1, fwidth(rp.x * 1.7) + fwidth(rp.y * 0.4));
-          diffuseColor.rgb *= 1.0 + w * 0.05 * fade * smoothstep(-12.0, -2.0, vCausticPos.y);
-          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.36, 0.5, 1.05), uNightK);   // ch3 part 10: (the night race: the sand a moonlit blue; 1 by day)
-        }`);
+      shader.uniforms.uNightK = nightU; shader.uniforms.uRaceK = raceU;   // ch3 part 10
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNightK; uniform float uRaceK;').replace('#include <aomap_fragment>', 'totalEmissiveRadiance *= 1.0 - uNightK * 0.85;\n#include <aomap_fragment>');
+      // the sand's drifts, ripples, grain and specks; they fade with depth
+      useNoise(shader, `float up = smoothstep(-12.0, -2.0, vCausticPos.y), far = length(vViewPosition);
+        diffuseColor.rgb = nzSand(diffuseColor.rgb, vCausticPos.xz, far, vec3(1.09, 0.97, 0.82), up * (1.0 - 0.45 * max(uNightK, uRaceK * smoothstep(11.0, 20.0, far))) * (1.0 + 0.6 * (1.0 - uRaceK) * smoothstep(6.0, 20.0, far)), up);   // (ripples softer in a race, and at night; else as clear far off as near)
+        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.36, 0.5, 1.05), uNightK);`);   // ch3 part 10: (the night race: the sand a moonlit blue; 1 by day)
     };
     mat.customProgramCacheKey = () => 'wv-floor';
     return mat;
@@ -288,7 +284,7 @@ export function createWatervilleWorld(scene) {
       for (let iz = tz * per; iz <= (tz + 1) * per; iz += 2) for (let ix = tx * per; ix <= (tx + 1) * per; ix += 2) { const y = fp.getY(iz * (SEG + 1) + ix); lo = Math.min(lo, y); hi = Math.max(hi, y); }
       const mid = (lo + hi) / 2, rad = Math.hypot(span * 0.7072, (hi - lo) / 2 + 1);
       tile.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, mid, cz), rad);
-      const m = new THREE.Mesh(tile, floorMat);
+      const m = new THREE.Mesh(tile, floorMat); m.renderOrder = 1;   // (after the other solid things: what they hide is never painted)
       group.add(m);
       chunks.push({ mesh: m, x: cx, y: mid, z: cz, r: rad, big: true });
     }
@@ -354,6 +350,10 @@ export function createWatervilleWorld(scene) {
     }
   }
   const rockMat = addCaustics(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), time, 0.6, 0.06);
+  // soft patches and dimples, and faint sandy layers, nearly level, round its sides
+  addNoise(rockMat, `diffuseColor.rgb = nzRock(diffuseColor.rgb, nzP, nzN, length(vViewPosition), 1.0);
+    float side = 1.0 - nzN.y * nzN.y;
+    if (side > 0.0) diffuseColor.rgb *= mix(vec3(1.0), vec3(1.3, 1.18, 0.98), smoothstep(0.02, 0.14, nz(vec2(dot(nzP.xz, vec2(0.012, 0.017)), nzP.y * 0.17)).g) * 0.8 * side);`);
   rockMat.userData.inkFlat = true;   // ink: faceted
   {
     const sandy = new THREE.Color('#d9c38f'), warmR = new THREE.Color('#b8957a'), grey = new THREE.Color('#9b968c'), moss = new THREE.Color('#8faa6a'), pink = new THREE.Color('#e9a3a8'), dry = new THREE.Color('#cdb48a');
@@ -382,11 +382,13 @@ export function createWatervilleWorld(scene) {
   // eaves trapping a pocket of air; a wide door to the west, stalls along the east wall, a hay rack ----------
   const barnParts = [];
   const woodMat = addCaustics(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), time, 0.5, 0.06);
+  // grain along each plank (on a sawn end, straight across it)
+  addNoise(woodMat, 'if (abs(dot(nzN, nzG)) > 0.8) nzG = nzG.yzx;\ndiffuseColor.rgb = nzWood(diffuseColor.rgb, nzP, nzG, 0.8);', 'world', true);
   woodMat.userData.inkFlat = true;   // ink: planks: hard planes
   {
     const { x0, x1, z0, z1, floor, eave, ridge } = BARN, y0 = -floor - 0.3, T = 0.3, red = '#c8574a', redD = '#a9463d', trim = '#f2ead8', roofC = '#7d6b5e';
     const solid = (n, a, b) => solids.add(boxMass(n, ...a, ...b));
-    const box = (xa, ya, za, xb, yb, zb, color) => barnParts.push({ geo: new THREE.BoxGeometry(Math.abs(xb - xa), Math.abs(yb - ya), Math.abs(zb - za)), pos: [(xa + xb) / 2, (ya + yb) / 2, (za + zb) / 2], color });
+    const box = (xa, ya, za, xb, yb, zb, color, row) => barnParts.push({ row, geo: new THREE.BoxGeometry(Math.abs(xb - xa), Math.abs(yb - ya), Math.abs(zb - za)), pos: [(xa + xb) / 2, (ya + yb) / 2, (za + zb) / 2], color });
     const DOOR = { z0: -52, z1: -48, top: -3.2 };
     // the walls: plank bands of two reds, white trim at the corners
     for (const [xa, xb, za, zb] of [[x0, x1, z0, z0 + T], [x0, x1, z1 - T, z1], [x1 - T, x1, z0, z1]]) {
@@ -397,8 +399,8 @@ export function createWatervilleWorld(scene) {
     solid('barn wall', [x0, y0, z0], [x0 + T, eave, DOOR.z0]); solid('barn wall', [x0, y0, DOOR.z1], [x0 + T, eave, z1]); solid('barn wall', [x0, DOOR.top, DOOR.z0], [x0 + T, eave, DOOR.z1]);
     for (let y = y0, k = 0; y < eave; y += 0.6, k++) {
       const top = Math.min(eave, y + 0.58), col = k % 2 ? red : redD;
-      box(x0, y, z0, x0 + T, top, DOOR.z0, col); box(x0, y, DOOR.z1, x0 + T, top, z1, col);
-      if (y + 0.3 > DOOR.top) box(x0, Math.max(y, DOOR.top), DOOR.z0, x0 + T, top, DOOR.z1, col);
+      box(x0, y, z0, x0 + T, top, DOOR.z0, col, k); box(x0, y, DOOR.z1, x0 + T, top, z1, col, k);   // (k: one plank runs on past the door)
+      if (y + 0.3 > DOOR.top) box(x0, Math.max(y, DOOR.top), DOOR.z0, x0 + T, top, DOOR.z1, col, k);
     }
     for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) box(x - 0.22, y0, z - 0.22, x + 0.22, eave + 0.1, z + 0.22, trim);
     box(x0 - 0.1, DOOR.top - 0.25, DOOR.z0 - 0.25, x0 + T + 0.1, DOOR.top, DOOR.z1 + 0.25, trim);                   // the door's lintel
@@ -410,7 +412,7 @@ export function createWatervilleWorld(scene) {
     const cz = (z0 + z1) / 2, half = (z1 - z0) / 2 + 0.7, rise = ridge - eave, slope = Math.atan2(rise, half), len = Math.hypot(rise, half);
     for (const s of [-1, 1]) {
       const g = new THREE.BoxGeometry(x1 - x0 + 1.4, 0.25, len);
-      barnParts.push({ geo: g, pos: [(x0 + x1) / 2, (eave + ridge) / 2 + 0.05, cz + (s * half) / 2], rot: [s * slope, 0, 0], color: roofC });
+      barnParts.push({ geo: g, pos: [(x0 + x1) / 2, (eave + ridge) / 2 + 0.05, cz + (s * half) / 2], rot: [s * slope, 0, 0], color: roofC, grain: 0.45 });   // (one wide board: a faint grain)
     }
     for (const x of [x0, x1]) {   // the gable ends
       const g = new THREE.BufferGeometry();
@@ -422,7 +424,7 @@ export function createWatervilleWorld(scene) {
     for (let k = 0; k <= 3; k++) { const z = z0 + 0.6 + k * ((z1 - z0 - 1.2) / 3); box(x1 - 3.4, y0, z - 0.1, x1 - T, -floor + 1.5, z + 0.1, trim); }
     box(x1 - 3.4, -floor + 1.3, z0 + 0.5, x1 - 3.2, -floor + 1.5, z1 - 0.5, trim);
     box(x0 + 1.2, -floor + 1.2, z1 - 1.4, x0 + 4.2, -floor + 2.6, z1 - 0.4, '#9c7b52');   // the hay rack
-    for (let i = 0; i < 6; i++) barnParts.push({ geo: new THREE.SphereGeometry(0.42, 7, 5), pos: [x0 + 1.6 + i * 0.5, -floor + 2.75, z1 - 0.9], scale: [1, 0.7, 1], color: i % 2 ? '#7fc06a' : '#9ad27a' });
+    for (let i = 0; i < 6; i++) barnParts.push({ geo: new THREE.SphereGeometry(0.42, 7, 5), pos: [x0 + 1.6 + i * 0.5, -floor + 2.75, z1 - 0.9], scale: [1, 0.7, 1], color: i % 2 ? '#7fc06a' : '#9ad27a', grain: false });
     box(x0 + 1.2, -floor + 0.9, z0 + 0.5, x0 + 3.8, -floor + 1.05, z0 + 1.3, '#9c7b52');   // the brush bench
     for (let i = 0; i < 3; i++) box(x0 + 1.5 + i * 0.8, -floor + 1.05, z0 + 0.7, x0 + 2.0 + i * 0.8, -floor + 1.3, z0 + 1.1, '#5e4a3a');
     // the pier's pilings round it and all along the pier (solid, thin)
@@ -462,16 +464,16 @@ export function createWatervilleWorld(scene) {
         const fy = fyAt(x, z) - 0.3;
         piles.push(['c', x, fy, z, x, 3.6, z, 0.3]);
         barnParts.push({ geo: new THREE.CylinderGeometry(0.3, 0.36, 3.6 - fy, 9), pos: [x, (3.6 + fy) / 2, z], color: '#f2ead8' });
-        for (let y = fy + 0.6, k = 0; y < 3.4; y += 0.9, k++) barnParts.push({ geo: new THREE.CylinderGeometry(0.33, 0.33, 0.3, 9), pos: [x, y, z], color: k % 2 ? '#ff6a5a' : '#3a8ad0' });
+        for (let y = fy + 0.6, k = 0; y < 3.4; y += 0.9, k++) barnParts.push({ geo: new THREE.CylinderGeometry(0.33, 0.33, 0.3, 9), pos: [x, y, z], color: k % 2 ? '#ff6a5a' : '#3a8ad0', grain: false });
       }
       const len = OUT * 2 + 0.6, mx = ax, mz = az, ry = Math.atan2(px, pz);
       barnParts.push({ geo: new THREE.BoxGeometry(0.4, 0.55, len), pos: [mx, 3.7, mz], rot: [0, ry, 0], color: '#c8574a' });
-      for (let k = -7; k <= 7; k++) barnParts.push({ geo: new THREE.ConeGeometry(0.28, 0.7, 4), pos: [mx + px * k, 3.15, mz + pz * k], rot: [Math.PI, ry, 0], color: ['#ffd23f', '#ff6a5a', '#3a8ad0', '#5fe0a8'][(k + 8) % 4] });
+      for (let k = -7; k <= 7; k++) barnParts.push({ geo: new THREE.ConeGeometry(0.28, 0.7, 4), pos: [mx + px * k, 3.15, mz + pz * k], rot: [Math.PI, ry, 0], color: ['#ffd23f', '#ff6a5a', '#3a8ad0', '#5fe0a8'][(k + 8) % 4], grain: false });
     }
     const pm = solids.add(makeMass({ name: 'pier pilings', kind: 'wood', solid: piles, k: 0.05 }));
     look.set(pm, { pier: true });
   }
-  const barnGeo = mergeColored(barnParts);
+  const barnGeo = mergeColored(barnParts, true);
   const barnMesh = new THREE.Mesh(barnGeo, woodMat);
   group.add(barnMesh);
   chunks.push({ mesh: barnMesh, x: barnGeo.boundingSphere.center.x, y: barnGeo.boundingSphere.center.y, z: barnGeo.boundingSphere.center.z, r: barnGeo.boundingSphere.radius, big: true });
@@ -853,6 +855,7 @@ export function createWatervilleWorld(scene) {
     mapId: 'waterville', landmarks, jellySpots: [], spawn: landmarks.spawn,
     underside: { surface, dome },   // (js/surface.js hides these while the camera is above the water)
     update, time, kelpSpots, colliders, vents, group, caves: [], solids, reef, systems: [],
+    setRace(k) { raceU.value = k; },
     setNight(k) { night01 = clamp(+k || 0, 0, 1); nightU.value = night01; },   // ch3 part 10: the night race (0 day .. 1 night), set on a change, never per frame
     shells: shellSys.list, shellSystem: shellSys, forests, habitats, seeps: reef.seeps,
     kelpAround: (p) => reef.kelpAround(p),

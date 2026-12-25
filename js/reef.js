@@ -4,7 +4,7 @@
 // refilled every frame; everything further off is one light, pre-baked mesh per stretch of reef.
 // Plants bend in the vertex shader: with the swell, and away from the diver and its wake.
 import * as THREE from '../vendor/three.module.min.js';
-import { clamp, lerp, smoothstep, fbm2, noise2, mulberry32, CAUSTIC_GLSL } from './util.js';
+import { clamp, lerp, smoothstep, fbm2, noise2, mulberry32, addNoise, CAUSTIC_GLSL } from './util.js';
 import { rockShape, makeBoulder } from './solid.js';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -614,16 +614,48 @@ export const COLD_KINDS = [
 ];
 const NEAR_R = 24, CS = 16, FAR_CELL = 50;
 
-function floraMaterial(time, push, { leafy, far, fade = 0 }) {
+// The noise on a kind's skin (js/util.js): 1 coral (small pale bumps), 2 sponge (pores), 3 stone. A kind not listed stays
+// smooth: the creatures (urchins, stars, clams, anemones ...), the crabs, the glass sponges, and all that is thin or leafy
+const SKIN = {
+  staghorn: 1, table: 1, brain: 1, pillar: 1, mushroom: 1, encrust: 1, crust: 1,
+  tubes: 2, barrel: 2, fingerSponge: 2, tubeSponge: 2, ballSponge: 2,
+  bommie: 3, rockL: 3, rockS: 3, rubble: 3, pebbles: 3, cobble: 3,
+};
+// Stone, for the body of a noise (js/util.js): soft warm and cool drifts, wavering beds on the steep sides, a few dimples
+// that keep together. `size`: 1 for big rock, smaller for stones; `k`: how strong; `beds`: how clear its beds are;
+// `drift`: where its broad drifts are read. (world.js paints its rock and caves with it too. Three texture reads, two from 18 m off)
+export const stoneSkin = (size, k, beds = 0.17, drift = 'vec2(q.x + q.y * 0.5, q.z - q.y * 0.45) * 0.1') => `{
+  vec3 q = nzP * ${(1 / size).toFixed(3)};
+  vec4 a = nz(${drift}), b = vec4(0.0);
+  float near = 1.0 - smoothstep(12.0, 18.0, length(vViewPosition));   // (grain and dimples: close by only)
+  if (near > 0.0) {   // (laid on from the side the rock faces most: where two sides meet, the tile's mip levels hide the join)
+    vec3 n = abs(nzN); vec3 r = q * 0.34 + 0.21;
+    b = nz(n.y > max(n.x, n.z) ? r.xz : n.x > n.z ? r.zy : r.xy) * near;
+  }
+  float soft = clamp(a.g * 1.7, -0.5, 0.5), steep = 1.0 - smoothstep(0.6, 0.92, abs(nzN.y));
+  float bed = steep > 0.0 ? nz(vec2((q.x + q.z) * 0.016, q.y * 0.15 + a.g * 0.08)).g : 0.0;
+  float pit = near * smoothstep(0.26, 0.36, b.b) * smoothstep(0.06, 0.2, b.g) * smoothstep(-0.08, 0.12, a.g);   // (in clusters)
+  float up = soft * (soft > 0.0 ? 0.3 : 0.15) + steep * (smoothstep(-0.05, 0.05, bed) - 0.45) * ${beds.toFixed(2)} + b.r * 0.1;
+  diffuseColor.rgb *= (1.0 + (up - pit * 0.18) * ${k.toFixed(2)}) * mix(vec3(1.0), up > 0.0 ? vec3(1.07, 1.02, 0.93) : vec3(0.98, 0.985, 1.01), min(1.0, abs(up) * 5.0) * ${k.toFixed(2)});
+}`;
+const SKIN_BODY = `if (vSkin > 2.5) ${stoneSkin(0.75, 1.3, 0.24)}
+else if (vSkin > 0.5) {   // (coral and sponge: close by only)
+  float far = length(vViewPosition), k = 1.0 - smoothstep(12.0, 18.0, far);
+  if (k > 0.0) {
+    vec4 a = nzTri(nzP * (vSkin > 1.5 ? 0.72 : 0.95), nzN);
+    diffuseColor.rgb *= 1.0 + k * (a.g * 0.5 + a.r * 0.12 + (vSkin > 1.5 ? -0.3 * smoothstep(0.8, 2.6, far) * smoothstep(0.14, 0.32, a.b) : 0.22 * smoothstep(0.05, 0.32, a.b) - 0.07));
+  }
+}`;
+function floraMaterial(time, push, { leafy, far, fade = 0, skin = 0 }) {
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: leafy ? THREE.DoubleSide : THREE.FrontSide });
-  const own = { uFadeR: { value: fade }, uNearR: { value: NEAR_R } };
+  const own = { uFadeR: { value: fade }, uNearR: { value: NEAR_R }, uSkin: { value: skin } };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, own, { uTime: time, uPush: push.pts, uPushR: push.rad });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-        uniform float uTime; uniform vec4 uPush[6]; uniform float uPushR[6]; uniform float uFadeR; uniform float uNearR;
+        uniform float uTime; uniform vec4 uPush[6]; uniform float uPushR[6]; uniform float uFadeR; uniform float uNearR;${leafy ? '' : ' uniform float uSkin;'}
         attribute vec3 aBend; ${far ? 'attribute vec3 aRoot;' : 'attribute vec3 aPivot;'}
-        varying vec3 vCausticPos; varying float vGlow;`)
+        varying vec3 vCausticPos; varying float vGlow;${leafy ? '' : ' varying float vSkin;'}`)
       .replace('#include <project_vertex>', `
         vec4 wPos = vec4(transformed, 1.0);
         ${far ? '' : `vec3 iRoot = instanceMatrix[3].xyz;
@@ -644,12 +676,12 @@ function floraMaterial(time, push, { leafy, far, fade = 0 }) {
             wPos.y -= abs(k) * give * 0.3;
           }
         }
-        vGlow = aBend.y; vCausticPos = wPos.xyz;
+        vGlow = aBend.y; ${leafy ? '' : `vSkin = ${far ? 'aBend.z' : 'uSkin'}; `}vCausticPos = wPos.xyz;
         vec4 mvPosition = viewMatrix * wPos;
         gl_Position = projectionMatrix * mvPosition;
         ${far ? 'if (distance(aRoot, cameraPosition) < uNearR) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);' : ''}`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform float uTime; uniform vec4 uPush[6]; varying vec3 vCausticPos; varying float vGlow;\n${CAUSTIC_GLSL}`)
+      .replace('#include <common>', `#include <common>\nuniform float uTime; uniform vec4 uPush[6]; varying vec3 vCausticPos; varying float vGlow;${leafy ? '' : ' varying float vSkin;'}\n${CAUSTIC_GLSL}`)
       .replace('#include <normal_fragment_maps>', (leafy ? 'normal = normalize(vNormal);\n' : '') + '#include <normal_fragment_maps>')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         ${leafy && !far ? `{ // fronds right in front of the lens thin out, and so do those between the lens and the diver,
@@ -664,12 +696,12 @@ function floraMaterial(time, push, { leafy, far, fade = 0 }) {
           if (keep < 0.995 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) > keep) discard;
         }` : ''}
         float cFade = smoothstep(-38.0, -3.0, vCausticPos.y);
-        float cPat = causticPattern(vCausticPos.xz * 0.42, uTime);
+        float cPat = cFade > 0.0 ? causticPattern(vCausticPos.xz * 0.42, uTime) : 0.0;
         float lift = ${leafy ? '0.4' : '0.28'} * (0.1 + 0.9 * smoothstep(-62.0, -22.0, vCausticPos.y));
         totalEmissiveRadiance += diffuseColor.rgb * (cPat * cFade * 0.4 + lift + vGlow);`);
   };
   mat.customProgramCacheKey = () => 'flora' + (leafy ? 'L' : 'S') + (far ? 'F' : 'N');
-  return mat;
+  return leafy ? mat : addNoise(mat, SKIN_BODY);
 }
 
 const CORAL = {
@@ -994,7 +1026,7 @@ export function createReef({ group, time, floorDepth, solids, colliders, vents, 
         for (let i = -span; i <= span; i++) for (let k = -span; k <= span; k++) sum += counts.get(ckey(c.ci + i, c.ck + k)) || 0;
         cap = Math.max(cap, sum);
       }
-      const mesh = t.mesh = new THREE.InstancedMesh(t.near, floraMaterial(time, push, { leafy: t.leafy, far: false, fade: t.hasFar ? 0 : t.R }), Math.min(cap, t.n));
+      const mesh = t.mesh = new THREE.InstancedMesh(t.near, floraMaterial(time, push, { leafy: t.leafy, far: false, fade: t.hasFar ? 0 : t.R, skin: SKIN[t.name] }), Math.min(cap, t.n));
       mesh.setColorAt(0, _c.set(0xffffff));
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
       mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; t.cap = mesh.instanceMatrix.count;
@@ -1028,7 +1060,7 @@ export function createReef({ group, time, floorDepth, solids, colliders, vents, 
           _n.fromBufferAttribute(gn, k).applyMatrix3(_nm).normalize(); nor[o] = Math.round(_n.x * 127); nor[o + 1] = Math.round(_n.y * 127); nor[o + 2] = Math.round(_n.z * 127);
           col[o] = Math.min(255, gc.getX(k) * cr * 255); col[o + 1] = Math.min(255, gc.getY(k) * cg * 255); col[o + 2] = Math.min(255, gc.getZ(k) * cb * 255);
           root[o] = rx; root[o + 1] = ry; root[o + 2] = rz;
-          bend[o] = gb.getX(k); bend[o + 1] = gb.getY(k);
+          bend[o] = gb.getX(k); bend[o + 1] = gb.getY(k); bend[o + 2] = SKIN[t.name] || 0;
         }
         for (let k = 0; k < gi.length; k++) idx[i0 + k] = gi[k] + v0;
         v0 += gp.count; i0 += gi.length;

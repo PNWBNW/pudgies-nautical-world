@@ -13,7 +13,7 @@
 // Saved (js/ch3state.js API only): talked 'fed' / 'brushed' / 'bedded' the first time (so a reload mid-way resumes),
 // 'saddled' and the step at the end; the energy by ride.saveEnergy() after a job. Nothing here every frame.
 import * as THREE from '../vendor/three.module.min.js';
-import { mergeColored, clamp, damp } from './util.js';
+import { mergeColored, clamp, damp, addNoise } from './util.js';
 import { EXTRA_SVG } from './satchel.js';
 import { camDirector } from './ch3cam.js';
 
@@ -81,6 +81,7 @@ export function createCare(C) {
     return mergeColored(parts);
   }
   const bedMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  addNoise(bedMat, 'diffuseColor.rgb = nzSoft(nzSoft(diffuseColor.rgb, nzP * vec3(1.0, 1.0, 0.25), 0.22, 0.7), nzP, 1.2, 0.5);');   // stalks lying about
   bedMat.userData.inkSoft = true;   // ink: a soft heap, as the sand
   const oldBed = new THREE.Mesh(bedGeo(['#9a8a5c', '#86774e', '#a99866'], 77), bedMat);
   const newBed = new THREE.Mesh(bedGeo(['#7fc96a', '#5fb85a', '#a2dc7a'], 91), bedMat);

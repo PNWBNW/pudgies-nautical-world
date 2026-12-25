@@ -10,7 +10,7 @@
 // own dice, so nobody else's are moved. Loaded as chapter three's last part (js/chapter3.js), so only on Waterville.
 //   createLife(C) -> { begin, end, update, anchors, chunks, kinds, setThin(on), ... }
 import * as THREE from '../vendor/three.module.min.js';
-import { clamp, damp, lerp, mulberry32, addCaustics } from './util.js';
+import { clamp, damp, lerp, mulberry32, addCaustics, addNoise } from './util.js';
 import { WV_SHEET } from './waterville.js';
 import { INK_ON } from './inkstyle.js';
 
@@ -152,13 +152,16 @@ export function createLife(C) {
     return mat;
   }
   const dressMat = material(false), lifeMat = material(true);
+  // wood grain on the boards, posts and staves (K.box, K.cyl), faint soft patches on the rest; what grows, lives or glows stays smooth
+  addNoise(dressMat, `if (dot(nzG, nzG) > 0.5) diffuseColor.rgb = nzWood(diffuseColor.rgb, nzP * 1.5, nzG, 0.8);
+    else diffuseColor.rgb = nzSoft(diffuseColor.rgb, nzP, 0.5, 0.5 * (1.0 - max(vSoft, vGlow)));`, 'world', true);
   dressMat.userData.inkFlat = lifeMat.userData.inkFlat = true;   // ink: hard planes, as the planks and rocks
 
   // ---------- building: loose triangles gathered into one geometry ----------
   // A kit K writes parts into `out`; `K.frame` is where they go (a matrix), so a prop is drawn round its own foot.
   function kit() {
-    const out = { pos: [], col: [], sw: [], piv: [], set: [], idx: [] }, same = new Map(), K = { out, frame: new THREE.Matrix4(), tuck: null, set: 0, ph: 0 };
-    const nm = new THREE.Matrix4();
+    const out = { pos: [], col: [], sw: [], piv: [], set: [], idx: [], gra: [] }, same = new Map(), K = { out, frame: new THREE.Matrix4(), tuck: null, set: 0, ph: 0 };
+    const nm = new THREE.Matrix4(), gv = new THREE.Vector3(); let nth = 0;
     // g: a geometry; o: { p, r (euler), s, c (colour, or fn(x,y,z) -> colour), sw (metres, or fn(x,y,z)), glow }
     K.add = (g, o = {}) => {
       const G = g.index ? g.toNonIndexed() : g, P = G.attributes.position;
@@ -166,6 +169,10 @@ export function createLife(C) {
       const fc = typeof o.c === 'function', fs = typeof o.sw === 'function';
       if (!fc) col.set(o.c ?? '#ffffff');
       const shade = 0.94 + r() * 0.1;
+      // (the way its wood grain runs, for nzWood: only what is brown is wood)
+      const wood = o.grain && !fc && !o.glow && col.r > col.g * 1.25 && col.g > col.b * 1.15 && col.g > col.r * 0.42;
+      if (wood) gv.fromArray(o.grain).transformDirection(nm).transformDirection(K.frame); else gv.set(0, 0, 0);
+      const gn = nth++ % 64;
       same.clear();   // (corners that match share a vertex: the facets are worked out per pixel)
       for (let i = 0; i < P.count; i++) {
         v.fromBufferAttribute(P, i).applyMatrix4(nm);
@@ -176,15 +183,15 @@ export function createLife(C) {
         const key = Math.imul(Math.round(v.x * 2000), 73856093) ^ Math.imul(Math.round(v.y * 2000), 19349663) ^ Math.imul(Math.round(v.z * 2000), 83492791) ^ (R8 << 16 | G8 << 8 | B8), at = same.get(key), n = out.pos.length / 3;
         if (at !== undefined && Math.abs(out.pos[at * 3] - v.x) + Math.abs(out.pos[at * 3 + 1] - v.y) + Math.abs(out.pos[at * 3 + 2] - v.z) < 0.003 && out.col[at * 3] === R8 && out.col[at * 3 + 1] === G8) { out.idx.push(at); continue; }
         same.set(key, n); out.idx.push(n);
-        out.pos.push(v.x, v.y, v.z); out.col.push(R8, G8, B8); out.set.push(K.set);
+        out.pos.push(v.x, v.y, v.z); out.col.push(R8, G8, B8); out.set.push(K.set); out.gra.push(gv.x * 127, gv.y * 127, gv.z * 127, gn);
         out.sw.push(o.glow ? -1 : fs ? o.sw(x, y, z) : o.sw || 0, K.ph);
         if (K.tuck) { const t = K.tuck(x, y, z); v2.set(t[0], t[1], t[2]).applyMatrix4(K.frame); out.piv.push(v2.x, v2.y, v2.z); }
       }
       if (G !== g) G.dispose(); g.dispose();
       return K;
     };
-    K.box = (w, h, d, c, p, rot, o) => K.add(new THREE.BoxGeometry(w, h, d), { c, p, r: rot, ...o });
-    K.cyl = (r0, r1, h, n, c, p, rot, o) => K.add(new THREE.CylinderGeometry(r1, r0, h, n, 1, !!o?.open), { c, p, r: rot, ...o });
+    K.box = (w, h, d, c, p, rot, o) => K.add(new THREE.BoxGeometry(w, h, d), { c, p, r: rot, grain: w >= h && w >= d ? [1, 0, 0] : h >= d ? [0, 1, 0] : [0, 0, 1], ...o });
+    K.cyl = (r0, r1, h, n, c, p, rot, o) => K.add(new THREE.CylinderGeometry(r1, r0, h, n, 1, !!o?.open), { c, p, r: rot, grain: h > r0 * 0.5 ? [0, 1, 0] : [1, 0, 0], ...o });
     K.ball = (R, n, m, c, p, s, o) => K.add(new THREE.SphereGeometry(R, n, m), { c, p, s, ...o });
     K.ring = (R, t, c, p, rot, o = {}) => K.add(new THREE.TorusGeometry(R, t, o.side || 4, o.seg || 12, o.arc || TAU), { c, p, r: rot, ...o });
     K.flat = (pts, c, p, rot, o) => { const g = new THREE.BufferGeometry(), a = []; for (let i = 1; i < pts.length - 1; i++) for (const k of [0, i, i + 1]) a.push(pts[k][0], pts[k][1], 0); g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); return K.add(g, { c, p, r: rot, ...o }); };   // (a flat many-sided shape; convex)
@@ -205,6 +212,7 @@ export function createLife(C) {
       g.setAttribute('position', new THREE.Float32BufferAttribute(out.pos, 3));
       g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(out.col), 3, true));
       g.setAttribute('aSw', new THREE.Float32BufferAttribute(out.sw, 2));
+      if (!out.piv.length) g.setAttribute('aGrain', new THREE.BufferAttribute(new Int8Array(out.gra), 4, true));
       if (out.piv.length) { g.setAttribute('aPiv', new THREE.Float32BufferAttribute(out.piv, 3)); g.setAttribute('aSet', new THREE.BufferAttribute(new Uint8Array(out.set), 1)); }
       g.setIndex(out.idx); g.computeBoundingSphere();
       return g;

@@ -4,7 +4,7 @@
 // underside of the surface, its water dome and its drifting specks are hidden while it is above (they would look wrong
 // in the air). Cheap on purpose: a handful of draw calls, a few thousand triangles, no textures.
 import * as THREE from '../vendor/three.module.min.js';
-import { clamp, lerp, damp, smoothstep, mulberry32 } from './util.js';
+import { clamp, lerp, damp, smoothstep, mulberry32, noiseGLSL, noiseUniform } from './util.js';
 import { inkFlatDepth, inkShaded } from './inkstyle.js';   // ink:
 
 // The sea's waves: the same three in the shader and here, so the diver bobs with the water it is drawn on.
@@ -156,32 +156,38 @@ export function createTopside(scene, world, mapId) {
 
   // ---------- scenery: shaded flat, faceted, toy-like ----------
   // near: in the world (fogged as the world is); far: a ring that travels with the camera, always on the horizon
-  const flatMat = (far) => inkShaded(new THREE.ShaderMaterial({
+  // (painted noise, its body below: broad soft patches on what slopes or lies flat; boards on the darker walls and posts. Only
+  // Waterville's: tried on the bergs and the grey hills, it made them look smudged)
+  const paintBody = mapId === 'waterville' ? `
+        if (abs(n.y) < 0.35) col = nzWood(col, vP * 0.8, normalize(vec3(n.z, 0.0, -n.x) + 1e-5), mix(0.65, 0.12, smoothstep(0.25, 0.5, dot(vC, vec3(0.3, 0.6, 0.1)))) * uNear);
+        else col = nzSoft(nzSoft(col, vP, 5.0, 0.5), vP.zyx + 7.0, 1.1, 0.35 * uNear);` : '';
+  const flatMat = (far) => { const mat = inkShaded(new THREE.ShaderMaterial({
     fog: !far, vertexColors: true,
-    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uSun: { value: sunDir }, uH: { value: horizon }, uHaze: { value: far ? 0.42 : 0 } }]),
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uSun: { value: sunDir }, uH: { value: horizon }, uHaze: { value: far ? 0.42 : 0 }, uNear: { value: far ? 0 : 1 } }]),
     vertexShader: /* glsl */ `
-      varying vec3 vN; varying vec3 vC; varying float vY;
+      varying vec3 vN; varying vec3 vC; varying float vY; varying vec3 vP;
       #include <fog_pars_vertex>
       void main() {
-        vN = normalize(mat3(modelMatrix) * normal); vC = color; vec4 wp = modelMatrix * vec4(position, 1.0); vY = wp.y;
+        vN = normalize(mat3(modelMatrix) * normal); vC = color; vec4 wp = modelMatrix * vec4(position, 1.0); vY = wp.y; vP = position;
         vec4 mvPosition = viewMatrix * wp;
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
     fragmentShader: /* glsl */ `
-      uniform vec3 uSun; uniform vec3 uH; uniform float uHaze;
-      varying vec3 vN; varying vec3 vC; varying float vY;
+      uniform vec3 uSun; uniform vec3 uH; uniform float uHaze; uniform float uNear;
+      varying vec3 vN; varying vec3 vC; varying float vY; varying vec3 vP;
       #include <fog_pars_fragment>
+      ${paintBody && noiseGLSL(paintBody)}
       void main() {
         vec3 n = normalize(vN);
         float l = 0.6 + 0.42 * max(dot(n, uSun), 0.0) + 0.08 * n.y;
-        vec3 col = vC * l;
+        vec3 col = vC * l;${paintBody}
         col = mix(col, uH, uHaze + (1.0 - uHaze) * uHaze * (1.0 - smoothstep(0.0, 12.0, vY)) * 0.9);   // far off, a mist on the water
         gl_FragColor = vec4(col, 1.0);
         #include <fog_fragment>
         #include <colorspace_fragment>
       }`,
-  }));
+  })); if (paintBody) mat.uniforms.uNz = noiseUniform; return mat; };
   // A faceted lump: an icosphere, squashed and jittered (seeded), coloured from `top` (high) to `low`.
   const lump = (rnd, { x, y = 0, z, w, h, d = w, top, low, sink = 0.25, detail = 1, snow = null }) => {
     const g = new THREE.IcosahedronGeometry(1, detail);   // (already one vertex per corner of each face)
